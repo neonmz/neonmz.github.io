@@ -159,7 +159,7 @@ if (!repos.length) {
 		const args = ["clone", "--depth", "1"];
 		if (ref) args.push("--branch", ref);
 		args.push(cloneUrl(repository, token), temp);
-		console.log(`[content-repos] ${repository} -> ${item.target} (${mode})`);
+		console.log(`[content-repos] *** -> ${item.target} (${mode})`);
 		execFileSync("git", args, { cwd: ROOT, stdio: "inherit" });
 
 		const source = sourceSubdir ? resolve(temp, sourceSubdir) : temp;
