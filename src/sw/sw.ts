@@ -33,8 +33,8 @@ import {
 import { handleManifestMiss, handleSameOrigin } from "./handlers";
 import { ensureHeaderRules } from "./headers";
 import { currentLang, prefetchErrorPages } from "./lang";
-import { fillMissing, onManifestChange, sync, warmMemory } from "./manifest";
 import { serveLockedAsset } from "./locked-assets";
+import { fillMissing, onManifestChange, sync, warmMemory } from "./manifest";
 import { onMessage } from "./messages";
 import { priorityOf } from "./net";
 import { handleRouting } from "./routing";
@@ -126,7 +126,8 @@ sw.addEventListener("fetch", (event) => {
 	const req = event.request;
 	const url = new URL(req.url);
 	if (url.origin === ORIGIN && url.pathname.startsWith(LOCKED_RESOURCE_ROUTE)) {
-		if (req.method === "GET" || req.method === "HEAD") event.respondWith(serveLockedAsset(event, url));
+		if (req.method === "GET" || req.method === "HEAD")
+			event.respondWith(serveLockedAsset(event, url));
 		return;
 	}
 	if (req.method !== "GET") return;

@@ -107,5 +107,7 @@ export async function decryptText(
 	} catch {
 		throw new Error(LOCKED_DECRYPT_ERROR);
 	}
-	return payload.v === 2 ? openLockedDocument(JSON.parse(html) as LockedDocument) : html;
+	return payload.v === 2
+		? openLockedDocument(JSON.parse(html) as LockedDocument)
+		: html;
 }
