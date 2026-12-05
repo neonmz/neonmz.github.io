@@ -72,7 +72,16 @@ export default defineConfig({
 			},
 		}),
 		expressiveCode({
-			themes: [expressiveCodeConfig.theme, expressiveCodeConfig.theme],
+			// 第一套是浅色主题（作为基础主题输出到 :root），第二套是深色主题
+			themes: [
+				expressiveCodeConfig.themeLight,
+				expressiveCodeConfig.themeDark,
+			],
+			// 站点自己用 html.dark 切换，不跟随 prefers-color-scheme，
+			// 否则系统配色和手动切换会打架（第二套主题的变量会错位）
+			useDarkModeMediaQuery: false,
+			// 深色主题的变量只在 html.dark 下生效；浅色主题作为默认值不需要选择器
+			themeCssSelector: (theme) => (theme.type === "dark" ? ".dark" : ""),
 			plugins: [
 				pluginCollapsibleSections(),
 				pluginLineNumbers(),

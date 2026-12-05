@@ -195,5 +195,8 @@ export type BlogPostData = {
 };
 
 export type ExpressiveCodeConfig = {
-	theme: string;
+	/** 浅色模式使用的代码高亮主题（必须是 light 类型） */
+	themeLight: string;
+	/** 深色模式使用的代码高亮主题（必须是 dark 类型） */
+	themeDark: string;
 };
