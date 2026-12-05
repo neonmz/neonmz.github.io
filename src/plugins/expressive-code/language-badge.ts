@@ -25,7 +25,7 @@ export function pluginLanguageBadge(): ExpressiveCodePlugin {
         transition: opacity 0.3s;
         opacity: 0;
       }
-      .dark [data-language]::before {
+      :root.dark [data-language]::before {
         color: oklch(0.75 0.1 var(--hue));
         background: oklch(0.33 0.035 var(--hue));
       }
