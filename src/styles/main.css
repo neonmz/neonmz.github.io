@@ -144,7 +144,11 @@
     .btn-regular-dark.success {
         @apply bg-[oklch(0.75_0.14_var(--hue))] dark:bg-[oklch(0.75_0.14_var(--hue))]
     }
-    .card-base, .btn-card, .license-container, .expressive-code pre, .card-github, .btn-regular, #active-indicator {
+    /* 注意：不要把 .expressive-code pre 加进来。
+       代码块背景由 Expressive Code 通过 --ec-codeBg（= --codeblock-bg，
+       会跟随浅色/深色模式切换）控制，这里用 !important 覆盖会把它刷成 --page-bg，
+       代码块就会和页面背景糊在一起（浅色模式下曾经因此变成白底白字）。 */
+    .card-base, .btn-card, .license-container, .card-github, .btn-regular, #active-indicator {
         background-color: color-mix(in srgb, var(--page-bg) 75%, transparent) !important;
         @variant dark {
             background-color: color-mix(in srgb, var(--page-bg) 60%, transparent) !important;

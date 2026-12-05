@@ -298,6 +298,8 @@ export const licenseConfig: LicenseConfig = {
 
 export const expressiveCodeConfig: ExpressiveCodeConfig = {
 	// Note: Some styles (such as background color) are being overridden, see the astro.config.mjs file.
-	// Please select a dark theme, as this blog theme currently only supports dark background color
-	theme: "github-dark",
+	// 代码块背景色跟随浅色/深色模式（--codeblock-bg），所以这里两套主题都要给。
+	// 主题的切换由 astro.config.mjs 里的 themeCssSelector 绑定到 .dark class 完成。
+	themeLight: "github-light",
+	themeDark: "github-dark",
 };
