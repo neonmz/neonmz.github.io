@@ -42,6 +42,15 @@ export interface Pragmas {
 	ttl: number | null;
 	/** 强制以该状态码返回（如 status=404 用于静态托管的错误页） */
 	status: number | null;
+	/**
+	 * 分组名；【仅对 noprefetch 条目有效】，其余条目上的 group 会被忽略。
+	 *
+	 * 语义：同组内任意一项被请求（缓存命中或回源）后，SW 在后台用独立的
+	 * 后台额度把组内其余条目补齐 —— 前台正在进行的请求不排队、不等待。
+	 * 典型用途：把一篇大图文章的多张图登记为同一组，用户点开其中一张后
+	 * 其余图片自动预热；因为标了 noprefetch，它们不会在 install 阶段被预下载。
+	 */
+	group: string | null;
 }
 
 export interface ManifestEntry {
@@ -81,7 +90,25 @@ export type From =
 
 /* ------------------------------ 清单与辅助文件 ------------------------------ */
 
-export const MANIFEST_URL = "/_hash";
+/**
+ * 清单地址列表 —— 支持多份清单。
+ *
+ * 每份清单的格式完全一致（`<file> <hash>[,<pragma>...]`，每行一条），SW 会
+ * 并发拉取全部清单并按数组顺序合并：后出现的清单覆盖先出现的同名条目。
+ * 任何一份拉取失败都会让本次 sync 整体失败（保留旧清单），避免出现
+ * 「半份清单 → manifestOnly 把另一个清单里的页面判成 404」。
+ *
+ * 适用场景：把体积巨大的站点拆成「主站 _hash」+「文章/图片 _hash-posts」，
+ * 各自独立部署 / 独立缓存；或把某个子系统的清单放在另一个 origin。
+ *
+ * 注意：
+ *  - 清单里的 key 一律相对本站解析（`/foo/bar.js` → 本站 URL），因此外部
+ *    清单只能用来登记「本站路径」的 hash，不能跨源登记资源。
+ *  - 数组里的每一项都会被 SW 视为「清单本体」，其请求不进入缓存策略。
+ */
+export const MANIFEST_URLS: string[] = ["/_hash"];
+/** 主清单（数组第一项）：网络探测与兼容用途 */
+export const MANIFEST_URL: string = MANIFEST_URLS[0] || "/_hash";
 /** _headers 文件；它本身会被 _hash 索引，因此可直接从缓存读取 */
 export const HEADERS_FILE = "/_headers";
 export const CACHE_NAME = "app-static-v1";
@@ -119,6 +146,21 @@ export const SYNC_INTERVAL_MS: number = 60 * 1000;
 
 /** 清单外同源静态资源是否按需缓存 */
 export const CACHE_OUTSIDE_MANIFEST = true;
+
+/* ------------------------------ group 联动预取（清单 group= pragma） ------------------------------ */
+
+/** 是否启用 group 联动预取 */
+export const GROUP_PREFETCH_ENABLED = true;
+/**
+ * group 预取的调度优先级。必须落在后台额度（LOW/IDLE）里 ——
+ * 后台额度与实时额度分账，组内补齐再慢也堵不住前台的活跃请求。
+ */
+export const GROUP_PREFETCH_PRIORITY = "IDLE";
+/**
+ * 同一个 group 的触发冷却（ms）。
+ * 一次预取会补齐整组，没必要每次请求都重扫清单 + 查缓存。
+ */
+export const GROUP_PREFETCH_COOLDOWN_MS: number = 30 * 1000;
 
 /**
  * 从清单移除的旧资源的宽限期（graveyard TTL）。

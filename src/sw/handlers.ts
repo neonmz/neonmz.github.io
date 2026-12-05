@@ -48,6 +48,7 @@ import {
 	manifestLookup,
 	noteSatisfied,
 	sync,
+	triggerGroupPrefetch,
 } from "./manifest";
 import {
 	cacheModeFor,
@@ -98,6 +99,16 @@ export async function handleSameOrigin(
 	const lookup = await manifestLookup(manifestPathOf(url.href));
 	const entry = lookup.entry;
 	const cacheTarget = lookup.key ? new URL(absUrl(lookup.key)) : url;
+
+	/**
+	 * group 联动预取：本次请求指向的条目属于某个 group 时，把组内其余成员
+	 * 丢给后台补齐。放在响应返回之后、用 waitUntil 托管，且走后台额度
+	 * （见 manifest.prefetchGroup），因此绝不会拖慢当前这次请求。
+	 */
+	const kickGroup = (): void => {
+		if (entry?.pragmas.group)
+			triggerGroupPrefetch(entry.pragmas.group, ctx.waitUntil);
+	};
 
 	const done = (res: Response, from: From): Response => {
 		const ms = Date.now() - t0;
@@ -188,6 +199,8 @@ export async function handleSameOrigin(
 	});
 
 	if (hit.res) {
+		// 命中缓存同样算「该组被触发」：其余成员可能还没落盘
+		kickGroup();
 		// pragma ttl：过期后 stale-while-revalidate
 		if (entry && entry.pragmas.ttl != null && !entry.pragmas.permanent) {
 			const key = cacheKeyOf(cacheTarget, dest);
@@ -274,6 +287,7 @@ export async function handleSameOrigin(
 				await writeTtl(key, entry.pragmas.ttl * 1000);
 		}
 		noteSatisfied(lookup.key!);
+		kickGroup();
 		if (entry.pragmas.status != null)
 			return done(applyPragmaStatus(res, entry.pragmas.status), "network");
 		return done(res, "network");
