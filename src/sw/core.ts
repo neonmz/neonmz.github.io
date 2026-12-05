@@ -7,7 +7,7 @@ import {
 	DEBUG_LOG_SLOW_MS,
 	ERROR_PAGE_MATCH_CONTENT_TYPE,
 	HEADERS_FILE,
-	MANIFEST_URL,
+	MANIFEST_URLS,
 	MEMORY_DESTINATIONS,
 	MEMORY_ENABLED,
 	MEMORY_MAX_BYTES,
@@ -23,8 +23,16 @@ import {
 /** Service Worker 全局作用域 */
 export const sw = self as unknown as ServiceWorkerGlobalScope;
 export const ORIGIN: string = sw.location.origin;
-export const MANIFEST_PATH: string = new URL(MANIFEST_URL, sw.location.href)
-	.pathname;
+/** 全部清单文件的 pathname（多清单时不止一个） */
+export const MANIFEST_PATHS: string[] = MANIFEST_URLS.map(
+	(u) => new URL(u, sw.location.href).pathname,
+);
+/** 主清单 pathname（兼容用途） */
+export const MANIFEST_PATH: string = MANIFEST_PATHS[0] || "/_hash";
+const manifestPathSet: Set<string> = new Set(MANIFEST_PATHS);
+/** 是否为清单本体（任何一份清单都算，均不进入缓存策略） */
+export const isManifestPath = (pathname: string): boolean =>
+	manifestPathSet.has(pathname);
 export const HEADERS_PATH: string = new URL(HEADERS_FILE, sw.location.href)
 	.pathname;
 

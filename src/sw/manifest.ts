@@ -5,16 +5,23 @@
  * 行格式：  <file> <hash>[,<pragma>[,<pragma>...]]
  *   - 分隔符取【最后一个】空白串，因此文件名可以包含空格
  *   - hash 之后以逗号分隔的是 pragma（为未来扩展预留）
- *   已实现：nocache / permanent / ttl=<秒> / status=<码>
+ *   已实现：nocache / permanent / ttl=<秒> / status=<码> / noprefetch / group=<名>
+ *   - group 仅对 noprefetch 条目生效：组内任一项被请求后，后台补齐其余成员
+ *
+ * 清单来源：config.MANIFEST_URLS（数组，可多份）。多份清单按数组顺序合并，
+ * 后出现的覆盖先出现的同名 key。
  * ========================================================================== */
 
 import type { Manifest, ManifestEntry, Pragmas } from "./config";
 import {
+	GROUP_PREFETCH_COOLDOWN_MS,
+	GROUP_PREFETCH_ENABLED,
+	GROUP_PREFETCH_PRIORITY,
 	MANIFEST_KEY,
 	MANIFEST_ONLY_INDEX_FILES,
 	MANIFEST_ONLY_RESOLVE_DIRECTORY_INDEX,
 	MANIFEST_ONLY_TRY_HTML_EXTENSION,
-	MANIFEST_URL,
+	MANIFEST_URLS,
 	MATCH_IGNORE_VARY,
 	MEMORY_ENABLED,
 	MEMORY_MAX_ENTRY_BYTES,
@@ -63,6 +70,7 @@ export const EMPTY_PRAGMAS: Pragmas = {
 	permanent: false,
 	ttl: null,
 	status: null,
+	group: null,
 };
 
 /* ============================ 解析 ============================ */
@@ -99,11 +107,18 @@ function parsePragmas(parts: string[]): Pragmas {
 				if (Number.isInteger(n) && n >= 100 && n <= 599) p.status = n;
 				break;
 			}
+			case "group":
+				// 组名不含逗号（逗号是 pragma 分隔符）；空值视同未指定
+				if (val) p.group = val;
+				break;
 			default:
 				// 未知 pragma：忽略，保证未来向前兼容
 				break;
 		}
 	}
+	// group 只对 noprefetch 条目生效 —— 普通条目本就随 install 全量预下载，
+	// 再挂一个 group 只会造成语义歧义，这里统一丢弃。
+	if (!p.noprefetch) p.group = null;
 	return p;
 }
 
@@ -141,6 +156,9 @@ export function serializeManifest(m: Manifest): string {
 		if (e.pragmas.permanent) bits.push("permanent");
 		if (e.pragmas.ttl != null) bits.push(`ttl=${e.pragmas.ttl}`);
 		if (e.pragmas.status != null) bits.push(`status=${e.pragmas.status}`);
+		// group 只对 noprefetch 条目有意义，序列化时同样只在 noprefetch 下输出
+		if (e.pragmas.group && e.pragmas.noprefetch)
+			bits.push(`group=${e.pragmas.group}`);
 		lines.push(`${k} ${bits.join(",")}`);
 	}
 	return lines.join("\n");
@@ -148,16 +166,30 @@ export function serializeManifest(m: Manifest): string {
 
 /* ============================ 拉取 / 存储 ============================ */
 
-export async function fetchRemoteManifest(): Promise<Manifest> {
-	const url = MANIFEST_URL;
+/** 拉取单份清单的原文；非 2xx 直接抛错（由调用方决定整次 sync 是否失败） */
+async function fetchManifestText(url: string): Promise<string> {
 	const res = await fetch(url, {
 		cache: cacheModeFor("manifest"),
 		credentials: "same-origin",
 		mode: "cors",
 	});
-	if (!res.ok) throw new Error(`manifest ${res.status}`);
+	if (!res.ok) throw new Error(`manifest ${url} ${res.status}`);
+	return res.text();
+}
+
+/**
+ * 拉取并合并全部清单（config.MANIFEST_URLS）。
+ *
+ * 并发拉取、按数组顺序合并（后者覆盖前者同名 key）。任意一份失败 → 整体失败，
+ * 调用方保留旧清单：宁可停在旧版本，也不能拿半份清单去喂 manifestOnly，
+ * 否则另一份清单里的页面会被整批判成 404。
+ */
+export async function fetchRemoteManifest(): Promise<Manifest> {
+	const texts = await Promise.all(MANIFEST_URLS.map(fetchManifestText));
+	const merged: Manifest = Object.create(null);
+	for (const text of texts) Object.assign(merged, parseManifest(text));
 	markNetOk(ORIGIN); // 清单拉取成功 = 本源可达
-	return parseManifest(await res.text());
+	return merged;
 }
 
 let manifestMemory: Manifest | null = null;
@@ -182,10 +214,17 @@ function normalizeStored(raw: Manifest | Record<string, string>): Manifest {
 			out[k] = { hash: v, pragmas: { ...EMPTY_PRAGMAS } };
 		else if (v && typeof v === "object") {
 			const e = v as Partial<ManifestEntry>;
-			out[k] = {
-				hash: String(e.hash || ""),
-				pragmas: Object.assign({ ...EMPTY_PRAGMAS }, e.pragmas || {}),
-			};
+			const pragmas = Object.assign(
+				{ ...EMPTY_PRAGMAS },
+				e.pragmas || {},
+			) as Pragmas;
+			// 旧清单没有 group 字段；且 group 只在 noprefetch 条目上成立
+			pragmas.group =
+				typeof pragmas.group === "string" && pragmas.group
+					? pragmas.group
+					: null;
+			if (!pragmas.noprefetch) pragmas.group = null;
+			out[k] = { hash: String(e.hash || ""), pragmas };
 		}
 	}
 	return out;
@@ -193,6 +232,8 @@ function normalizeStored(raw: Manifest | Record<string, string>): Manifest {
 
 /** 清单保存时间戳：晚于它的「已下载记录」才有效 */
 let manifestStamp = 0;
+/** group 名 → 组内清单 key 列表（懒建，清单变化即作废） */
+let groupIndex: Map<string, string[]> | null = null;
 const manifestListeners: Array<() => void> = [];
 
 export function onManifestChange(fn: () => void): void {
@@ -202,6 +243,7 @@ export function onManifestChange(fn: () => void): void {
 export async function saveManifest(map: Manifest): Promise<void> {
 	manifestMemory = map;
 	manifestStamp = Date.now();
+	groupIndex = null; // 清单变了，分组索引作废
 	await metaPutJSON(MANIFEST_KEY, map);
 	for (const fn of manifestListeners) {
 		try {
@@ -359,6 +401,13 @@ export interface DownloadOpts {
 	 * 实际下到的还是旧的」，更新永远落不了地。
 	 */
 	bustKeys?: Set<string>;
+	/**
+	 * 允许下载 noprefetch 条目 —— 仅 group 联动预取使用。
+	 * 组内成员之所以标 noprefetch，是不想被 install/sync 全量预下载；
+	 * 一旦同组资源被真实请求，就说明用户正在消费这组内容，此时补齐是划算的。
+	 * nocache 条目始终跳过：它们按约定永不落盘。
+	 */
+	allowNoPrefetch?: boolean;
 }
 
 /**
@@ -390,7 +439,12 @@ export async function downloadIntoCache(
 							return;
 						}
 						const e = entryFor(key);
-						if (e && (e.pragmas.nocache || e.pragmas.noprefetch)) return;
+						if (
+							e &&
+							(e.pragmas.nocache ||
+								(e.pragmas.noprefetch && !opts.allowNoPrefetch))
+						)
+							return;
 						const bust = opts.bustKeys ? opts.bustKeys.has(key) : false;
 						const res = await fetchWithTimeout(url, NETWORK_TIMEOUT_MS, {
 							cache: bust ? "reload" : cacheModeFor("normal"),
@@ -413,6 +467,103 @@ export async function downloadIntoCache(
 		),
 	);
 	return done;
+}
+
+/* ============================ group 联动预取 ============================ */
+/**
+ * 语义（对应清单里的 `group=<名>` pragma，仅 noprefetch 条目有效）：
+ *
+ *   组内任意一项被请求时（缓存命中或回源都算），后台把组内其余条目补齐。
+ *
+ * 关键约束 —— 绝不阻塞前台：
+ *   1) 补齐任务一律以 GROUP_PREFETCH_PRIORITY（默认 IDLE，后台额度）入队，
+ *      而前台请求走实时额度，两套额度分账（见 net.ts 的 PriorityScheduler）；
+ *   2) 触发点放在响应已经返回之后（调用方用 waitUntil 托管），不参与
+ *      respondWith 的等待链；
+ *   3) 同一组有冷却窗口 + 并发去重，连续请求不会反复重扫清单。
+ */
+
+/** 懒建 group 索引；清单未加载时不缓存空结果 */
+function groupsNow(): Map<string, string[]> {
+	if (groupIndex) return groupIndex;
+	const idx = new Map<string, string[]>();
+	const m = manifestMemory;
+	if (!m) return idx; // 清单还没就位：返回空表，但不落缓存
+	for (const k of Object.keys(m)) {
+		const g = m[k].pragmas.group;
+		if (!g) continue;
+		const arr = idx.get(g);
+		if (arr) arr.push(k);
+		else idx.set(g, [k]);
+	}
+	groupIndex = idx;
+	return idx;
+}
+
+/** 同组预取的并发去重 */
+const groupRunning = new Map<string, Promise<string[]>>();
+/** 同组预取的触发冷却 */
+const groupLastTrigger = new Map<string, number>();
+
+/**
+ * 补齐一个 group 里尚未落盘的成员。
+ * 返回真正下载成功的 URL 列表；组不存在 / 只有一个成员时返回空数组。
+ */
+export function prefetchGroup(group: string): Promise<string[]> {
+	if (!GROUP_PREFETCH_ENABLED || !group) return Promise.resolve([]);
+	const running = groupRunning.get(group);
+	if (running) return running;
+
+	const job = (async (): Promise<string[]> => {
+		const members = groupsNow().get(group);
+		if (!members || members.length < 2) return [];
+		if (!isReachable(ORIGIN)) return [];
+		const cache = await getCache();
+		const pending: string[] = [];
+		for (const key of members) {
+			const e = entryFor(key);
+			// nocache：约定永不落盘，预取它没有任何意义
+			if (!e || e.pragmas.nocache) continue;
+			// 前台请求已经下载过 / 已在缓存里 → 跳过
+			if (isSatisfied(key)) continue;
+			const url = absUrl(key);
+			const hit = await cache
+				.match(url, { ignoreVary: MATCH_IGNORE_VARY })
+				.catch(() => undefined);
+			if (hit) continue;
+			pending.push(url);
+		}
+		if (!pending.length) return [];
+		return downloadIntoCache(pending, pOf(GROUP_PREFETCH_PRIORITY), undefined, {
+			allowNoPrefetch: true,
+		});
+	})().catch(() => [] as string[]);
+
+	groupRunning.set(group, job);
+	void job.finally(() => {
+		if (groupRunning.get(group) === job) groupRunning.delete(group);
+	});
+	return job;
+}
+
+/**
+ * 请求侧触发入口：带冷却的 fire-and-forget。
+ *
+ * `waitUntil` 由调用方传入（FetchEvent.waitUntil），用于延长 SW 生命周期，
+ * 保证后台补齐不会被「响应返回后进程被回收」打断；它不参与响应等待。
+ */
+export function triggerGroupPrefetch(
+	group: string | null | undefined,
+	waitUntil?: (p: Promise<unknown>) => void,
+): void {
+	if (!GROUP_PREFETCH_ENABLED || !group) return;
+	const now = Date.now();
+	const last = groupLastTrigger.get(group) || 0;
+	if (now - last < GROUP_PREFETCH_COOLDOWN_MS) return;
+	groupLastTrigger.set(group, now);
+	const job = prefetchGroup(group);
+	if (waitUntil) waitUntil(job);
+	else void job;
 }
 
 /* ============================ 同步 ============================ */

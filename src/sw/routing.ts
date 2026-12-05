@@ -22,7 +22,11 @@ import {
 } from "./config";
 import { absUrl, getCache, mark, ORIGIN, sw } from "./core";
 import { canonicalLang, langForAsync, normalizeLang } from "./lang";
-import { ensureManifestNonBlocking, noteSatisfied } from "./manifest";
+import {
+	ensureManifestNonBlocking,
+	noteSatisfied,
+	triggerGroupPrefetch,
+} from "./manifest";
 import { fetchWithTimeout, isReachable, markNetFail, markNetOk } from "./net";
 import type { FetchCtx } from "./serve";
 import { applyPragmaStatus, finalize, materializeHit } from "./serve";
@@ -404,6 +408,9 @@ export async function serveLangPage(
 	let out = res;
 	if (r.entry && r.entry.pragmas.status != null)
 		out = applyPragmaStatus(out, r.entry.pragmas.status);
+	// 语言版本劫持同样算「该条目被请求」：组内其余成员交给后台补齐
+	if (r.entry?.pragmas.group)
+		triggerGroupPrefetch(r.entry.pragmas.group, ctx.waitUntil);
 	const ms = Date.now() - t0;
 	mark("i18n", ms, url.href, "document");
 
