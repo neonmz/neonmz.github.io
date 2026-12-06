@@ -48,7 +48,6 @@ if (isLocal) {
 			import: "default",
 		},
 	);
-	console.log("matched:", Object.keys(files));
 	let normalizedPath = path
 		.normalize(path.join("../../", basePath, src))
 		.replace(/\\/g, "/")
