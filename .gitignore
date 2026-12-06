@@ -50,3 +50,6 @@ scripts/dev/
 
 # CI checkout 的临时内容仓库
 .content-repos/
+
+# 内容仓库配置的本地真源（含 token；用 pnpm content-repos:sync 压成单行后粘贴到 secret）
+scripts/ci/content-repos.local.json

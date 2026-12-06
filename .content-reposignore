@@ -1,0 +1,58 @@
+# .content-reposignore
+#
+# 控制 scripts/ci/checkout-content-repos.mjs 从内容仓库拷贝到 src/content/posts 的文件范围。
+# 语法与 .gitignore 基本一致：
+#   - 一行一个模式，`#` 开头为注释，空行忽略
+#   - `*` 匹配单个层级内的任意字符，`**` 可跨层级，`?` 匹配单个字符
+#   - `!` 开头表示重新包含（最后一次匹配生效）
+#   - 结尾 `/` 表示只匹配目录
+#
+# 锚点（与 .gitignore 相同）：模式相对于「该 ignore 文件所在目录」。
+# 本文件放在主仓库根目录，因此锚点 = 内容仓库的根目录：
+#   `/README.md`  → 内容仓库根目录下的 README.md（不会碰 content/README.md）
+#   `README.md`   → 任意层级的 README.md
+# 内容仓库如果配置了 `source: content`，想排除 content/README.md 请写
+# `/content/README.md` 或 `content/README.md`。
+#
+# 内置规则（无需在此重复，且无法被覆盖）：`.git/`、符号链接、`.gitkeep`、
+# `.content-reposignore` 自身，以及所有以 `.` 开头的文件/目录（可用 `!模式` 显式重新包含）。
+# 想用别的文件名：设置环境变量 CONTENT_REPOS_IGNORE=/path/to/file。
+#
+# 内容仓库也可以自带一个 `.content-reposignore`（放在被拷贝的目录下，或仓库根目录）。
+# 仓库自带的规则会追加在本文件规则之后，因此冲突时以仓库自己的为准，
+# 也能用 `!模式` 把默认排除掉的文件重新包含回来 —— 但只对那个仓库生效。
+# 放在 content/ 下的那份，锚点就是 content/，里面直接写 `/README.md` 即可。
+
+# --- 仓库元数据 / 编辑器配置 -------------------------------------------------
+.github/
+.gitlab/
+.vscode/
+.devcontainer/
+.obsidian/
+
+# --- 与站点无关的说明文件 ---------------------------------------------------
+/README.md
+/README.*.md
+/LICENSE
+/LICENSE.*
+/CHANGELOG.md
+/CONTRIBUTING.md
+/CODE_OF_CONDUCT.md
+/SECURITY.md
+
+# --- 依赖与构建产物 ---------------------------------------------------------
+node_modules/
+dist/
+build/
+/package.json
+/pnpm-lock.yaml
+/package-lock.json
+/yarn.lock
+
+# --- 系统垃圾文件 -----------------------------------------------------------
+.DS_Store
+Thumbs.db
+*.swp
+
+# --- 示例：只保留某个被上面规则排除的目录 -----------------------------------
+# !.github/keep.md

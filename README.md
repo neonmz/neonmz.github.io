@@ -127,6 +127,9 @@ Configure content repositories with the `CONTENT_REPOS` secret (JSON array). Eac
 
 `mode: replace` clears the target directory first; `mode: merge` (default) overlays files. Duplicate relative paths across repos are a hard error, never silently overwritten. Legacy `LOCKED_POSTS_REPO` + `LOCKED_POSTS_TOKEN` still work as a single repo merged into `src/content/posts`. If no secrets are configured, the checkout step is skipped.
 
+The secret must be stored **on one line**. GitHub splits multi-line secrets into one mask per line, so a pretty-printed array registers `[` and `]` as single-character masks and replaces every bracket in the logs — which breaks ANSI colors and `##[group]` folding. To avoid hand-editing a JSON string, keep a formatted copy at `scripts/ci/content-repos.local.json` (git-ignored) and run `pnpm content-repos:sync`: it validates the file, minifies it, and copies the result to the clipboard (`pbcopy` / `clip` / `wl-copy` / `xclip` / `xsel`, falling back to stdout). `pnpm content-repos:check` only validates; `--print` and `--out <file>` skip the clipboard.
+
+
 Set `CLEAR_LOCAL_POSTS=1` (or pass `--clear-local-posts`) to the prebuild step to empty this repo's local `src/content/posts` and turn the framework repo into a pure shell; the directory is git-ignored except for `.gitkeep`.
 
 To trigger a rebuild from a content repo, copy [`scripts/ci/notify-content-consumers.yml`](scripts/ci/notify-content-consumers.yml) into that repo's `.github/workflows/`. Set `PUBLIC_REPO` (or `PUBLIC_REPOS` as a JSON array of `owner/repo`) and `PUBLIC_REPO_TOKEN`. When those secrets are absent, the notification step is skipped. The public workflow listens for `locked-posts-update` and `content-update` events.

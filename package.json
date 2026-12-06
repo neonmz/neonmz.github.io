@@ -11,6 +11,8 @@
     "astro": "astro",
     "type-check": "tsc --noEmit --isolatedDeclarations",
     "new-post": "node scripts/new-post.js",
+    "content-repos:sync": "node scripts/ci/sync-content-repos.mjs",
+    "content-repos:check": "node scripts/ci/sync-content-repos.mjs --check",
     "format": "biome format --write ./src",
     "lint": "biome check --write ./src",
     "preinstall": "npx only-allow pnpm"

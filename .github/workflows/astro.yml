@@ -23,12 +23,6 @@ concurrency:
 
 env:
   BUILD_PATH: "."
-  # JSON array; see scripts/ci/checkout-content-repos.mjs. Empty = skip.
-  CONTENT_REPOS: ${{ secrets.CONTENT_REPOS }}
-  # Legacy single private-repo fallback (merged into src/content/private-posts).
-  LOCKED_POSTS_REPO: ${{ secrets.LOCKED_POSTS_REPO }}
-  LOCKED_POSTS_TOKEN: ${{ secrets.LOCKED_POSTS_TOKEN }}
-  CLEAR_LOCAL_POSTS: true
 
 jobs:
   build:
@@ -50,9 +44,16 @@ jobs:
           node-version: "22"
           cache: "pnpm"
 
-      # 内容仓库（可多个，pub / pri 均可）；未配置 secrets 时自动跳过
+      # 内容仓库（可多个，pub / pri 均可）
+      # Secrets 只在这一步可见，后续步骤读不到；未配置时脚本自行跳过。
       - name: Checkout content repositories
-        if: env.CONTENT_REPOS != '' || env.LOCKED_POSTS_REPO != ''
+        env:
+          # JSON array; see scripts/ci/checkout-content-repos.mjs. Empty = skip.
+          CONTENT_REPOS: ${{ secrets.CONTENT_REPOS }}
+          # Legacy single private-repo fallback (merged into src/content/private-posts).
+          LOCKED_POSTS_REPO: ${{ secrets.LOCKED_POSTS_REPO }}
+          LOCKED_POSTS_TOKEN: ${{ secrets.LOCKED_POSTS_TOKEN }}
+          CLEAR_LOCAL_POSTS: "true"
         run: node ./scripts/ci/checkout-content-repos.mjs
         working-directory: ${{ env.BUILD_PATH }}
 
