@@ -32,9 +32,18 @@ await build({
 	},
 });
 
+/**
+ * 清单本体不写入清单：
+ *  - `_hash` / `sw.js` 是固定名字；
+ *  - `_hash-xxx` / `_hash.xxx` 是「多清单」模式下由其它流水线产出的附加清单
+ *    （SW 侧通过 config.MANIFEST_URLS 指定），同样不该被当作普通资源缓存。
+ */
+const isManifestFile = (f) =>
+	f === "_hash" || /^_hash[-.][\w-]+$/.test(f.split(/[\\/]/).pop() || "");
+
 const files = readdirSync(DIST, { recursive: true })
 	.map((f) => f.toString())
-	.filter((f) => f !== "_hash" && f !== "sw.js")
+	.filter((f) => !isManifestFile(f) && f !== "sw.js")
 	.filter((f) => !f.startsWith("."))
 	.filter((f) => statSync(join(DIST, f)).isFile());
 

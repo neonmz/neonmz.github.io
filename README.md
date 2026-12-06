@@ -133,6 +133,11 @@ To trigger a rebuild from a content repo, copy [`scripts/ci/notify-content-consu
 
 The SW manifest marks locked page/payload URLs with `noprefetch,nocache`: they stay in the manifest so `manifestOnly` does not turn them into 404s, but SW never prefetches or caches them.
 
+Two extra manifest pragmas/options are available in `src/sw/config.ts`:
+
+- `group=<name>` — only honoured on `noprefetch` entries. When any member of the group is requested (cache hit or network), the Service Worker fills in the remaining members in the background. Group work is queued on the background budget, so it never blocks or delays the active foreground request. `nocache` members are skipped, since they must never be stored.
+- `MANIFEST_URLS` — an array of manifest URLs (default `["/_hash"]`). All manifests are fetched concurrently and merged in order (later manifests override earlier keys). If any of them fails to load, the whole sync fails and the previous manifest is kept, so a half-loaded manifest can never make `manifestOnly` 404 the rest of the site.
+
 Upload private images, attachments, and media alongside the locked Markdown file and reference them by relative path. The build encrypts resources used only by locked posts. Files in `public/` and resources used by public pages remain publicly accessible. Locked audio and video play and seek over authenticated chunks using the site's Service Worker on HTTPS or localhost. Use a browser-supported audio or video file rather than a streaming playlist.
 
 Locked-article support is based on PR #29 by [Mobell](https://github.com/mobellling/neonmzblog), adapted to this repo's hashed-URL + Astro-prebuilt encryption pipeline.

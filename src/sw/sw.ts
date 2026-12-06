@@ -24,7 +24,7 @@ import {
 import {
 	broadcast,
 	getCache,
-	MANIFEST_PATH,
+	isManifestPath,
 	mark,
 	ORIGIN,
 	perf,
@@ -133,7 +133,7 @@ sw.addEventListener("fetch", (event) => {
 	if (req.method !== "GET") return;
 	if (!/^https?:$/.test(url.protocol)) return;
 	const pathname = url.pathname;
-	if (pathname === MANIFEST_PATH) return; // 清单本身不走缓存策略
+	if (isManifestPath(pathname)) return; // 清单本体（可能有多份）不走缓存策略
 	if (pathname.endsWith("/sw.js")) return;
 	if (req.headers.has("range")) return; // 分片请求（音视频）放行
 
