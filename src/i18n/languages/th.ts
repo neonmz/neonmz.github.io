@@ -9,6 +9,8 @@ export const th: Translation = {
 	[Key.linksDescription]: "บล็อกของเพื่อนและเว็บไซต์แนะนำ",
 	[Key.other]: "อื่น ๆ",
 	[Key.otherDescription]: "หน้าและฟีเจอร์อื่น ๆ ของเว็บไซต์",
+	[Key.controlPanel]: "แผงควบคุม",
+	[Key.controlPanelDescription]: "ปรับแคช รูปลักษณ์ และภาษาในเบราว์เซอร์นี้",
 	[Key.search]: "ค้นหา",
 	[Key.searchPanel]: "แผงค้นหา",
 	[Key.searchDevTitle]: "นี่คือผลการค้นหาจำลอง",

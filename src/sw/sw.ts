@@ -17,7 +17,6 @@ import {
 	META_CACHE_NAME,
 	OPAQUE_DESTINATIONS,
 	OPAQUE_ENABLED,
-	PRECACHE_ALL_ON_INSTALL,
 	PRECACHE_FILL_MISSING_ON_ACTIVATE,
 	routing,
 } from "./config";
@@ -37,6 +36,7 @@ import { serveLockedAsset } from "./locked-assets";
 import { fillMissing, onManifestChange, sync, warmMemory } from "./manifest";
 import { onMessage } from "./messages";
 import { priorityOf } from "./net";
+import { ensurePrefs, prefs } from "./prefs";
 import { handleRouting } from "./routing";
 import { guard } from "./security";
 import {
@@ -61,7 +61,16 @@ import {
 const NAV_SYNC_INTERVAL_MS: number = 30 * 1000;
 let lastNavSync = 0;
 
+/**
+ * 控制面板的偏好存在 meta 缓存里；SW 每次被唤醒都会重置模块状态，
+ * 这里在入口处预读一次，让 fetch / install / activate 的同步判定能读到
+ * 用户上次的选择（读不到时用构建期默认值）。
+ */
+void ensurePrefs();
+
 function maybeSyncOnNavigation(event: ExtendableEvent): void {
+	// 面板里关闭「后台自动更新」后，导航不再触发 sync（手动操作仍可用）
+	if (!prefs.backgroundSync) return;
 	const now = Date.now();
 	if (now - lastNavSync < NAV_SYNC_INTERVAL_MS) return;
 	lastNavSync = now;
@@ -97,8 +106,14 @@ sw.addEventListener("install", (event) => {
 	event.waitUntil(
 		(async () => {
 			await getCache();
-			await sync({ mode: PRECACHE_ALL_ON_INSTALL ? "install" : "background" });
-			if (!PRECACHE_ALL_ON_INSTALL) await warmMemory();
+			await ensurePrefs();
+			// 全量预缓存：等入口文件，其余丢后台；关闭后只同步清单，不主动下载
+			if (prefs.prefetchOnInstall) {
+				await sync({ mode: "install" });
+			} else {
+				await sync({ mode: "manifest-only" });
+				await warmMemory();
+			}
 			await ensureHeaderRules();
 		})(),
 	);
@@ -111,8 +126,10 @@ sw.addEventListener("activate", (event) => {
 		(async () => {
 			await cleanupOldCaches();
 			if (CLAIM_ON_ACTIVATE) await sw.clients.claim();
-			await sync({ mode: "background" });
-			if (PRECACHE_FILL_MISSING_ON_ACTIVATE) await fillMissing();
+			await ensurePrefs();
+			if (prefs.backgroundSync) await sync({ mode: "background" });
+			if (prefs.prefetchOnInstall && PRECACHE_FILL_MISSING_ON_ACTIVATE)
+				await fillMissing();
 			await prefetchErrorPages(currentLang());
 			await ensureHeaderRules();
 			await warmMemory();

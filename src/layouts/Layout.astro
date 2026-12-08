@@ -137,6 +137,21 @@ const bannerOffset =
 			const hue = localStorage.getItem('hue') || configHue;
 			document.documentElement.style.setProperty('--hue', hue);
 
+			// 控制面板的外观偏好：在首屏渲染前应用，避免背景 / 动效闪烁
+			try {
+				const rawPrefs = localStorage.getItem('neon:prefs');
+				const storedPrefs = rawPrefs ? JSON.parse(rawPrefs) : {};
+				const rootEl = document.documentElement;
+				if (storedPrefs.background === false) rootEl.dataset.bg = 'off';
+				if (typeof storedPrefs.backgroundBlur === 'number') {
+					rootEl.style.setProperty('--bg-blur', storedPrefs.backgroundBlur + 'px');
+				}
+				if (storedPrefs.reduceMotion) rootEl.classList.add('reduce-motion');
+				if (storedPrefs.codeWrap) rootEl.dataset.codewrap = 'on';
+			} catch (_err) {
+				/* 存储损坏时忽略，按默认外观渲染 */
+			}
+
 			// calculate the --banner-height-extend, which needs to be a multiple of 4 to avoid blurry text
 			let offset = Math.floor(window.innerHeight * (BANNER_HEIGHT_EXTEND / 100));
 			offset = offset - offset % 4;
@@ -176,6 +191,26 @@ const bannerOffset =
 				background-size: cover;
 				background-position: center;
 				background-repeat: no-repeat;
+				filter: blur(var(--bg-blur, 0px));
+			}
+			/* 控制面板：关闭随机背景图 */
+			html[data-bg="off"] #bg-container,
+			html[data-bg="off"] .bg-container-cover {
+				display: none;
+			}
+			/* 控制面板：减少动效 */
+			html.reduce-motion *,
+			html.reduce-motion *::before,
+			html.reduce-motion *::after {
+				animation-duration: 0.001ms !important;
+				animation-iteration-count: 1 !important;
+				transition-duration: 0.001ms !important;
+				scroll-behavior: auto !important;
+			}
+			/* 控制面板：代码块自动换行 */
+			html[data-codewrap="on"] .expressive-code pre > code {
+				white-space: pre-wrap !important;
+				word-break: break-word;
 			}
 			@media (width >= 64rem)
 			{
@@ -253,6 +288,7 @@ import {
 } from "../constants/constants";
 import { siteConfig } from '../config';
 import { applyLanguage, getCurrentLanguage } from "../i18n/client";
+import { initPrefs } from "../utils/prefs";
 
 /* Preload fonts */
 // (async function() {
@@ -357,6 +393,8 @@ function init() {
 	loadTheme();
 	loadHue();
 	applyLanguage(getCurrentLanguage());
+	// 读取控制面板偏好：外观立即生效，缓存策略下发给 Service Worker
+	initPrefs();
 	showBanner();
 }
 

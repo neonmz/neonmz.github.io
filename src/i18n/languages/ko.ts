@@ -9,6 +9,8 @@ export const ko: Translation = {
 	[Key.linksDescription]: "친구 블로그와 추천 사이트",
 	[Key.other]: "기타",
 	[Key.otherDescription]: "더 많은 페이지와 사이트 기능",
+	[Key.controlPanel]: "컨트롤 패널",
+	[Key.controlPanelDescription]: "이 브라우저의 캐시, 모양, 언어를 조정합니다",
 	[Key.search]: "검색",
 	[Key.searchPanel]: "검색 패널",
 	[Key.searchDevTitle]: "가짜 검색 결과입니다",
