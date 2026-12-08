@@ -611,6 +611,12 @@ export async function doSync({
 	const local = await loadStoredManifest();
 	const cached = await cachedKeySet();
 
+	/**
+	 * 首次同步（本地还没有任何清单）时 diff 结果等于全量，页面侧不能把它当成
+	 * 「有新版本」—— 否则首次访问就会弹出更新提示。故随广播带上 initial 标记。
+	 */
+	const initial = Object.keys(local).length === 0;
+
 	// hash 变化（或新出现）的条目：必须绕过 HTTP 缓存重新下载
 	const hashChanged = new Set(
 		Object.keys(remote).filter((k) => {
@@ -702,6 +708,7 @@ export async function doSync({
 			updated,
 			removed,
 			hasEntryUpdate: updated.some(isEntryFile),
+			initial,
 		});
 	}
 	if (PRECACHE_REPORT_PROGRESS && mode !== "background") {

@@ -147,6 +147,14 @@ export const tr: Translation = {
 
 	[Key.themeColor]: "Tema Rengi",
 
+	[Key.updateAvailable]: "Yeni bir sürüm mevcut",
+	[Key.updateAvailableDescription]:
+		"Site güncellendi. En son içeriği görmek için yenileyin.",
+	[Key.updateReload]: "Yenile",
+	[Key.updateReloading]: "Yenileniyor...",
+	[Key.updateLater]: "Daha sonra",
+	[Key.updateClose]: "Güncelleme bildirimini kapat",
+
 	[Key.lightMode]: "Aydınlık",
 	[Key.darkMode]: "Koyu",
 	[Key.systemMode]: "Sistem",

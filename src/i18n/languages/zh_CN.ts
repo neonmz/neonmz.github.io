@@ -145,6 +145,13 @@ export const zh_CN: Translation = {
 
 	[Key.themeColor]: "主题色",
 
+	[Key.updateAvailable]: "有新版本可用",
+	[Key.updateAvailableDescription]: "站点内容已更新，刷新后即可查看最新内容。",
+	[Key.updateReload]: "刷新",
+	[Key.updateReloading]: "刷新中…",
+	[Key.updateLater]: "稍后",
+	[Key.updateClose]: "关闭更新提示",
+
 	[Key.lightMode]: "亮色",
 	[Key.darkMode]: "暗色",
 	[Key.systemMode]: "跟随系统",

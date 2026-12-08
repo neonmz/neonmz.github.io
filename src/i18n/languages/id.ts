@@ -148,6 +148,14 @@ export const id: Translation = {
 
 	[Key.themeColor]: "Warna Tema",
 
+	[Key.updateAvailable]: "Versi baru tersedia",
+	[Key.updateAvailableDescription]:
+		"Situs telah diperbarui. Muat ulang untuk melihat konten terbaru.",
+	[Key.updateReload]: "Muat ulang",
+	[Key.updateReloading]: "Memuat ulang...",
+	[Key.updateLater]: "Nanti",
+	[Key.updateClose]: "Tutup pemberitahuan pembaruan",
+
 	[Key.lightMode]: "Terang",
 	[Key.darkMode]: "Gelap",
 	[Key.systemMode]: "Sistem",

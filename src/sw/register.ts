@@ -145,7 +145,13 @@ export type SwEventType =
 	| "routing";
 
 export interface SwEventMap {
-	update: { updated: string[]; removed: string[]; hasEntryUpdate: boolean };
+	update: {
+		updated: string[];
+		removed: string[];
+		hasEntryUpdate: boolean;
+		/** 首次同步（本地无清单）时 diff 等于全量，不代表「有新版本」 */
+		initial?: boolean;
+	};
 	refreshed: { results: RefreshResult[] };
 	filled: { filled: string[] };
 	warmed: { warmed: number };
