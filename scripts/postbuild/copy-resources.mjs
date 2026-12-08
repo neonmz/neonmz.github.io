@@ -1,0 +1,128 @@
+// scripts/postbuild/copy-resources.mjs
+// Publishes the files referenced by `::resource{src="./x"}` in Markdown.
+//
+// This step reads the *sources* instead of the rendered HTML on purpose: Astro
+// caches rendered Markdown in node_modules/.astro/data-store.json, so a second
+// build would never re-run the remark plugin and a render-time record would be
+// lost while the cached HTML kept pointing at it.
+//
+// A file referenced **only** by encrypted posts is never copied: those keep
+// their relative href and are sealed by encrypt-locked.mjs (same pipeline as
+// images), so they can only be fetched through the Service Worker after
+// unlocking.
+
+import {
+	copyFileSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import {
+	RESOURCE_MANIFEST_VERSION,
+	resolveResourceFile,
+	resourceAssetFor,
+	resourceFileSize,
+} from "../../src/utils/resource-assets.ts";
+import { discoverLockedPosts } from "../locked-manifest.mjs";
+import { resourceManifestPath } from "../resource-manifest.mjs";
+
+const DIST = process.argv[2] || "dist";
+const ROOT = process.cwd();
+const CONTENT_ROOT = resolve(ROOT, "src/content");
+const POSTS_ROOT = resolve(ROOT, "src/content/posts");
+const EXTERNAL_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
+const MARKDOWN = /\.mdx?$/i;
+const DIRECTIVE = /^[ \t]{0,3}::resource(?:\[[^\]\n]*\])?\{([^}\n]*)\}/gm;
+const ATTRIBUTE = /([A-Za-z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s}]+))/g;
+
+const lockedFiles = new Set(
+	discoverLockedPosts().map((post) => resolve(POSTS_ROOT, post.file)),
+);
+
+/** Drop fenced blocks and inline code so documented examples are not scanned. */
+function stripCode(text) {
+	return text
+		.replace(/^([ \t]{0,3})(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[ \t]*$/gm, "")
+		.replace(/`[^`\n]*`/g, "");
+}
+
+function readSrc(attributes) {
+	for (const match of attributes.matchAll(ATTRIBUTE)) {
+		if (match[1] !== "src") continue;
+		return (match[2] ?? match[3] ?? match[4] ?? "").trim() || null;
+	}
+	return null;
+}
+
+function* markdownFiles(dir) {
+	for (const item of readdirSync(dir, { withFileTypes: true })) {
+		if (item.name.startsWith(".")) continue;
+		const full = join(dir, item.name);
+		if (item.isDirectory()) yield* markdownFiles(full);
+		else if (MARKDOWN.test(item.name)) yield full;
+	}
+}
+
+/** source file → { size, public } */
+const referenced = new Map();
+
+for (const file of markdownFiles(CONTENT_ROOT)) {
+	const text = stripCode(readFileSync(file, "utf8"));
+	const locked = lockedFiles.has(file);
+	for (const match of text.matchAll(DIRECTIVE)) {
+		const src = readSrc(match[1]);
+		if (!src || EXTERNAL_URL.test(src) || src.startsWith("/")) continue;
+		const source = resolveResourceFile(src, dirname(file), POSTS_ROOT);
+		if (!source) {
+			// The remark plugin fails the build on this; only reachable when a
+			// cached render skipped it.
+			console.warn(`[copy-resources] 找不到资源文件，跳过：${src}（${file}）`);
+			continue;
+		}
+		const entry = referenced.get(source) ?? {
+			size: resourceFileSize(source) ?? 0,
+			public: false,
+		};
+		if (!locked) entry.public = true;
+		referenced.set(source, entry);
+	}
+}
+
+const resources = [];
+for (const [source, entry] of referenced) {
+	if (!entry.public) continue;
+	const asset = resourceAssetFor(source, ROOT);
+	const target = join(DIST, asset.path);
+	mkdirSync(dirname(target), { recursive: true });
+	copyFileSync(source, target);
+	if (statSync(target).size !== entry.size) {
+		console.warn(`[copy-resources] ${asset.path} 复制后大小与源文件不一致`);
+	}
+	resources.push({
+		path: asset.path,
+		file: relative(ROOT, source).split(sep).join("/"),
+		size: entry.size,
+	});
+}
+
+resources.sort((a, b) => a.path.localeCompare(b.path));
+mkdirSync(dirname(resourceManifestPath), { recursive: true });
+writeFileSync(
+	resourceManifestPath,
+	`${JSON.stringify(
+		{ version: RESOURCE_MANIFEST_VERSION, resources },
+		null,
+		2,
+	)}\n`,
+);
+
+const sealed = referenced.size - resources.length;
+console.log(
+	`[copy-resources] ${resources.length} 个资源已复制到 ${join(DIST, "_astro")}` +
+		(sealed > 0
+			? `，${sealed} 个仅用于加密文章（交由 encrypt-locked 处理）`
+			: ""),
+);

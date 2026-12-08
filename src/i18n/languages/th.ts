@@ -152,6 +152,10 @@ export const th: Translation = {
 
 	[Key.more]: "ดูเพิ่ม",
 
+	[Key.resourceDownload]: "ดาวน์โหลด",
+	[Key.resourceOpen]: "เปิด",
+	[Key.resourceFileType]: "ไฟล์",
+
 	[Key.author]: "ผู้เขียน",
 	[Key.publishedAt]: "เผยแพร่เมื่อ",
 	[Key.license]: "สัญญาอนุญาต",

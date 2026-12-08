@@ -147,6 +147,10 @@ enum I18nKey {
 
 	more = "more",
 
+	resourceDownload = "resourceDownload",
+	resourceOpen = "resourceOpen",
+	resourceFileType = "resourceFileType",
+
 	author = "author",
 	publishedAt = "publishedAt",
 	license = "license",

@@ -29,6 +29,7 @@ import { GithubCardComponent } from "./src/plugins/rehype-component-github-card.
 import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype.js";
 import { remarkExcerpt } from "./src/plugins/remark-excerpt.js";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
+import { remarkResource } from "./src/plugins/remark-resource.mjs";
 
 // const site =
 // 	process.env.SITE ||
@@ -161,6 +162,9 @@ export default defineConfig({
 			remarkDirective,
 			remarkSectionize,
 			parseDirectiveNode,
+			// after parseDirectiveNode: it overwrites hName/hProperties on every
+			// directive, so the ::resource card has to be built last
+			remarkResource,
 		],
 		rehypePlugins: [
 			[

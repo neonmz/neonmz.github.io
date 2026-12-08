@@ -151,6 +151,10 @@ export const zh_CN: Translation = {
 
 	[Key.more]: "更多",
 
+	[Key.resourceDownload]: "下载",
+	[Key.resourceOpen]: "打开",
+	[Key.resourceFileType]: "文件",
+
 	[Key.author]: "作者",
 	[Key.publishedAt]: "发布于",
 	[Key.license]: "许可协议",

@@ -154,6 +154,10 @@ export const ko: Translation = {
 
 	[Key.more]: "더 보기",
 
+	[Key.resourceDownload]: "다운로드",
+	[Key.resourceOpen]: "열기",
+	[Key.resourceFileType]: "파일",
+
 	[Key.author]: "저자",
 	[Key.publishedAt]: "게시일",
 	[Key.license]: "라이선스",
