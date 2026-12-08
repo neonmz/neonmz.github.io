@@ -13,6 +13,7 @@ import { getPostUrlBySlug } from "@utils/url-utils";
 import { Icon } from "astro-icon/components";
 import { licenseConfig, profileConfig, siteConfig } from "@/config";
 import ImageWrapper from "./misc/ImageWrapper.astro";
+import PostLanguageSwitch from "./PostLanguageSwitch.astro";
 import PostMetadata from "./PostMeta.astro";
 
 interface Props {
@@ -41,7 +42,7 @@ const jsonLd = {
 };
 ---
 
-<MainGridLayout banner={entry.data.image} title={entry.data.title} description={entry.data.description} lang={entry.data.lang} setOGTypeArticle={true} headings={headings} canonicalUrl={canonicalUrl}>
+<MainGridLayout banner={entry.data.image} title={entry.data.title} description={entry.data.description} lang={entry.data.lang} setOGTypeArticle={true} headings={headings} languages={entry.data.languages} canonicalUrl={canonicalUrl}>
     <script is:inline slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>
     <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative mb-4">
         <div id="post-container" class:list={["card-base z-10 px-6 md:px-9 pt-6 pb-4 relative w-full ", {}]}>
@@ -83,6 +84,7 @@ const jsonLd = {
                         tags={entry.data.tags}
                         category={entry.data.category}
                 ></PostMetadata>
+                <PostLanguageSwitch versions={entry.data.langVersions} current={entry.data.lang} />
                 {!entry.data.image && <div class="border-[var(--line-divider)] border-dashed border-b-[1px] mb-5"></div>}
             </div>
 

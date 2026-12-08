@@ -18,6 +18,9 @@ export const vi: Translation = {
 	[Key.searchDevTestDescription]:
 		"Hãy chạy <mark>npm build && npm preview</mark> thay thế.",
 	[Key.language]: "Ngôn ngữ",
+	[Key.postLanguageVersions]: "Cũng có bản dịch",
+	[Key.postLanguageFallback]:
+		"Không có bản dịch ngôn ngữ của bạn, đang hiển thị",
 
 	[Key.bangumi]: "Bangumi",
 	[Key.bangumiDrama]: "Phim bộ",

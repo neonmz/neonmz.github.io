@@ -18,6 +18,8 @@ export const en: Translation = {
 	[Key.searchDevTestDescription]:
 		"Try running <mark>npm build && npm preview</mark> instead.",
 	[Key.language]: "Language",
+	[Key.postLanguageVersions]: "Also available in",
+	[Key.postLanguageFallback]: "Not available in your language, showing",
 
 	[Key.bangumi]: "Bangumi",
 	[Key.bangumiDrama]: "Drama",

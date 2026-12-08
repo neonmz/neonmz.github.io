@@ -13,6 +13,8 @@ enum I18nKey {
 	searchDevTestTitle = "searchDevTestTitle",
 	searchDevTestDescription = "searchDevTestDescription",
 	language = "language",
+	postLanguageVersions = "postLanguageVersions",
+	postLanguageFallback = "postLanguageFallback",
 
 	bangumi = "bangumi",
 	bangumiDrama = "bangumiDrama",

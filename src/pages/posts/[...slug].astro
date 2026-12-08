@@ -3,6 +3,12 @@ import LockedPost from "@components/LockedPost.astro";
 import PostArticle from "@components/PostArticle.astro";
 import { getSortedPosts } from "@utils/content-utils";
 import { getLockedPosts, hashedSlug } from "@utils/locked-posts";
+import {
+	groupPostsByTranslation,
+	langOf,
+	sortLangVersions,
+} from "@utils/post-i18n";
+import { getPostUrlBySlug } from "@utils/url-utils";
 
 export async function getStaticPaths() {
 	const [blogEntries, lockedEntries] = await Promise.all([
@@ -12,7 +18,15 @@ export async function getStaticPaths() {
 	const publicIds = new Set(blogEntries.map((entry) => entry.id));
 	const hashes = new Set<string>();
 
-	return [
+	const paths: {
+		params: { slug: string };
+		props: {
+			entry: import("astro:content").CollectionEntry<"posts">;
+			locked?: boolean;
+			hash?: string;
+			canonicalUrl?: string;
+		};
+	}[] = [
 		...blogEntries.map((entry) => ({
 			params: { slug: entry.id },
 			props: { entry, locked: false },
@@ -31,17 +45,53 @@ export async function getStaticPaths() {
 				};
 			}),
 	];
+
+	/**
+	 * 多语言文章的逻辑页。
+	 * 翻译组里没有 index.md（即 /posts/{key}/ 不存在）时，用默认语言版本补一个，
+	 * 保证直接访问逻辑路径也能出内容；SW / swup 会再按访客语言劫持成具体版本。
+	 */
+	for (const [key, members] of groupPostsByTranslation(blogEntries)) {
+		if (members.length < 2) continue;
+		if (publicIds.has(key) || hashes.has(key)) continue;
+
+		const preferred = sortLangVersions(
+			members.map((member) => ({
+				lang: langOf(member),
+				slug: member.id,
+				title: member.data.title,
+			})),
+		)[0];
+		if (!preferred) continue;
+
+		const entry = members.find((member) => member.id === preferred.slug);
+		if (!entry) continue;
+
+		paths.push({
+			params: { slug: key },
+			props: {
+				entry,
+				locked: false,
+				// 逻辑页和具体版本内容一致，canonical 指向具体版本避免重复收录
+				canonicalUrl: getPostUrlBySlug(preferred.slug),
+			},
+		});
+	}
+
+	return paths;
 }
 
 const {
 	entry,
 	locked = false,
 	hash = "",
+	canonicalUrl,
 } = Astro.props as {
 	entry: import("astro:content").CollectionEntry<"posts">;
 	locked?: boolean;
 	hash?: string;
+	canonicalUrl?: string;
 };
 ---
 
-{locked ? <LockedPost hash={hash} /> : <PostArticle entry={entry} />}
+{locked ? <LockedPost hash={hash} /> : <PostArticle entry={entry} canonicalUrl={canonicalUrl} />}

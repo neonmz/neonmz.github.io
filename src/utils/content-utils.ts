@@ -2,6 +2,12 @@ import { type CollectionEntry, getCollection } from "astro:content";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import { getCategoryUrl } from "@utils/url-utils.ts";
+import {
+	applyPostLanguages,
+	ensurePostLanguages,
+	isPublicPost,
+	translationKeyOf,
+} from "./post-i18n";
 
 async function getRawAboutMultiLanguage() {
 	const allLanguages = await getCollection("about");
@@ -13,9 +19,10 @@ export async function getAboutMultiLanguage(): Promise<
 	CollectionEntry<"about">[]
 > {
 	const allAboutPages = await getRawAboutMultiLanguage();
+	// entry.id 就是语言代码（about/en.md → en），全部页共享同一份语言列表
 	const languages = allAboutPages.map((entry) => entry.id);
-	for (let i = 0; i < allAboutPages.length - 1; i++) {
-		allAboutPages[i].data.languages = languages;
+	for (const entry of allAboutPages) {
+		entry.data.languages = languages;
 	}
 	return allAboutPages;
 }
@@ -26,20 +33,15 @@ export async function getStatusPages(): Promise<CollectionEntry<"http">[]> {
 	return statusPages;
 }
 
-// // Retrieve posts and sort them by publication date
-// Naming aligned with PR #29 (Mobell / mobellling/neonmzblog):
-// locked posts are simply the negated public filter.
-function isPublicPost({
-	data,
-}: Pick<CollectionEntry<"posts">, "data">): boolean {
-	// Encrypted posts live in the same collection; never expose them through
-	// listings, prev/next, tags or categories.
-	const unlocked = !data.algorithm || data.algorithm.toLowerCase() === "none";
-	return (import.meta.env.PROD ? data.draft !== true : true) && unlocked;
-}
+// 命名与 PR #29 (Mobell / mobellling/neonmzblog) 保持一致：
+// 加密文章就是「非公开」的取反，见 post-i18n.ts 的 isPublicPost。
 
 async function getRawSortedPosts() {
+	// 先把语言版本收集好：列表/路由/语言切换器都依赖 data.languages
+	await ensurePostLanguages();
+
 	const allBlogPosts = await getCollection("posts", isPublicPost);
+	applyPostLanguages(allBlogPosts);
 
 	const sorted = allBlogPosts.sort((a, b) => {
 		const dateA = new Date(a.data.published);
@@ -49,17 +51,40 @@ async function getRawSortedPosts() {
 	return sorted;
 }
 
+/**
+ * 上一篇 / 下一篇。
+ * 跳过「同一翻译组」的条目：一篇文章的中文版和英文版之间不该互相成为上下篇。
+ */
+function assignNeighbors(sorted: CollectionEntry<"posts">[]): void {
+	const groups = sorted.map((entry) => translationKeyOf(entry));
+
+	for (let i = 0; i < sorted.length; i++) {
+		let newer = -1;
+		for (let j = i - 1; j >= 0; j--) {
+			if (groups[j] !== groups[i]) {
+				newer = j;
+				break;
+			}
+		}
+		let older = -1;
+		for (let j = i + 1; j < sorted.length; j++) {
+			if (groups[j] !== groups[i]) {
+				older = j;
+				break;
+			}
+		}
+
+		sorted[i].data.nextSlug = newer >= 0 ? sorted[newer].id : "";
+		sorted[i].data.nextTitle = newer >= 0 ? sorted[newer].data.title : "";
+		sorted[i].data.prevSlug = older >= 0 ? sorted[older].id : "";
+		sorted[i].data.prevTitle = older >= 0 ? sorted[older].data.title : "";
+	}
+}
+
 let _getSortedPosts = async () => {
 	const sorted = await getRawSortedPosts();
+	assignNeighbors(sorted);
 
-	for (let i = 1; i < sorted.length; i++) {
-		sorted[i].data.nextSlug = sorted[i - 1].id;
-		sorted[i].data.nextTitle = sorted[i - 1].data.title;
-	}
-	for (let i = 0; i < sorted.length - 1; i++) {
-		sorted[i].data.prevSlug = sorted[i + 1].id;
-		sorted[i].data.prevTitle = sorted[i + 1].data.title;
-	}
 	if (import.meta.env.PROD) _getSortedPosts = async () => sorted;
 
 	return sorted;

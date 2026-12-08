@@ -18,6 +18,8 @@ export const tr: Translation = {
 	[Key.searchDevTestDescription]:
 		"Bunun yerine <mark>npm build && npm preview</mark> çalıştırın.",
 	[Key.language]: "Dil",
+	[Key.postLanguageVersions]: "Diğer dillerde de var",
+	[Key.postLanguageFallback]: "Dilinizde sürüm yok, gösterilen:",
 
 	[Key.bangumi]: "Bangumi",
 	[Key.bangumiDrama]: "Dizi",
