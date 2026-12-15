@@ -3,18 +3,18 @@ import I18nKey from "@i18n/i18nKey";
 // @ts-expect-error virtual module
 import 'virtual:iconify-bundle';
 import Icon from "@iconify/svelte";
-import { getDefaultHue, getHue, setHue } from "@utils/setting-utils";
+import { getDefaultHue } from "@utils/setting-utils";
+import { prefs, updatePrefs } from "@utils/prefs";
 import { language, translate } from "@/i18n/client";
 
-let hue = getHue();
 const defaultHue = getDefaultHue();
 
-function resetHue() {
-	hue = getDefaultHue();
+function setHueValue(value: number) {
+	updatePrefs({ hue: value });
 }
 
-$: if (hue || hue === 0) {
-	setHue(hue);
+function resetHue() {
+	setHueValue(getDefaultHue());
 }
 </script>
 
@@ -26,7 +26,7 @@ $: if (hue || hue === 0) {
         >
             {translate(I18nKey.themeColor, $language)}
             <button aria-label="Reset to Default" class="btn-regular w-7 h-7 rounded-md  active:scale-90 will-change-transform"
-                    class:opacity-0={hue === defaultHue} class:pointer-events-none={hue === defaultHue} on:click={resetHue}>
+                    class:opacity-0={$prefs.hue === defaultHue} class:pointer-events-none={$prefs.hue === defaultHue} on:click={resetHue}>
                 <div class="text-[var(--btn-content)]">
                     <Icon icon="fa6-solid:arrow-rotate-left" class="text-[0.875rem]"></Icon>
                 </div>
@@ -35,13 +35,14 @@ $: if (hue || hue === 0) {
         <div class="flex gap-1">
             <div id="hueValue" class="transition bg-[var(--btn-regular-bg)] w-10 h-7 rounded-md flex justify-center
             font-bold text-sm items-center text-[var(--btn-content)]">
-                {hue}
+                {$prefs.hue}
             </div>
         </div>
     </div>
     <div class="w-full h-6 px-1 bg-[oklch(0.80_0.10_0)] dark:bg-[oklch(0.70_0.10_0)] rounded select-none">
-        <input aria-label={translate(I18nKey.themeColor, $language)} type="range" min="0" max="360" bind:value={hue}
-               class="slider" id="colorSlider" step="5" style="width: 100%">
+        <input aria-label={translate(I18nKey.themeColor, $language)} type="range" min="0" max="360" value={$prefs.hue}
+               class="slider" id="colorSlider" step="5" style="width: 100%"
+               on:input={(e) => setHueValue(Number(e.currentTarget.value))}>
     </div>
 </div>
 

@@ -9,6 +9,9 @@ export const vi: Translation = {
 	[Key.linksDescription]: "Blog bạn bè và các trang được đề xuất",
 	[Key.other]: "Khác",
 	[Key.otherDescription]: "Các trang và tính năng khác của trang web",
+	[Key.controlPanel]: "Bảng điều khiển",
+	[Key.controlPanelDescription]:
+		"Tùy chỉnh bộ nhớ đệm, giao diện và ngôn ngữ trên trình duyệt này",
 	[Key.search]: "Tìm kiếm",
 	[Key.searchPanel]: "Bảng tìm kiếm",
 	[Key.searchDevTitle]: "Đây là kết quả tìm kiếm giả",
@@ -18,6 +21,9 @@ export const vi: Translation = {
 	[Key.searchDevTestDescription]:
 		"Hãy chạy <mark>npm build && npm preview</mark> thay thế.",
 	[Key.language]: "Ngôn ngữ",
+	[Key.postLanguageVersions]: "Cũng có bản dịch",
+	[Key.postLanguageFallback]:
+		"Không có bản dịch ngôn ngữ của bạn, đang hiển thị",
 
 	[Key.bangumi]: "Bangumi",
 	[Key.bangumiDrama]: "Phim bộ",
@@ -147,11 +153,23 @@ export const vi: Translation = {
 
 	[Key.themeColor]: "Màu giao diện",
 
+	[Key.updateAvailable]: "Đã có phiên bản mới",
+	[Key.updateAvailableDescription]:
+		"Trang đã được cập nhật. Tải lại để xem nội dung mới nhất.",
+	[Key.updateReload]: "Tải lại",
+	[Key.updateReloading]: "Đang tải lại…",
+	[Key.updateLater]: "Để sau",
+	[Key.updateClose]: "Đóng thông báo cập nhật",
+
 	[Key.lightMode]: "Sáng",
 	[Key.darkMode]: "Tối",
 	[Key.systemMode]: "Hệ thống",
 
 	[Key.more]: "Thêm",
+
+	[Key.resourceDownload]: "Tải xuống",
+	[Key.resourceOpen]: "Mở",
+	[Key.resourceFileType]: "Tệp",
 
 	[Key.author]: "Tác giả",
 	[Key.publishedAt]: "Đăng vào lúc",

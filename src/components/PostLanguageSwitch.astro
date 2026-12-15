@@ -1,0 +1,64 @@
+---
+import I18nKey from "@i18n/i18nKey";
+import { languageLabel, sameLang } from "@i18n/lang-core";
+import { i18n } from "@i18n/translation";
+import { getPostUrlBySlug } from "@utils/url-utils";
+
+interface LanguageVersionOption {
+	lang: string;
+}
+
+interface Props {
+	/** 所有语言版本（按站点默认语言优先排序） */
+	versions: readonly LanguageVersionOption[];
+	/** 当前页实际渲染的语言 */
+	current: string;
+	/** 文章逻辑路径 slug（translationKey），链接指向 /posts/{logicalSlug}/?lang=xx */
+	logicalSlug?: string;
+	/** 非文章页面（如 About）的逻辑路径 URL，传了它就不用 logicalSlug */
+	logicalUrl?: string;
+}
+
+const { versions, current, logicalSlug = "", logicalUrl } = Astro.props;
+const baseHref = logicalUrl ?? getPostUrlBySlug(logicalSlug);
+// 只有一个版本时没有切换的意义，直接不渲染
+const hasVersions = versions.length > 1;
+---
+
+{hasVersions && (
+	<div
+		class="post-language-switch flex flex-wrap items-center gap-x-2 gap-y-1 mb-4 text-sm text-black/50 dark:text-white/50 transition"
+		data-post-language-switch
+		data-post-languages={versions.map((item) => item.lang).join(",")}
+		data-post-lang={current}
+	>
+		<span class="mr-1" data-i18n-key={I18nKey.postLanguageVersions}>
+			{i18n(I18nKey.postLanguageVersions)}
+		</span>
+		{versions.map((item) => (
+			<a
+				href={`${baseHref}?lang=${encodeURIComponent(item.lang)}`}
+				data-lang={item.lang}
+				data-active={sameLang(item.lang, current) ? "true" : "false"}
+				class="post-language-switch-item rounded-md px-1.5 py-0.5 transition hover:text-[var(--primary)]"
+				aria-label={languageLabel(item.lang)}
+			>
+				{languageLabel(item.lang)}
+			</a>
+		))}
+		{/* 访客语言没有对应版本时由客户端补上提示，服务端不知道 localStorage 里的语言 */}
+		<span class="flex items-center gap-1" data-post-language-fallback hidden>
+			<span data-i18n-key={I18nKey.postLanguageFallback}>
+				{i18n(I18nKey.postLanguageFallback)}
+			</span>
+			<span data-fallback-lang class="font-medium text-[var(--primary)]"></span>
+		</span>
+	</div>
+)}
+
+<style>
+	.post-language-switch-item[data-active="true"] {
+		color: var(--primary);
+		font-weight: 500;
+	}
+</style>

@@ -9,6 +9,9 @@ export const id: Translation = {
 	[Key.linksDescription]: "Blog teman dan situs rekomendasi",
 	[Key.other]: "Lainnya",
 	[Key.otherDescription]: "Halaman dan fitur situs lainnya",
+	[Key.controlPanel]: "Panel Kontrol",
+	[Key.controlPanelDescription]:
+		"Atur cache, tampilan, dan bahasa di browser ini",
 	[Key.search]: "Cari",
 	[Key.searchPanel]: "Panel Pencarian",
 	[Key.searchDevTitle]: "Ini adalah hasil pencarian palsu",
@@ -18,6 +21,8 @@ export const id: Translation = {
 	[Key.searchDevTestDescription]:
 		"Jalankan <mark>npm build && npm preview</mark> sebagai gantinya.",
 	[Key.language]: "Bahasa",
+	[Key.postLanguageVersions]: "Juga tersedia dalam",
+	[Key.postLanguageFallback]: "Tidak ada versi dalam bahasa Anda, menampilkan",
 
 	[Key.bangumi]: "Bangumi",
 	[Key.bangumiDrama]: "Drama",
@@ -148,11 +153,23 @@ export const id: Translation = {
 
 	[Key.themeColor]: "Warna Tema",
 
+	[Key.updateAvailable]: "Versi baru tersedia",
+	[Key.updateAvailableDescription]:
+		"Situs telah diperbarui. Muat ulang untuk melihat konten terbaru.",
+	[Key.updateReload]: "Muat ulang",
+	[Key.updateReloading]: "Memuat ulang...",
+	[Key.updateLater]: "Nanti",
+	[Key.updateClose]: "Tutup pemberitahuan pembaruan",
+
 	[Key.lightMode]: "Terang",
 	[Key.darkMode]: "Gelap",
 	[Key.systemMode]: "Sistem",
 
 	[Key.more]: "Lainnya",
+
+	[Key.resourceDownload]: "Unduh",
+	[Key.resourceOpen]: "Buka",
+	[Key.resourceFileType]: "Berkas",
 
 	[Key.author]: "Penulis",
 	[Key.publishedAt]: "Diterbitkan pada",

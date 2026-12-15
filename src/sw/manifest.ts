@@ -15,7 +15,6 @@
 import type { Manifest, ManifestEntry, Pragmas } from "./config";
 import {
 	GROUP_PREFETCH_COOLDOWN_MS,
-	GROUP_PREFETCH_ENABLED,
 	GROUP_PREFETCH_PRIORITY,
 	MANIFEST_KEY,
 	MANIFEST_ONLY_INDEX_FILES,
@@ -23,7 +22,6 @@ import {
 	MANIFEST_ONLY_TRY_HTML_EXTENSION,
 	MANIFEST_URLS,
 	MATCH_IGNORE_VARY,
-	MEMORY_ENABLED,
 	MEMORY_MAX_ENTRY_BYTES,
 	MEMORY_WARM_MAX_BYTES,
 	MEMORY_WARM_ON_INSTALL,
@@ -63,6 +61,7 @@ import {
 	markNetOk,
 	scheduler,
 } from "./net";
+import { prefs } from "./prefs";
 
 export const EMPTY_PRAGMAS: Pragmas = {
 	nocache: false,
@@ -510,7 +509,7 @@ const groupLastTrigger = new Map<string, number>();
  * 返回真正下载成功的 URL 列表；组不存在 / 只有一个成员时返回空数组。
  */
 export function prefetchGroup(group: string): Promise<string[]> {
-	if (!GROUP_PREFETCH_ENABLED || !group) return Promise.resolve([]);
+	if (!prefs.groupPrefetch || !group) return Promise.resolve([]);
 	const running = groupRunning.get(group);
 	if (running) return running;
 
@@ -556,7 +555,7 @@ export function triggerGroupPrefetch(
 	group: string | null | undefined,
 	waitUntil?: (p: Promise<unknown>) => void,
 ): void {
-	if (!GROUP_PREFETCH_ENABLED || !group) return;
+	if (!prefs.groupPrefetch || !group) return;
 	const now = Date.now();
 	const last = groupLastTrigger.get(group) || 0;
 	if (now - last < GROUP_PREFETCH_COOLDOWN_MS) return;
@@ -611,6 +610,12 @@ export async function doSync({
 	const local = await loadStoredManifest();
 	const cached = await cachedKeySet();
 
+	/**
+	 * 首次同步（本地还没有任何清单）时 diff 结果等于全量，页面侧不能把它当成
+	 * 「有新版本」—— 否则首次访问就会弹出更新提示。故随广播带上 initial 标记。
+	 */
+	const initial = Object.keys(local).length === 0;
+
 	// hash 变化（或新出现）的条目：必须绕过 HTTP 缓存重新下载
 	const hashChanged = new Set(
 		Object.keys(remote).filter((k) => {
@@ -641,6 +646,13 @@ export async function doSync({
 
 	const next: Manifest = Object.create(null);
 	for (const k of Object.keys(remote)) next[k] = remote[k];
+
+	// manifest-only：只更新清单（用于「安装时不预取」），一个文件都不下载。
+	// 清单本身仍要刷新，否则 manifestOnly 的 404 判定会停在旧版本。
+	if (mode === "manifest-only") {
+		await saveManifest(next);
+		return { updated: [], removed };
+	}
 
 	const changed = Array.from(changedSet).filter(
 		(k) => !remote[k].pragmas.nocache && !remote[k].pragmas.noprefetch,
@@ -695,13 +707,18 @@ export async function doSync({
 
 	await saveManifest(next);
 
-	const updated = Array.from(changedSet);
+	// 只把真正会下载落盘的条目算作「更新」。
+	// nocache / noprefetch（如加密文章的 HTML 与 payload）按约定永不入缓存，
+	// 因此每次 sync 都会出现在 changedSet 里；若把它们广播出去，hasEntryUpdate
+	// 会恒为 true，页面每次加载（包括刚刷新完）都会提示「有新版本」。
+	const updated = changed;
 	if (updated.length) {
 		broadcast({
 			type: "sw:update",
 			updated,
 			removed,
 			hasEntryUpdate: updated.some(isEntryFile),
+			initial,
 		});
 	}
 	if (PRECACHE_REPORT_PROGRESS && mode !== "background") {
@@ -793,7 +810,7 @@ export async function fillMissing(): Promise<{ filled: string[] }> {
 /* ============================ 内存预热 ============================ */
 
 export async function warmMemory(): Promise<{ warmed: number; bytes: number }> {
-	if (!MEMORY_ENABLED || !MEMORY_WARM_ON_INSTALL)
+	if (!prefs.memoryCache || !MEMORY_WARM_ON_INSTALL)
 		return { warmed: 0, bytes: 0 };
 	const m = await loadStoredManifest();
 	const cache = await getCache();

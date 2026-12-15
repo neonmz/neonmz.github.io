@@ -5,7 +5,6 @@
 
 import type { From } from "./config";
 import {
-	CACHE_OUTSIDE_MANIFEST,
 	CACHEABLE_DESTINATIONS,
 	ERROR_PAGE_ENABLED,
 	ERROR_PAGE_IGNORE_CONTENT_TYPE_FOR_NAVIGATION,
@@ -23,7 +22,6 @@ import {
 	MANIFEST_ONLY_MARK_HEADER,
 	MANIFEST_ONLY_STATUS,
 	MATCH_IGNORE_VARY,
-	NAV_FALLBACK_OFFLINE,
 	P,
 	PASSTHROUGH_DESTINATIONS,
 	QUEUE_TIMEOUT_MS,
@@ -60,6 +58,7 @@ import {
 	queueTimeoutFor,
 	scheduledFetch,
 } from "./net";
+import { ensurePrefs, prefs } from "./prefs";
 import type { FetchCtx, ReqLike } from "./serve";
 import {
 	applyPragmaStatus,
@@ -80,6 +79,7 @@ export async function handleSameOrigin(
 	req: Request,
 ): Promise<Response> {
 	const t0 = Date.now();
+	await ensurePrefs();
 	const cache = await getCache();
 
 	// Swup / SPA 用 fetch() 拉 HTML：destination 是 empty 但本质是页面请求
@@ -187,7 +187,7 @@ export async function handleSameOrigin(
 	/* ---------------- 本源不可达：一个请求都不发，直接查缓存 ---------------- */
 	if (!isReachable(url.origin)) {
 		const m = await cacheMatch(cache, cacheTarget, req as ReqLike, dest, {
-			navFallback: NAV_FALLBACK_OFFLINE,
+			navFallback: prefs.offlineFallback,
 		});
 		const res = m.res || (await offlineResponse(req as ReqLike));
 		return done(res, m.res ? m.from : "offline-miss");
@@ -295,7 +295,7 @@ export async function handleSameOrigin(
 
 	// 清单外同源静态资源按需缓存（cacheTarget === url，按请求 URL 键）
 	if (
-		CACHE_OUTSIDE_MANIFEST &&
+		prefs.cacheOutsideManifest &&
 		res.ok &&
 		res.type === "basic" &&
 		CACHEABLE_DESTINATIONS.has(dest)

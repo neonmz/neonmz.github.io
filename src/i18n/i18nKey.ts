@@ -6,6 +6,8 @@ enum I18nKey {
 	linksDescription = "linksDescription",
 	other = "other",
 	otherDescription = "otherDescription",
+	controlPanel = "controlPanel",
+	controlPanelDescription = "controlPanelDescription",
 	search = "search",
 	searchPanel = "searchPanel",
 	searchDevTitle = "searchDevTitle",
@@ -13,6 +15,8 @@ enum I18nKey {
 	searchDevTestTitle = "searchDevTestTitle",
 	searchDevTestDescription = "searchDevTestDescription",
 	language = "language",
+	postLanguageVersions = "postLanguageVersions",
+	postLanguageFallback = "postLanguageFallback",
 
 	bangumi = "bangumi",
 	bangumiDrama = "bangumiDrama",
@@ -141,11 +145,22 @@ enum I18nKey {
 
 	themeColor = "themeColor",
 
+	updateAvailable = "updateAvailable",
+	updateAvailableDescription = "updateAvailableDescription",
+	updateReload = "updateReload",
+	updateReloading = "updateReloading",
+	updateLater = "updateLater",
+	updateClose = "updateClose",
+
 	lightMode = "lightMode",
 	darkMode = "darkMode",
 	systemMode = "systemMode",
 
 	more = "more",
+
+	resourceDownload = "resourceDownload",
+	resourceOpen = "resourceOpen",
+	resourceFileType = "resourceFileType",
 
 	author = "author",
 	publishedAt = "publishedAt",

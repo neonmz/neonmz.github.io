@@ -1,0 +1,8 @@
+Release notes — v1.0
+====================
+
+- Resource cards are rendered by the `::resource` markdown directive.
+- Relative paths are resolved against the markdown file.
+- Encrypted posts keep the file private until the post is unlocked.
+
+Thanks for reading!

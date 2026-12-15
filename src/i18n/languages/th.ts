@@ -9,6 +9,8 @@ export const th: Translation = {
 	[Key.linksDescription]: "บล็อกของเพื่อนและเว็บไซต์แนะนำ",
 	[Key.other]: "อื่น ๆ",
 	[Key.otherDescription]: "หน้าและฟีเจอร์อื่น ๆ ของเว็บไซต์",
+	[Key.controlPanel]: "แผงควบคุม",
+	[Key.controlPanelDescription]: "ปรับแคช รูปลักษณ์ และภาษาในเบราว์เซอร์นี้",
 	[Key.search]: "ค้นหา",
 	[Key.searchPanel]: "แผงค้นหา",
 	[Key.searchDevTitle]: "นี่คือผลการค้นหาจำลอง",
@@ -18,6 +20,8 @@ export const th: Translation = {
 	[Key.searchDevTestDescription]:
 		"ให้รัน <mark>npm build && npm preview</mark> แทน",
 	[Key.language]: "ภาษา",
+	[Key.postLanguageVersions]: "มีฉบับภาษาอื่น",
+	[Key.postLanguageFallback]: "ไม่มีฉบับในภาษาของคุณ กำลังแสดง",
 
 	[Key.bangumi]: "Bangumi",
 	[Key.bangumiDrama]: "ซีรีส์",
@@ -146,11 +150,22 @@ export const th: Translation = {
 
 	[Key.themeColor]: "สีของธีม",
 
+	[Key.updateAvailable]: "มีเวอร์ชันใหม่พร้อมใช้งาน",
+	[Key.updateAvailableDescription]: "เว็บไซต์ได้รับการอัปเดตแล้ว รีเฟรชเพื่อดูเนื้อหาล่าสุด",
+	[Key.updateReload]: "รีเฟรช",
+	[Key.updateReloading]: "กำลังรีเฟรช…",
+	[Key.updateLater]: "ไว้ภายหลัง",
+	[Key.updateClose]: "ปิดการแจ้งเตือนอัปเดต",
+
 	[Key.lightMode]: "สว่าง",
 	[Key.darkMode]: "มืด",
 	[Key.systemMode]: "ตามระบบ",
 
 	[Key.more]: "ดูเพิ่ม",
+
+	[Key.resourceDownload]: "ดาวน์โหลด",
+	[Key.resourceOpen]: "เปิด",
+	[Key.resourceFileType]: "ไฟล์",
 
 	[Key.author]: "ผู้เขียน",
 	[Key.publishedAt]: "เผยแพร่เมื่อ",

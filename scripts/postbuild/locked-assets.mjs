@@ -1,5 +1,5 @@
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream, realpathSync } from "node:fs";
 import {
 	mkdir,
 	readdir,
@@ -23,43 +23,17 @@ import { pathToFileURL } from "node:url";
 import { parse, parseFragment, serialize } from "parse5";
 import values from "postcss-value-parser";
 import {
+	isLockedInlineType,
 	LOCKED_CHUNK_BYTES,
 	LOCKED_CHUNK_IV_BYTES,
 	LOCKED_RESOURCE_MARKER,
 	lockedChunkContext,
 	lockedChunkPath,
+	lockedMimeType,
 } from "../../src/utils/locked-asset-format.ts";
 import { imageOutputsPath } from "../locked-image-outputs.mjs";
 import { POSTS_ROOT } from "../locked-manifest.mjs";
-
-const types = new Map(
-	Object.entries({
-		avif: "image/avif",
-		bmp: "image/bmp",
-		gif: "image/gif",
-		ico: "image/x-icon",
-		jpeg: "image/jpeg",
-		jpg: "image/jpeg",
-		png: "image/png",
-		svg: "image/svg+xml",
-		webp: "image/webp",
-		apng: "image/apng",
-		mp4: "video/mp4",
-		m4v: "video/mp4",
-		webm: "video/webm",
-		ogv: "video/ogg",
-		mov: "video/quicktime",
-		mp3: "audio/mpeg",
-		m4a: "audio/mp4",
-		ogg: "audio/ogg",
-		oga: "audio/ogg",
-		opus: "audio/ogg",
-		wav: "audio/wav",
-		aac: "audio/aac",
-		flac: "audio/flac",
-		vtt: "text/vtt",
-	}),
-);
+import { readResourceManifest } from "../resource-manifest.mjs";
 
 const mediaTags = new Set([
 	"img",
@@ -320,7 +294,7 @@ async function sealAsset(dist, file, name) {
 	const id = randomBytes(16).toString("hex");
 	const key = randomBytes(32);
 	const size = (await stat(file)).size;
-	const mime = types.get(extname(name).slice(1).toLowerCase());
+	const mime = lockedMimeType(name);
 	let index = 0;
 	const path = (part) => join(dist, "." + lockedChunkPath(id, part));
 	await mkdir(dirname(path(0)), { recursive: true });
@@ -356,6 +330,39 @@ async function sealAsset(dist, file, name) {
 	};
 }
 
+/** `download` / `data-no-swup` attributes for an anchor that reaches a sealed file. */
+function decorateLockedLink(node, mode, type, name) {
+	if (mode !== "download" && mode !== "link") return;
+	// A plain link to an inline-safe type opens in the browser (the SW serves
+	// it inline); everything else stays a download.
+	const inline = mode === "link" && isLockedInlineType(type);
+	if (!inline && !node.attrs.some((attr) => attr.name === "download"))
+		node.attrs.push({ name: "download", value: name });
+	if (!node.attrs.some((attr) => attr.name === "data-no-swup"))
+		node.attrs.push({ name: "data-no-swup", value: "" });
+}
+
+/**
+ * Source files that `copy-resources.mjs` already publishes under /_astro/.
+ * A locked post referencing one of them must stay public instead of being
+ * sealed: the file is shared with a normal post, just like an image whose
+ * emitted `_astro` URL is already in `keep`.
+ */
+function publicResourceSources() {
+	const map = new Map();
+	for (const entry of readResourceManifest().resources) {
+		try {
+			map.set(
+				realpathSync(resolve(process.cwd(), entry.file)),
+				"/" + entry.path,
+			);
+		} catch {
+			/* source vanished between steps: nothing to share */
+		}
+	}
+	return map;
+}
+
 export async function prepareLockedAssets(dist, entries) {
 	const pages = new Map();
 	if (!entries.length) return { pages, prune: async () => {} };
@@ -367,6 +374,7 @@ export async function prepareLockedAssets(dist, entries) {
 			"[locked-assets] image build record does not match output directory",
 		);
 	const keep = await publicReferences(dist, origin);
+	const publicSources = publicResourceSources();
 	const imageGroups = new Map();
 	for (const group of groups)
 		for (const path of group) imageGroups.set(decodeURIComponent(path), group);
@@ -433,7 +441,7 @@ export async function prepareLockedAssets(dist, entries) {
 			}
 			if (
 				mode === "media" &&
-				!types.has(extname(source).slice(1).toLowerCase())
+				!lockedMimeType(extname(source).slice(1).toLowerCase())
 			) {
 				throw new Error(
 					"[locked-assets] unsupported media type for " +
@@ -442,6 +450,18 @@ export async function prepareLockedAssets(dist, entries) {
 						value,
 				);
 			}
+			// Shared with a normal post: point at the public copy, never seal it.
+			const shared = publicSources.get(source);
+			if (shared) {
+				set(shared + ref.url.hash);
+				decorateLockedLink(
+					node,
+					mode,
+					lockedMimeType(source),
+					basename(source),
+				);
+				continue;
+			}
 			const group = imageGroups.get(ref.path);
 			localSources.add(source);
 			if (!sealed.has(source))
@@ -449,12 +469,7 @@ export async function prepareLockedAssets(dist, entries) {
 			const asset = sealed.get(source);
 			assets.set(asset.id, asset);
 			set(LOCKED_RESOURCE_MARKER + asset.id + ref.url.hash);
-			if (mode === "download" || mode === "link") {
-				if (!node.attrs.some((attr) => attr.name === "download"))
-					node.attrs.push({ name: "download", value: asset.name });
-				if (!node.attrs.some((attr) => attr.name === "data-no-swup"))
-					node.attrs.push({ name: "data-no-swup", value: "" });
-			}
+			decorateLockedLink(node, mode, asset.type, asset.name);
 			if (output) remove.add(ref.path);
 			for (const related of group ?? [])
 				remove.add(decodeURIComponent(related));

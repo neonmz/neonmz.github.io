@@ -8,6 +8,8 @@
  *  3) 所有能力以具名导出的方式提供，业务侧 import 使用
  * ========================================================================== */
 
+import type { SwPrefs } from "../types/prefs";
+
 /* 消息类型常量：必须与 src/messages.ts 中的 case 分支保持一致 */
 const MSG = {
 	SYNC: "sw:sync",
@@ -28,6 +30,8 @@ const MSG = {
 	ROUTING_SET: "sw:routing-set",
 	SECURITY: "sw:security",
 	SECURITY_SET: "sw:security-set",
+	PREFS_GET: "sw:prefs-get",
+	PREFS_SET: "sw:prefs-set",
 } as const;
 
 /* ============================ 类型 ============================ */
@@ -142,10 +146,17 @@ export type SwEventType =
 	| "ready"
 	| "error"
 	| "security"
-	| "routing";
+	| "routing"
+	| "prefs";
 
 export interface SwEventMap {
-	update: { updated: string[]; removed: string[]; hasEntryUpdate: boolean };
+	update: {
+		updated: string[];
+		removed: string[];
+		hasEntryUpdate: boolean;
+		/** 首次同步（本地无清单）时 diff 等于全量，不代表「有新版本」 */
+		initial?: boolean;
+	};
 	refreshed: { results: RefreshResult[] };
 	filled: { filled: string[] };
 	warmed: { warmed: number };
@@ -160,6 +171,7 @@ export interface SwEventMap {
 	error: { message: string; error?: unknown };
 	security: SecurityStats & { log: SecurityLogEntry[] };
 	routing: Record<string, unknown>;
+	prefs: { prefs: SwPrefs };
 }
 
 type Handler<T> = (payload: T) => void;
@@ -180,6 +192,8 @@ let opts: Required<RegisterOptions> = { ...DEFAULTS };
 let registration: ServiceWorkerRegistration | null = null;
 /** 外部通过 setLanguage() 传入的语言；仅存内存，绝不落 storage */
 let currentLang = "";
+/** 外部通过 setPrefs() 下发的运行时策略；仅存内存，绝不落 storage */
+let currentPrefs: Partial<SwPrefs> = {};
 let listenersInstalled = false;
 let timer: ReturnType<typeof setInterval> | null = null;
 let seq = 0;
@@ -306,9 +320,11 @@ function installListeners(): void {
 		dispatch((event.data || {}) as Record<string, unknown>);
 	});
 
-	// SW 进程被回收后重新接管：把内存里的语言再发一次（不读 storage）
+	// SW 进程被回收后重新接管：把内存里的语言 / 偏好再发一次（不读 storage）
 	navigator.serviceWorker.addEventListener("controllerchange", () => {
 		if (currentLang) void post({ type: MSG.LANG, lang: currentLang });
+		if (Object.keys(currentPrefs).length)
+			void post({ type: MSG.PREFS_SET, prefs: currentPrefs });
 	});
 
 	if (opts.reportVisibility && typeof document !== "undefined") {
@@ -362,6 +378,8 @@ export function registerSW(
 			registration = r;
 			// 注册完成时 controller 可能还是 null，等 ready 再补发语言
 			if (currentLang) void post({ type: MSG.LANG, lang: currentLang });
+			if (Object.keys(currentPrefs).length)
+				void post({ type: MSG.PREFS_SET, prefs: currentPrefs });
 			if (opts.syncOnRegister) void post({ type: MSG.SYNC });
 			emit("ready", { registration: r });
 			return r;
@@ -385,6 +403,43 @@ export function unregisterSW(): Promise<boolean> {
 	registration = null;
 	if (!r) return Promise.resolve(false);
 	return r.unregister().catch(() => false);
+}
+
+/**
+ * 重新注册 Service Worker：先注销再注册，并让新实例尽快接管。
+ *
+ * 与 unregisterSW() 的区别：保留事件订阅与页面监听，业务侧无需刷新页面
+ * 就能继续使用 on(...) / getStatus() 等能力 —— 控制面板的「重新注册」用的就是它。
+ * 缓存不会被动到（清缓存是另一条消息 sw:clear）。
+ */
+export async function reregisterSW(): Promise<boolean> {
+	if (!supported()) return false;
+	const previous = registration;
+	registration = null;
+	try {
+		const target =
+			previous || (await navigator.serviceWorker.getRegistration(opts.scope));
+		await target?.unregister();
+	} catch {
+		/* 注销失败也继续尝试重新注册 */
+	}
+
+	const next = await registerSW({ ...opts });
+	if (!next) return false;
+
+	// 新实例若停在 waiting，让它立即接管（与 CLAIM_ON_ACTIVATE 互补）
+	const promote = (): void => {
+		if (next.waiting) void post({ type: MSG.SKIP_WAITING });
+	};
+	promote();
+	next.addEventListener("updatefound", () => {
+		const installing = next.installing;
+		if (!installing) return;
+		installing.addEventListener("statechange", () => {
+			if (installing.state === "installed") promote();
+		});
+	});
+	return true;
 }
 
 /** 当前注册对象 */
@@ -508,4 +563,39 @@ export function retryOrigin(origin?: string): void {
 /** 全量预缓存 */
 export function precache(): void {
 	void post({ type: MSG.PRECACHE });
+}
+
+/* ============================ 运行时偏好 ============================ */
+
+/**
+ * 下发运行时缓存策略（合并式：只传要改的字段）。
+ * SW 收到后立即生效并持久化，进程被回收重启也不会丢。
+ * 例：setPrefs({ prefetchOnInstall: false, imageCacheMinutes: 60 })
+ */
+export function setPrefs(patch: Partial<SwPrefs>): void {
+	currentPrefs = Object.assign({}, currentPrefs, patch);
+	void post({ type: MSG.PREFS_SET, prefs: currentPrefs });
+}
+
+/** 查询 SW 当前生效的偏好（结果通过 on('prefs') 接收） */
+export function getPrefs(): void {
+	void post({ type: MSG.PREFS_GET });
+}
+
+/**
+ * 运行时调整自动更新轮询间隔（ms；0 = 关闭）。
+ * 与 setPrefs({ backgroundSync }) 配合：关闭后台更新时传 0 即可停掉定时器。
+ */
+export function setSyncInterval(ms: number): void {
+	const next = Number(ms);
+	opts.syncIntervalMs = Number.isFinite(next) && next > 0 ? next : 0;
+	if (timer) {
+		clearInterval(timer);
+		timer = null;
+	}
+	if (opts.syncIntervalMs > 0 && typeof document !== "undefined") {
+		timer = setInterval(() => {
+			if (document.visibilityState === "visible") void post({ type: MSG.SYNC });
+		}, opts.syncIntervalMs);
+	}
 }

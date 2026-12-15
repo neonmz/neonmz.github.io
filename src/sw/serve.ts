@@ -17,14 +17,11 @@ import {
 	MATCH_IGNORE_VARY,
 	MEMORY_MAX_ENTRY_BYTES,
 	NAV_CANDIDATES,
-	NAV_FALLBACK_OFFLINE,
 	NAV_FALLBACK_ONLINE,
 	NAV_FALLBACK_SKIP_IF_HAS_EXTENSION,
 	OPAQUE_INDEX_KEY,
 	OPAQUE_MAX_ENTRIES,
 	OPAQUE_REVALIDATE_PRIORITY,
-	OPAQUE_STALE_WHILE_REVALIDATE,
-	OPAQUE_TTL_MS,
 	P,
 	pOf,
 	QUEUE_TIMEOUT_MS,
@@ -64,6 +61,7 @@ import {
 	markNetOk,
 	scheduledFetch,
 } from "./net";
+import { ensurePrefs, prefs } from "./prefs";
 
 export interface ReqLike {
 	url: string;
@@ -212,7 +210,7 @@ export function navFallbackAllowed(url: URL): boolean {
 }
 
 export async function offlineResponse(req: ReqLike): Promise<Response> {
-	if (req.mode === "navigate" && NAV_FALLBACK_OFFLINE) {
+	if (req.mode === "navigate" && prefs.offlineFallback) {
 		const cache = await getCache();
 		for (const p of NAV_CANDIDATES) {
 			const hit = await cache.match(absUrl(p));
@@ -311,7 +309,8 @@ export async function putOpaque(
 	} catch {
 		return false; // 配额不足等
 	}
-	await writeTtl(key, OPAQUE_TTL_MS);
+	// 缓存时长由控制面板控制（默认 10 分钟）
+	await writeTtl(key, prefs.imageCacheMinutes * 60_000);
 	await withOpaqueLock(async () => {
 		const idx = await readOpaqueIndex();
 		const i = idx.findIndex((e) => e.url === key);
@@ -364,6 +363,7 @@ export async function handleOpaque(
 	url: URL,
 	priority: number,
 ): Promise<Response> {
+	await ensurePrefs();
 	const key = url.href;
 	const cache = await getCache();
 
@@ -373,7 +373,8 @@ export async function handleOpaque(
 	if (hit) {
 		// 跨源：即使本源挂了也照常返回旧图；只有浏览器层面 offline 才停
 		if (!isOnline()) return hit;
-		if (OPAQUE_STALE_WHILE_REVALIDATE) {
+		// 控制面板：背景图 / 跨源图片是否在过期后后台静默更新
+		if (prefs.imageBackgroundRefresh) {
 			ctx.waitUntil(revalidateOpaque(key));
 			return hit;
 		}

@@ -7,6 +7,7 @@ import "../styles/variables.css";
 import "../styles/markdown-extend.css";
 
 import ConfigCarrier from "@components/ConfigCarrier.astro";
+import UpdatePrompt from "@components/misc/UpdatePrompt.svelte";
 import { profileConfig, siteConfig } from "@/config";
 import {
 	AUTO_MODE,
@@ -76,10 +77,17 @@ const bannerOffsetByPosition = {
 };
 const bannerOffset =
 	bannerOffsetByPosition[siteConfig.banner.position || "center"];
+
+// 随机背景图地址：是否真正发起请求由控制面板的「随机背景图」开关决定
+// （首屏由内联脚本写入 --bg-image-*，之后由 utils/prefs.ts 同步）
+const bgImageDesktop =
+	"https://uapis.cn/api/v1/random/image?category=acg&type=pc";
+const bgImageMobile =
+	"https://uapis.cn/api/v1/random/image?category=acg&type=mb";
 ---
 
 <!DOCTYPE html>
-<html lang={siteLang} class="bg-[var(--page-bg)] transition text-[14px] md:text-[16px]">
+<html lang={siteLang} data-bg-pc={bgImageDesktop} data-bg-mb={bgImageMobile} class="bg-[var(--page-bg)] transition text-[14px] md:text-[16px]">
 	<head>
 
 		<title>{pageTitle}</title>
@@ -115,7 +123,7 @@ const bannerOffset =
 		))}
 
 		<!-- Set the theme before the page is rendered to avoid a flash -->
-		<script is:inline define:vars={{DEFAULT_THEME, LIGHT_MODE, DARK_MODE, AUTO_MODE, BANNER_HEIGHT_EXTEND, PAGE_WIDTH, configHue}}>
+		<script is:inline define:vars={{DEFAULT_THEME, LIGHT_MODE, DARK_MODE, AUTO_MODE, BANNER_HEIGHT_EXTEND, PAGE_WIDTH, configHue, bgImageDesktop, bgImageMobile}}>
 			// Load the theme from local storage
 			const theme = localStorage.getItem('theme') || DEFAULT_THEME;
 			switch (theme) {
@@ -137,6 +145,27 @@ const bannerOffset =
 			const hue = localStorage.getItem('hue') || configHue;
 			document.documentElement.style.setProperty('--hue', hue);
 
+			// 控制面板的外观偏好：在首屏渲染前应用，避免背景 / 动效闪烁
+			try {
+				const rawPrefs = localStorage.getItem('neon:prefs');
+				const storedPrefs = rawPrefs ? JSON.parse(rawPrefs) : {};
+				const rootEl = document.documentElement;
+				if (storedPrefs.background === false) {
+					// 关闭背景图：不写入 --bg-image-*，CSS 解析为 none，不会发起图片请求
+					rootEl.dataset.bg = 'off';
+				} else {
+					rootEl.style.setProperty('--bg-image-pc', 'url("' + bgImageDesktop + '")');
+					rootEl.style.setProperty('--bg-image-mb', 'url("' + bgImageMobile + '")');
+				}
+				if (typeof storedPrefs.backgroundBlur === 'number') {
+					rootEl.style.setProperty('--bg-blur', storedPrefs.backgroundBlur + 'px');
+				}
+				if (storedPrefs.reduceMotion) rootEl.classList.add('reduce-motion');
+				if (storedPrefs.codeWrap) rootEl.dataset.codewrap = 'on';
+			} catch (_err) {
+				/* 存储损坏时忽略，按默认外观渲染 */
+			}
+
 			// calculate the --banner-height-extend, which needs to be a multiple of 4 to avoid blurry text
 			let offset = Math.floor(window.innerHeight * (BANNER_HEIGHT_EXTEND / 100));
 			offset = offset - offset % 4;
@@ -144,9 +173,12 @@ const bannerOffset =
 		</script>
 		<script>
 			import { registerSW, syncNow } from '@/sw/register';
+			import { startUpdateWatch } from '@/sw/update';
 
 			const lang = localStorage.getItem('language') ?? 'zh-cn'; // storage 由业务侧管
 
+			// 尽早开始监听更新：SW 的首次 sync 可能在本脚本之后立刻广播
+			startUpdateWatch();
 			registerSW({ url: '/sw.js', scope: '/', language: lang });
 			syncNow();
 		</script>
@@ -176,22 +208,53 @@ const bannerOffset =
 				background-size: cover;
 				background-position: center;
 				background-repeat: no-repeat;
+				filter: blur(var(--bg-blur, 0px));
+			}
+			/* 控制面板：关闭随机背景图后给一个跟随主题色的纯色渐变，避免暗色模式一片纯黑 */
+			html[data-bg="off"] {
+				background: linear-gradient(160deg, oklch(0.97 0.02 var(--hue)), oklch(0.91 0.045 var(--hue)));
+				background-attachment: fixed;
+			}
+			html[data-bg="off"].dark {
+				background: linear-gradient(160deg, oklch(0.26 0.04 var(--hue)), oklch(0.14 0.02 var(--hue)));
+				background-attachment: fixed;
+			}
+			html[data-bg="off"] #bg-container,
+			html[data-bg="off"] .bg-container-cover {
+				display: none;
+			}
+			/* 控制面板：减少动效 */
+			html.reduce-motion *,
+			html.reduce-motion *::before,
+			html.reduce-motion *::after {
+				animation-duration: 0.001ms !important;
+				animation-iteration-count: 1 !important;
+				transition-duration: 0.001ms !important;
+				scroll-behavior: auto !important;
+			}
+			/* 控制面板：代码块自动换行 */
+			html[data-codewrap="on"] .expressive-code pre > code {
+				white-space: pre-wrap !important;
+				word-break: break-word;
 			}
 			@media (width >= 64rem)
 			{
 				#bg-container {
-					background-image: url("https://uapis.cn/api/v1/random/image?category=acg&type=pc");
+					background-image: var(--bg-image-pc, none);
 				}
 			}
 			@media not (width >= 64rem)
 			{
 				#bg-container {
-					background-image: url("https://uapis.cn/api/v1/random/image?category=acg&type=mb");
+					background-image: var(--bg-image-mb, none);
 				}
 			}
 		</style>
 		<ConfigCarrier></ConfigCarrier>
 		<slot />
+
+		<!-- 新版本提示：放在 swup 容器（main）之外，页面切换时不会被替换 -->
+		<UpdatePrompt client:idle />
 
 		<!-- increase the page height during page transition to prevent the scrolling animation from jumping -->
 		<div id="page-height-extend" class="hidden h-[300vh]"></div>
@@ -253,6 +316,8 @@ import {
 } from "../constants/constants";
 import { siteConfig } from '../config';
 import { applyLanguage, getCurrentLanguage } from "../i18n/client";
+import { registerSwupI18nHooks, type SwupLike } from "../i18n/swup";
+import { initPrefs } from "../utils/prefs";
 
 /* Preload fonts */
 // (async function() {
@@ -357,6 +422,8 @@ function init() {
 	loadTheme();
 	loadHue();
 	applyLanguage(getCurrentLanguage());
+	// 读取控制面板偏好：外观立即生效，缓存策略下发给 Service Worker
+	initPrefs();
 	showBanner();
 }
 
@@ -421,7 +488,7 @@ const setup = () => {
 	window.swup.hooks.on('page:view', () => {
 		applyPageChromeStyles();
 		forceStyleRepaint();
-		applyLanguage(getCurrentLanguage());
+		// 语言（含文章语言版本切换器 / <html lang>）由 i18n swup hook 统一处理
 
 		// hide the temp high element when the transition is done
 		const heightExtend = document.getElementById('page-height-extend')
@@ -444,10 +511,17 @@ const setup = () => {
         }, 200)
 	});
 }
-if (window?.swup?.hooks) {
+function bootSwup() {
 	setup()
+	if (window?.swup?.hooks) {
+		// 多语言劫持 / 交换前翻译 / 文章语言版本切换器，见 src/i18n/swup.ts
+		registerSwupI18nHooks(window.swup as unknown as SwupLike)
+	}
+}
+if (window?.swup?.hooks) {
+	bootSwup()
 } else {
-	document.addEventListener('swup:enable', setup)
+	document.addEventListener('swup:enable', bootSwup)
 }
 
 let backToTopBtn = document.getElementById('back-to-top-btn');

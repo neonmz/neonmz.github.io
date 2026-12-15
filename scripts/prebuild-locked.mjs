@@ -12,8 +12,10 @@ import {
 	discoverLockedPosts,
 	writeLockedManifest,
 } from "./locked-manifest.mjs";
+import { clearResourceManifest } from "./resource-manifest.mjs";
 
 clearLockedManifest();
+clearResourceManifest();
 rmSync(imageOutputsPath, { force: true });
 const posts = discoverLockedPosts();
 

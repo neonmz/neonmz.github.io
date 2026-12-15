@@ -9,6 +9,9 @@ export const tr: Translation = {
 	[Key.linksDescription]: "Arkadaş blogları ve önerilen siteler",
 	[Key.other]: "Diğer",
 	[Key.otherDescription]: "Daha fazla sayfa ve site özelliği",
+	[Key.controlPanel]: "Kontrol Paneli",
+	[Key.controlPanelDescription]:
+		"Bu tarayıcıda önbellek, görünüm ve dili ayarlayın",
 	[Key.search]: "Ara",
 	[Key.searchPanel]: "Arama Paneli",
 	[Key.searchDevTitle]: "Bu Sahte Bir Arama Sonucudur",
@@ -18,6 +21,8 @@ export const tr: Translation = {
 	[Key.searchDevTestDescription]:
 		"Bunun yerine <mark>npm build && npm preview</mark> çalıştırın.",
 	[Key.language]: "Dil",
+	[Key.postLanguageVersions]: "Diğer dillerde de var",
+	[Key.postLanguageFallback]: "Dilinizde sürüm yok, gösterilen:",
 
 	[Key.bangumi]: "Bangumi",
 	[Key.bangumiDrama]: "Dizi",
@@ -147,11 +152,23 @@ export const tr: Translation = {
 
 	[Key.themeColor]: "Tema Rengi",
 
+	[Key.updateAvailable]: "Yeni bir sürüm mevcut",
+	[Key.updateAvailableDescription]:
+		"Site güncellendi. En son içeriği görmek için yenileyin.",
+	[Key.updateReload]: "Yenile",
+	[Key.updateReloading]: "Yenileniyor...",
+	[Key.updateLater]: "Daha sonra",
+	[Key.updateClose]: "Güncelleme bildirimini kapat",
+
 	[Key.lightMode]: "Aydınlık",
 	[Key.darkMode]: "Koyu",
 	[Key.systemMode]: "Sistem",
 
 	[Key.more]: "Daha Fazla",
+
+	[Key.resourceDownload]: "İndir",
+	[Key.resourceOpen]: "Aç",
+	[Key.resourceFileType]: "Dosya",
 
 	[Key.author]: "Yazar",
 	[Key.publishedAt]: "Yayınlandı",

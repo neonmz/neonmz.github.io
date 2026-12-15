@@ -9,6 +9,8 @@ export const ko: Translation = {
 	[Key.linksDescription]: "친구 블로그와 추천 사이트",
 	[Key.other]: "기타",
 	[Key.otherDescription]: "더 많은 페이지와 사이트 기능",
+	[Key.controlPanel]: "컨트롤 패널",
+	[Key.controlPanelDescription]: "이 브라우저의 캐시, 모양, 언어를 조정합니다",
 	[Key.search]: "검색",
 	[Key.searchPanel]: "검색 패널",
 	[Key.searchDevTitle]: "가짜 검색 결과입니다",
@@ -18,6 +20,8 @@ export const ko: Translation = {
 	[Key.searchDevTestDescription]:
 		"<mark>npm build && npm preview</mark>를 실행해 보세요.",
 	[Key.language]: "언어",
+	[Key.postLanguageVersions]: "다른 언어 버전",
+	[Key.postLanguageFallback]: "사용 중인 언어 버전이 없어 표시 중:",
 
 	[Key.bangumi]: "방구미",
 	[Key.bangumiDrama]: "드라마",
@@ -148,11 +152,23 @@ export const ko: Translation = {
 
 	[Key.themeColor]: "테마 색상",
 
+	[Key.updateAvailable]: "새 버전이 있습니다",
+	[Key.updateAvailableDescription]:
+		"사이트가 업데이트되었습니다. 새로고침하면 최신 내용을 볼 수 있습니다.",
+	[Key.updateReload]: "새로고침",
+	[Key.updateReloading]: "새로고침 중…",
+	[Key.updateLater]: "나중에",
+	[Key.updateClose]: "업데이트 알림 닫기",
+
 	[Key.lightMode]: "밝은 모드",
 	[Key.darkMode]: "어두운 모드",
 	[Key.systemMode]: "시스템 모드",
 
 	[Key.more]: "더 보기",
+
+	[Key.resourceDownload]: "다운로드",
+	[Key.resourceOpen]: "열기",
+	[Key.resourceFileType]: "파일",
 
 	[Key.author]: "저자",
 	[Key.publishedAt]: "게시일",

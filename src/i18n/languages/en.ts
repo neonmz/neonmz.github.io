@@ -9,6 +9,9 @@ export const en: Translation = {
 	[Key.linksDescription]: "Friends' blogs and recommended sites",
 	[Key.other]: "Other",
 	[Key.otherDescription]: "More pages and site features",
+	[Key.controlPanel]: "Control Panel",
+	[Key.controlPanelDescription]:
+		"Tune caching, appearance and language for this browser",
 	[Key.search]: "Search",
 	[Key.searchPanel]: "Search Panel",
 	[Key.searchDevTitle]: "This Is a Fake Search Result",
@@ -18,6 +21,8 @@ export const en: Translation = {
 	[Key.searchDevTestDescription]:
 		"Try running <mark>npm build && npm preview</mark> instead.",
 	[Key.language]: "Language",
+	[Key.postLanguageVersions]: "Also available in",
+	[Key.postLanguageFallback]: "Not available in your language, showing",
 
 	[Key.bangumi]: "Bangumi",
 	[Key.bangumiDrama]: "Drama",
@@ -148,11 +153,23 @@ export const en: Translation = {
 
 	[Key.themeColor]: "Theme Color",
 
+	[Key.updateAvailable]: "A new version is available",
+	[Key.updateAvailableDescription]:
+		"The site has been updated. Reload to see the latest content.",
+	[Key.updateReload]: "Reload",
+	[Key.updateReloading]: "Reloading...",
+	[Key.updateLater]: "Later",
+	[Key.updateClose]: "Dismiss update notice",
+
 	[Key.lightMode]: "Light",
 	[Key.darkMode]: "Dark",
 	[Key.systemMode]: "System",
 
 	[Key.more]: "More",
+
+	[Key.resourceDownload]: "Download",
+	[Key.resourceOpen]: "Open",
+	[Key.resourceFileType]: "File",
 
 	[Key.author]: "Author",
 	[Key.publishedAt]: "Published at",

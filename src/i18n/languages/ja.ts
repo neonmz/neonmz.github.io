@@ -9,6 +9,8 @@ export const ja: Translation = {
 	[Key.linksDescription]: "友人のブログとおすすめサイト",
 	[Key.other]: "その他",
 	[Key.otherDescription]: "その他のページとサイト機能",
+	[Key.controlPanel]: "コントロールパネル",
+	[Key.controlPanelDescription]: "このブラウザのキャッシュ・外観・言語を調整",
 	[Key.search]: "検索",
 	[Key.searchPanel]: "検索パネル",
 	[Key.searchDevTitle]: "これはダミーの検索結果です",
@@ -17,6 +19,8 @@ export const ja: Translation = {
 	[Key.searchDevTestDescription]:
 		"<mark>npm build && npm preview</mark> を実行してください。",
 	[Key.language]: "言語",
+	[Key.postLanguageVersions]: "他の言語版",
+	[Key.postLanguageFallback]: "お使いの言語版がないため、表示中：",
 
 	[Key.bangumi]: "追番",
 	[Key.bangumiDrama]: "ドラマ",
@@ -150,11 +154,23 @@ export const ja: Translation = {
 
 	[Key.themeColor]: "テーマカラー",
 
+	[Key.updateAvailable]: "新しいバージョンがあります",
+	[Key.updateAvailableDescription]:
+		"サイトが更新されました。再読み込みすると最新の内容を表示します。",
+	[Key.updateReload]: "再読み込み",
+	[Key.updateReloading]: "再読み込み中…",
+	[Key.updateLater]: "あとで",
+	[Key.updateClose]: "更新の通知を閉じる",
+
 	[Key.lightMode]: "ライト",
 	[Key.darkMode]: "ダーク",
 	[Key.systemMode]: "システム",
 
 	[Key.more]: "もっと",
+
+	[Key.resourceDownload]: "ダウンロード",
+	[Key.resourceOpen]: "開く",
+	[Key.resourceFileType]: "ファイル",
 
 	[Key.author]: "作者",
 	[Key.publishedAt]: "公開日",

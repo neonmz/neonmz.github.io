@@ -9,6 +9,9 @@ export const es: Translation = {
 	[Key.linksDescription]: "Blogs de amigos y sitios recomendados",
 	[Key.other]: "Otros",
 	[Key.otherDescription]: "Más páginas y funciones del sitio",
+	[Key.controlPanel]: "Panel de control",
+	[Key.controlPanelDescription]:
+		"Ajusta caché, apariencia e idioma en este navegador",
 	[Key.search]: "Buscar",
 	[Key.searchPanel]: "Panel de búsqueda",
 	[Key.searchDevTitle]: "Este es un resultado de búsqueda falso",
@@ -18,6 +21,8 @@ export const es: Translation = {
 	[Key.searchDevTestDescription]:
 		"Ejecuta <mark>npm build && npm preview</mark> en su lugar.",
 	[Key.language]: "Idioma",
+	[Key.postLanguageVersions]: "También disponible en",
+	[Key.postLanguageFallback]: "No hay versión en tu idioma, se muestra en",
 
 	[Key.bangumi]: "Bangumi",
 	[Key.bangumiDrama]: "Series",
@@ -151,11 +156,23 @@ export const es: Translation = {
 
 	[Key.themeColor]: "Color del tema",
 
+	[Key.updateAvailable]: "Hay una nueva versión disponible",
+	[Key.updateAvailableDescription]:
+		"El sitio se ha actualizado. Recarga para ver el contenido más reciente.",
+	[Key.updateReload]: "Recargar",
+	[Key.updateReloading]: "Recargando...",
+	[Key.updateLater]: "Más tarde",
+	[Key.updateClose]: "Cerrar aviso de actualización",
+
 	[Key.lightMode]: "Claro",
 	[Key.darkMode]: "Oscuro",
 	[Key.systemMode]: "Sistema",
 
 	[Key.more]: "Más",
+
+	[Key.resourceDownload]: "Descargar",
+	[Key.resourceOpen]: "Abrir",
+	[Key.resourceFileType]: "Archivo",
 
 	[Key.author]: "Autor",
 	[Key.publishedAt]: "Publicado el",

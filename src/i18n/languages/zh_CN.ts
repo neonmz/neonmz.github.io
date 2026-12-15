@@ -9,6 +9,8 @@ export const zh_CN: Translation = {
 	[Key.linksDescription]: "朋友们的博客和推荐站点",
 	[Key.other]: "其他",
 	[Key.otherDescription]: "更多页面与站点功能",
+	[Key.controlPanel]: "控制面板",
+	[Key.controlPanelDescription]: "调整本站的缓存、外观与语言",
 	[Key.search]: "搜索",
 	[Key.searchPanel]: "搜索面板",
 	[Key.searchDevTitle]: "这是一条假的搜索结果",
@@ -17,6 +19,8 @@ export const zh_CN: Translation = {
 	[Key.searchDevTestDescription]:
 		"请改为运行 <mark>npm build && npm preview</mark>。",
 	[Key.language]: "语言",
+	[Key.postLanguageVersions]: "其他语言版本",
+	[Key.postLanguageFallback]: "本文暂无你的语言版本，当前显示",
 
 	[Key.bangumi]: "追番",
 	[Key.bangumiDrama]: "追剧",
@@ -145,11 +149,22 @@ export const zh_CN: Translation = {
 
 	[Key.themeColor]: "主题色",
 
+	[Key.updateAvailable]: "有新版本可用",
+	[Key.updateAvailableDescription]: "站点内容已更新，刷新后即可查看最新内容。",
+	[Key.updateReload]: "刷新",
+	[Key.updateReloading]: "刷新中…",
+	[Key.updateLater]: "稍后",
+	[Key.updateClose]: "关闭更新提示",
+
 	[Key.lightMode]: "亮色",
 	[Key.darkMode]: "暗色",
 	[Key.systemMode]: "跟随系统",
 
 	[Key.more]: "更多",
+
+	[Key.resourceDownload]: "下载",
+	[Key.resourceOpen]: "打开",
+	[Key.resourceFileType]: "文件",
 
 	[Key.author]: "作者",
 	[Key.publishedAt]: "发布于",
