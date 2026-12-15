@@ -1,0 +1,285 @@
+/**
+ * 控制面板的客户端偏好：读取 / 持久化 / 立即生效 / 同步给 Service Worker。
+ *
+ * 存储策略：
+ *  - 主题色、明暗模式、语言沿用站点原有的 key（hue / theme / language），
+ *    这样 Layout 里的首屏内联脚本无需改动就能继续工作；
+ *  - 其余新选项统一存在 neon:prefs 这一个 JSON 里，方便整体导出 / 导入。
+ *
+ * 注意：本模块不做任何「读 storage 就自动应用」的副作用，应用时机由
+ * initPrefs() / updatePrefs() 显式控制，避免 SSR 与 hydration 阶段互相打架。
+ */
+
+import { DEFAULT_THEME } from "@constants/constants";
+import {
+	getDefaultHue,
+	getHue,
+	getStoredTheme,
+	setHue,
+	setTheme,
+} from "@utils/setting-utils";
+import { get, writable } from "svelte/store";
+import { siteConfig } from "@/config";
+import type { SupportedLanguage } from "@/i18n/client";
+import { getCurrentLanguage, setLanguage } from "@/i18n/client";
+import { setSyncInterval, setPrefs as swSetPrefs } from "@/sw/register";
+import type { LIGHT_DARK_MODE } from "@/types/config";
+import { DEFAULT_SW_PREFS, type SwPrefs, sanitizeSwPrefs } from "@/types/prefs";
+
+/** 新选项的存储键；主题色 / 明暗 / 语言仍用原有键 */
+export const PREFS_STORAGE_KEY = "neon:prefs";
+/** 页面侧自动检查更新的默认间隔，与 src/sw/register.ts 的默认值一致 */
+export const SW_SYNC_INTERVAL_MS = 60 * 1000;
+
+export interface LocalPrefs {
+	/** 显示随机背景图 */
+	background: boolean;
+	/** 背景图模糊半径（px） */
+	backgroundBlur: number;
+	/** 减少动效（无障碍） */
+	reduceMotion: boolean;
+	/** 代码块自动换行 */
+	codeWrap: boolean;
+	/** MoeCounter 主题目录名 */
+	moeTheme: string;
+	/** MoeCounter 数字高度（px） */
+	moeHeight: number;
+}
+
+export const LOCAL_DEFAULTS: LocalPrefs = {
+	background: true,
+	backgroundBlur: 0,
+	reduceMotion: false,
+	codeWrap: false,
+	moeTheme: "gelbooru",
+	moeHeight: 150,
+};
+
+export type Prefs = LocalPrefs &
+	SwPrefs & {
+		hue: number;
+		theme: LIGHT_DARK_MODE;
+		language: SupportedLanguage;
+	};
+
+/* ============================ 读取 ============================ */
+
+function readStorage(): Record<string, unknown> {
+	if (typeof localStorage === "undefined") return {};
+	try {
+		const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+		if (!raw) return {};
+		const parsed: unknown = JSON.parse(raw);
+		return parsed && typeof parsed === "object"
+			? (parsed as Record<string, unknown>)
+			: {};
+	} catch {
+		return {};
+	}
+}
+
+function sanitizeLocal(raw: unknown): Partial<LocalPrefs> {
+	const out: Partial<LocalPrefs> = {};
+	if (!raw || typeof raw !== "object") return out;
+	const r = raw as Record<string, unknown>;
+	for (const key of ["background", "reduceMotion", "codeWrap"] as const) {
+		if (typeof r[key] === "boolean") out[key] = r[key];
+	}
+	const blur = Number(r.backgroundBlur);
+	if (Number.isFinite(blur))
+		out.backgroundBlur = Math.min(30, Math.max(0, Math.round(blur)));
+	const height = Number(r.moeHeight);
+	if (Number.isFinite(height))
+		out.moeHeight = Math.min(300, Math.max(40, Math.round(height)));
+	if (typeof r.moeTheme === "string" && r.moeTheme.trim())
+		out.moeTheme = r.moeTheme.trim().slice(0, 32);
+	return out;
+}
+
+/** 读取当前全部偏好（含主题色 / 明暗 / 语言） */
+export function readPrefs(): Prefs {
+	const raw = readStorage();
+	return {
+		...LOCAL_DEFAULTS,
+		...sanitizeLocal(raw),
+		...DEFAULT_SW_PREFS,
+		...sanitizeSwPrefs(raw),
+		hue: getHue(),
+		theme: getStoredTheme(),
+		language: getCurrentLanguage(),
+	};
+}
+
+/** 全局偏好 store：组件里用 $prefs 订阅 */
+export const prefs = writable<Prefs>(readPrefs());
+
+/* ============================ 写入 ============================ */
+
+function writeStorage(p: Prefs): void {
+	if (typeof localStorage === "undefined") return;
+	const data: Record<string, unknown> = {
+		background: p.background,
+		backgroundBlur: p.backgroundBlur,
+		reduceMotion: p.reduceMotion,
+		codeWrap: p.codeWrap,
+		moeTheme: p.moeTheme,
+		moeHeight: p.moeHeight,
+		prefetchOnInstall: p.prefetchOnInstall,
+		groupPrefetch: p.groupPrefetch,
+		backgroundSync: p.backgroundSync,
+		memoryCache: p.memoryCache,
+		cacheOutsideManifest: p.cacheOutsideManifest,
+		offlineFallback: p.offlineFallback,
+		imageCacheMinutes: p.imageCacheMinutes,
+		imageBackgroundRefresh: p.imageBackgroundRefresh,
+	};
+	try {
+		localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(data));
+	} catch {
+		/* 隐私模式 / 配额不足：仅本次会话生效 */
+	}
+}
+
+function pickSwPrefs(p: Prefs): SwPrefs {
+	return {
+		prefetchOnInstall: p.prefetchOnInstall,
+		groupPrefetch: p.groupPrefetch,
+		backgroundSync: p.backgroundSync,
+		memoryCache: p.memoryCache,
+		cacheOutsideManifest: p.cacheOutsideManifest,
+		offlineFallback: p.offlineFallback,
+		imageCacheMinutes: p.imageCacheMinutes,
+		imageBackgroundRefresh: p.imageBackgroundRefresh,
+	};
+}
+
+/* ============================ 应用 ============================ */
+
+/** 只做 DOM 层的外观应用（可在首屏后重复调用，幂等） */
+export function applyAppearance(p: Prefs): void {
+	if (typeof document === "undefined") return;
+	const root = document.documentElement;
+	root.dataset.bg = p.background ? "on" : "off";
+	// 背景图地址来自 Layout 写在 <html data-bg-pc / data-bg-mb> 上的配置。
+	// 关闭时移除变量（CSS 回落到 none），从源头避免再发起图片请求。
+	if (p.background) {
+		const pc = root.dataset.bgPc;
+		const mb = root.dataset.bgMb;
+		if (pc) root.style.setProperty("--bg-image-pc", `url("${pc}")`);
+		if (mb) root.style.setProperty("--bg-image-mb", `url("${mb}")`);
+	} else {
+		root.style.removeProperty("--bg-image-pc");
+		root.style.removeProperty("--bg-image-mb");
+	}
+	root.style.setProperty("--bg-blur", `${p.backgroundBlur}px`);
+	root.classList.toggle("reduce-motion", p.reduceMotion);
+	root.dataset.codewrap = p.codeWrap ? "on" : "off";
+}
+
+/** 上一次下发给 SW 的偏好快照：拖滑块时避免每帧都发一条消息 */
+let lastSwPrefs = "";
+let lastSwInterval = -1;
+
+/** 把缓存相关选项同步给 SW（helper 侧不读 storage，必须显式下发） */
+export function syncToServiceWorker(p: Prefs): void {
+	if (typeof navigator === "undefined") return;
+	const swPrefs = pickSwPrefs(p);
+	const interval = p.backgroundSync ? SW_SYNC_INTERVAL_MS : 0;
+	const key = JSON.stringify(swPrefs);
+	if (key === lastSwPrefs && interval === lastSwInterval) return;
+	lastSwPrefs = key;
+	lastSwInterval = interval;
+	swSetPrefs(swPrefs);
+	setSyncInterval(interval);
+}
+
+function notify(p: Prefs): void {
+	if (typeof window === "undefined") return;
+	window.dispatchEvent(new CustomEvent<Prefs>("neon:prefs", { detail: p }));
+}
+
+/** 完整应用：主题色 / 明暗 / 语言 / 外观 / SW 策略，并广播给页面上的其它组件 */
+export function applyPrefs(p: Prefs): void {
+	setHue(p.hue);
+	setTheme(p.theme);
+	if (getCurrentLanguage() !== p.language) setLanguage(p.language);
+	applyAppearance(p);
+	syncToServiceWorker(p);
+	notify(p);
+}
+
+/**
+ * 初始化：读取已保存偏好并应用。
+ * Layout 首屏脚本与面板挂载时都会调用，重复调用是安全的。
+ */
+export function initPrefs(): Prefs {
+	const p = readPrefs();
+	prefs.set(p);
+	applyPrefs(p);
+	return p;
+}
+
+function sanitizeMerge(base: Prefs, patch: Partial<Prefs>): Prefs {
+	const merged = { ...base, ...patch } as Prefs;
+	const local = sanitizeLocal(merged);
+	const sw = sanitizeSwPrefs(merged);
+	const hue = Number(merged.hue);
+	const theme = merged.theme;
+	return {
+		...LOCAL_DEFAULTS,
+		...local,
+		...DEFAULT_SW_PREFS,
+		...sw,
+		hue: Number.isFinite(hue)
+			? Math.min(360, Math.max(0, Math.round(hue)))
+			: base.hue,
+		theme:
+			theme === "light" || theme === "dark" || theme === "auto"
+				? theme
+				: base.theme,
+		language: merged.language || base.language,
+	};
+}
+
+/** 修改部分偏好：持久化 + 立即生效 */
+export function updatePrefs(patch: Partial<Prefs>): Prefs {
+	const next = sanitizeMerge(get(prefs), patch);
+	prefs.set(next);
+	writeStorage(next);
+	applyPrefs(next);
+	return next;
+}
+
+/** 恢复全部默认值 */
+export function resetPrefs(): Prefs {
+	const next: Prefs = {
+		...LOCAL_DEFAULTS,
+		...DEFAULT_SW_PREFS,
+		hue: getDefaultHue(),
+		theme: DEFAULT_THEME,
+		language: siteConfig.lang,
+	};
+	prefs.set(next);
+	writeStorage(next);
+	applyPrefs(next);
+	return next;
+}
+
+/* ============================ 导入 / 导出 ============================ */
+
+/** 导出为可读 JSON（含主题色 / 明暗 / 语言） */
+export function exportPrefs(): string {
+	return JSON.stringify(get(prefs), null, 2);
+}
+
+/** 从 JSON 导入；成功返回 true */
+export function importPrefs(text: string): boolean {
+	try {
+		const parsed: unknown = JSON.parse(text);
+		if (!parsed || typeof parsed !== "object") return false;
+		updatePrefs(parsed as Partial<Prefs>);
+		return true;
+	} catch {
+		return false;
+	}
+}

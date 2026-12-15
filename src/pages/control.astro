@@ -1,0 +1,59 @@
+---
+import ControlPanel from "@components/control-panel/ControlPanel.svelte";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+---
+
+<MainGridLayout
+	title={i18n(I18nKey.controlPanel)}
+	description={i18n(I18nKey.controlPanelDescription)}
+>
+	<div class="control-page">
+		<section class="control-hero card-base">
+			<h1 class="control-title text-90" data-i18n-key={I18nKey.controlPanel}>
+				{i18n(I18nKey.controlPanel)}
+			</h1>
+			<p
+				class="control-description text-50"
+				data-i18n-key={I18nKey.controlPanelDescription}
+			>
+				{i18n(I18nKey.controlPanelDescription)}
+			</p>
+		</section>
+
+		<ControlPanel client:only="svelte" />
+	</div>
+</MainGridLayout>
+
+<style>
+	.control-page {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	.control-hero {
+		padding: 1.6rem;
+	}
+
+	.control-title {
+		margin: 0 0 0.5rem;
+		font-size: 2rem;
+		font-weight: 700;
+	}
+
+	.control-description {
+		margin: 0;
+	}
+
+	@media (max-width: 640px) {
+		.control-hero {
+			padding: 1.25rem;
+		}
+
+		.control-title {
+			font-size: 1.6rem;
+		}
+	}
+</style>

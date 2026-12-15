@@ -9,6 +9,9 @@ export const vi: Translation = {
 	[Key.linksDescription]: "Blog bạn bè và các trang được đề xuất",
 	[Key.other]: "Khác",
 	[Key.otherDescription]: "Các trang và tính năng khác của trang web",
+	[Key.controlPanel]: "Bảng điều khiển",
+	[Key.controlPanelDescription]:
+		"Tùy chỉnh bộ nhớ đệm, giao diện và ngôn ngữ trên trình duyệt này",
 	[Key.search]: "Tìm kiếm",
 	[Key.searchPanel]: "Bảng tìm kiếm",
 	[Key.searchDevTitle]: "Đây là kết quả tìm kiếm giả",

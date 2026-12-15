@@ -9,6 +9,9 @@ export const id: Translation = {
 	[Key.linksDescription]: "Blog teman dan situs rekomendasi",
 	[Key.other]: "Lainnya",
 	[Key.otherDescription]: "Halaman dan fitur situs lainnya",
+	[Key.controlPanel]: "Panel Kontrol",
+	[Key.controlPanelDescription]:
+		"Atur cache, tampilan, dan bahasa di browser ini",
 	[Key.search]: "Cari",
 	[Key.searchPanel]: "Panel Pencarian",
 	[Key.searchDevTitle]: "Ini adalah hasil pencarian palsu",

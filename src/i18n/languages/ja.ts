@@ -9,6 +9,8 @@ export const ja: Translation = {
 	[Key.linksDescription]: "友人のブログとおすすめサイト",
 	[Key.other]: "その他",
 	[Key.otherDescription]: "その他のページとサイト機能",
+	[Key.controlPanel]: "コントロールパネル",
+	[Key.controlPanelDescription]: "このブラウザのキャッシュ・外観・言語を調整",
 	[Key.search]: "検索",
 	[Key.searchPanel]: "検索パネル",
 	[Key.searchDevTitle]: "これはダミーの検索結果です",

@@ -9,13 +9,13 @@ import {
 	HEADERS_FILE,
 	MANIFEST_URLS,
 	MEMORY_DESTINATIONS,
-	MEMORY_ENABLED,
 	MEMORY_MAX_BYTES,
 	MEMORY_MAX_ENTRIES,
 	MEMORY_MAX_ENTRY_BYTES,
 	META_CACHE_NAME,
 	TTL_PREFIX,
 } from "./config";
+import { prefs } from "./prefs";
 /* ==========================================================================
  * core.ts —— 基础设施：全局别名、URL 归一化、glob、广播、存储、内存 LRU
  * ========================================================================== */
@@ -321,7 +321,8 @@ export function memToResponse(e: MemEntry): Response {
 }
 
 export function memApplies(dest: string): boolean {
-	return MEMORY_ENABLED && MEMORY_DESTINATIONS.indexOf(dest) >= 0;
+	// 控制面板可运行时关闭内存缓存（prefs.memoryCache）
+	return prefs.memoryCache && MEMORY_DESTINATIONS.indexOf(dest) >= 0;
 }
 
 export function memStats(): { entries: number; bytes: number } {
