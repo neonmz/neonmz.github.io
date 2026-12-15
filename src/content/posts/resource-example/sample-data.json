@@ -1,0 +1,8 @@
+{
+  "name": "resource-card-demo",
+  "version": "1.0.0",
+  "items": [
+    { "id": 1, "label": "notes.txt" },
+    { "id": 2, "label": "sample-data.json" }
+  ]
+}

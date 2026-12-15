@@ -167,6 +167,10 @@ export const en: Translation = {
 
 	[Key.more]: "More",
 
+	[Key.resourceDownload]: "Download",
+	[Key.resourceOpen]: "Open",
+	[Key.resourceFileType]: "File",
+
 	[Key.author]: "Author",
 	[Key.publishedAt]: "Published at",
 	[Key.license]: "License",

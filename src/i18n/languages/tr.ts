@@ -166,6 +166,10 @@ export const tr: Translation = {
 
 	[Key.more]: "Daha Fazla",
 
+	[Key.resourceDownload]: "İndir",
+	[Key.resourceOpen]: "Aç",
+	[Key.resourceFileType]: "Dosya",
+
 	[Key.author]: "Yazar",
 	[Key.publishedAt]: "Yayınlandı",
 	[Key.license]: "Lisans",

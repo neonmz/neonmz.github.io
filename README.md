@@ -152,6 +152,30 @@ In addition to Astro's default support for [GitHub Flavored Markdown](https://gi
 - Admonitions ([Preview and Usage](https://fuwari.vercel.app/posts/markdown-extended/#admonitions))
 - GitHub repository cards ([Preview and Usage](https://fuwari.vercel.app/posts/markdown-extended/#github-repository-cards))
 - Enhanced code blocks with Expressive Code ([Preview](https://fuwari.vercel.app/posts/expressive-code/) / [Docs](https://expressive-code.com/))
+- Downloadable resource cards — `::resource{src="..."}`
+
+### Resource cards
+
+`::resource` renders a file as a download card (`src/plugins/remark-resource.mjs`). Relative paths are resolved against the Markdown file, so attachments can live next to the post:
+
+```markdown
+::resource{src="./files/handbook.pdf"}
+::resource[Handbook]{src="./files/handbook.pdf" description="2026 edition"}
+::resource{src="https://example.com/report.zip" name="report.zip"}
+```
+
+| Attribute          | Description                                                               |
+|:-------------------|:--------------------------------------------------------------------------|
+| `src`              | Required. `./x` next to the post, `/x` from `public/`, or an absolute URL |
+| `name` / `[label]` | Display name, defaults to the file name                                   |
+| `description`      | Second line, shown before the file size                                   |
+| `download="false"` | Render a normal link instead of a download                                |
+
+The file must exist at build time — a missing attachment fails the build instead of shipping a dead link.
+
+- A relative file referenced by a **public** post is copied to `/_astro/<name>.<path-hash><ext>` and added to the SW manifest with `noprefetch,nocache`. The digest comes from the file path, not its content, so editing an attachment never leaves already-built pages pointing at a stale name.
+- A relative file referenced **only** by an encrypted post is never copied: the anchor keeps its relative `href` plus `download`, and `encrypt-locked.mjs` seals it into encrypted chunks, so it is served by the Service Worker after unlocking — the same pipeline as images. Files under `public/` and files also used by public pages stay public: an encrypted post that references a shared attachment points at the public `/_astro/` copy instead of sealing it.
+- On an encrypted post, `download="false"` opens the file inline only for browser-safe types (`txt`, `csv`, `json`, `pdf`, images, audio, video); `zip`, `svg`, `html` and unknown extensions cannot be rendered safely and still download.
 
 ## ⚡ Commands
 

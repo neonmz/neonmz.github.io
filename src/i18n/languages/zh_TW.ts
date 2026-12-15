@@ -163,6 +163,10 @@ export const zh_TW: Translation = {
 
 	[Key.more]: "更多",
 
+	[Key.resourceDownload]: "下載",
+	[Key.resourceOpen]: "開啟",
+	[Key.resourceFileType]: "檔案",
+
 	[Key.author]: "作者",
 	[Key.publishedAt]: "發佈於",
 	[Key.license]: "許可協議",

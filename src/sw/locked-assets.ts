@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import {
+	isLockedInlineType,
 	LOCKED_CHUNK_BYTES,
 	LOCKED_CHUNK_IV_BYTES,
 	LOCKED_RESOURCE_ROUTE,
@@ -156,9 +157,19 @@ export async function serveLockedAsset(
 		(destination === "image" && image) ||
 		((destination === "audio" || destination === "video") && media) ||
 		(destination === "track" && asset.type === "text/vtt");
+	// Following a plain link (no `download` attribute) to an inline-safe type
+	// opens it in the browser instead of saving it. Unsafe or opaque types keep
+	// falling through to the attachment branch below.
+	const open =
+		!shown &&
+		request.mode === "navigate" &&
+		!asset.download &&
+		isLockedInlineType(asset.type);
 	const download =
-		asset.download || (!shown && (request.mode === "navigate" || !destination));
-	if (!shown && !download) return missing();
+		!open &&
+		(asset.download ||
+			(!shown && (request.mode === "navigate" || !destination)));
+	if (!shown && !download && !open) return missing();
 
 	const requested = request.headers.get("range");
 	const range = requested
@@ -177,7 +188,11 @@ export async function serveLockedAsset(
 	headers.set("Content-Length", String(range.end - range.start + 1));
 	headers.set(
 		"Content-Type",
-		download ? "application/octet-stream" : asset.type,
+		download
+			? "application/octet-stream"
+			: asset.type.startsWith("text/")
+				? asset.type + "; charset=utf-8"
+				: asset.type,
 	);
 	if (download) {
 		const filename = encodeURIComponent(asset.name).replace(

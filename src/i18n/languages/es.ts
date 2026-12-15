@@ -170,6 +170,10 @@ export const es: Translation = {
 
 	[Key.more]: "Más",
 
+	[Key.resourceDownload]: "Descargar",
+	[Key.resourceOpen]: "Abrir",
+	[Key.resourceFileType]: "Archivo",
+
 	[Key.author]: "Autor",
 	[Key.publishedAt]: "Publicado el",
 	[Key.license]: "Licencia",
