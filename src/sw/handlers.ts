@@ -50,7 +50,6 @@ import {
 } from "./manifest";
 import {
 	cacheModeFor,
-	isOnline,
 	isReachable,
 	markNetFail,
 	markNetOk,
@@ -219,6 +218,7 @@ export async function handleSameOrigin(
 		// pragma ttl：过期后 stale-while-revalidate
 		if (entry && entry.pragmas.ttl != null && !entry.pragmas.permanent) {
 			const key = cacheKeyOf(cacheTarget, dest);
+			const ttl = entry.pragmas.ttl;
 			const expiry = await readTtl(key);
 			if (expiry && expiry < Date.now()) {
 				ctx.waitUntil(
@@ -232,7 +232,7 @@ export async function handleSameOrigin(
 							);
 							if (fresh && (fresh.ok || fresh.type === "opaque")) {
 								await cache.put(key, fresh.clone());
-								await writeTtl(key, entry.pragmas.ttl! * 1000);
+								await writeTtl(key, ttl * 1000);
 								memFeed(key, fresh, dest);
 								markNetOk();
 							}
@@ -328,7 +328,7 @@ export async function handleSameOrigin(
 			if (entry.pragmas.ttl != null)
 				await writeTtl(key, entry.pragmas.ttl * 1000);
 		}
-		noteSatisfied(lookup.key!);
+		if (lookup.key) noteSatisfied(lookup.key);
 		kickGroup();
 		if (entry.pragmas.status != null)
 			return done(applyPragmaStatus(res, entry.pragmas.status), "network");
@@ -364,10 +364,7 @@ export function manifestOnlyApplies(
 	if (!MANIFEST_ONLY_ENABLED || url.origin !== ORIGIN) return false;
 
 	const path = url.pathname;
-	if (
-		MANIFEST_ONLY_EXCLUDE_PREFIX &&
-		MANIFEST_ONLY_EXCLUDE_PREFIX.some((p) => path.startsWith(p))
-	)
+	if (MANIFEST_ONLY_EXCLUDE_PREFIX?.some((p) => path.startsWith(p)))
 		return false;
 	if (
 		MANIFEST_ONLY_INCLUDE_PREFIX &&

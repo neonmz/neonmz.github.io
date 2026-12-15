@@ -83,10 +83,7 @@ export function ignoreSearchFor(url: URL, destination: string): boolean {
 		!IGNORE_SEARCH_INCLUDE_PREFIX.some((p) => path.startsWith(p))
 	)
 		return false;
-	if (
-		IGNORE_SEARCH_EXCLUDE_PREFIX &&
-		IGNORE_SEARCH_EXCLUDE_PREFIX.some((p) => path.startsWith(p))
-	)
+	if (IGNORE_SEARCH_EXCLUDE_PREFIX?.some((p) => path.startsWith(p)))
 		return false;
 	return true;
 }
@@ -238,10 +235,10 @@ export function finalize(
 	if (res.type === "opaque") return res;
 	const extra = MANUAL_HEADERS_ENABLED ? headersForUrl(href) : null;
 	const needDebug = DEBUG_HEADER && !res.headers.has("X-SW-From");
-	if ((!extra || !extra.length) && !needDebug) return res;
+	if (!extra?.length && !needDebug) return res;
 
 	const h = new Headers(res.headers);
-	if (extra && extra.length) {
+	if (extra?.length) {
 		for (const [k, v] of extra) {
 			if (MANUAL_HEADERS_OVERRIDE || !h.has(k)) h.set(k, v);
 		}

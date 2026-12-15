@@ -213,7 +213,7 @@ function record(url: string, dest: string, v: SecurityVerdict): void {
 
 	if (security.log) {
 		console.warn(
-			`[sw:security] ${v.action} ${dest} ${url} (${v.reason}${v.rule ? ", rule=" + v.rule : ""})`,
+			`[sw:security] ${v.action} ${dest} ${url} (${v.reason}${v.rule ? `, rule=${v.rule}` : ""})`,
 		);
 	}
 	if (security.broadcast) {

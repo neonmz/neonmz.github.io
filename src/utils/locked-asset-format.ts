@@ -77,12 +77,12 @@ export interface LockedDocument {
 }
 
 export function lockedChunkPath(id: string, index: number): string {
-	return LOCKED_RESOURCE_DIRECTORY + id + "/" + index + ".bin";
+	return `${LOCKED_RESOURCE_DIRECTORY + id}/${index}.bin`;
 }
 
 export function lockedChunkContext(
 	id: string,
 	index: number,
 ): Uint8Array<ArrayBuffer> {
-	return new TextEncoder().encode(id + ":" + index);
+	return new TextEncoder().encode(`${id}:${index}`);
 }

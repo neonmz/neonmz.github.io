@@ -19,9 +19,14 @@ import {
 	setTheme,
 } from "@utils/setting-utils";
 import { get, writable } from "svelte/store";
+import { twikooLanguages } from "@/components/twikoo/i18n";
 import { siteConfig } from "@/config";
-import type { SupportedLanguage } from "@/i18n/client";
-import { getCurrentLanguage, setLanguage } from "@/i18n/client";
+import type { CommentLanguagePref, SupportedLanguage } from "@/i18n/client";
+import {
+	applyCommentLanguage,
+	getCurrentLanguage,
+	setLanguage,
+} from "@/i18n/client";
 import {
 	refresh,
 	setSyncInterval,
@@ -48,6 +53,8 @@ export interface LocalPrefs {
 	moeTheme: string;
 	/** MoeCounter 数字高度（px） */
 	moeHeight: number;
+	/** 评论区（Twikoo）语言；"auto" 表示跟随界面语言 */
+	commentLanguage: CommentLanguagePref;
 }
 
 export const LOCAL_DEFAULTS: LocalPrefs = {
@@ -57,6 +64,7 @@ export const LOCAL_DEFAULTS: LocalPrefs = {
 	codeWrap: false,
 	moeTheme: "gelbooru",
 	moeHeight: 150,
+	commentLanguage: "auto",
 };
 
 export type Prefs = LocalPrefs &
@@ -97,6 +105,14 @@ function sanitizeLocal(raw: unknown): Partial<LocalPrefs> {
 		out.moeHeight = Math.min(300, Math.max(40, Math.round(height)));
 	if (typeof r.moeTheme === "string" && r.moeTheme.trim())
 		out.moeTheme = r.moeTheme.trim().slice(0, 32);
+	const commentLang = r.commentLanguage;
+	if (commentLang === "auto") {
+		out.commentLanguage = "auto";
+	} else if (typeof commentLang === "string") {
+		// 评论区语言用 Twikoo 自带清单，与主站语言表不是一回事
+		const match = twikooLanguages.find((item) => item.code === commentLang);
+		if (match) out.commentLanguage = match.code;
+	}
 	return out;
 }
 
@@ -128,6 +144,7 @@ function writeStorage(p: Prefs): void {
 		codeWrap: p.codeWrap,
 		moeTheme: p.moeTheme,
 		moeHeight: p.moeHeight,
+		commentLanguage: p.commentLanguage,
 		prefetchOnInstall: p.prefetchOnInstall,
 		groupPrefetch: p.groupPrefetch,
 		backgroundSync: p.backgroundSync,
@@ -208,6 +225,8 @@ export function applyPrefs(p: Prefs): void {
 	setTheme(p.theme);
 	if (getCurrentLanguage() !== p.language) setLanguage(p.language);
 	applyAppearance(p);
+	// 评论区语言是独立选项：即使界面语言没变也可能单独更新过
+	applyCommentLanguage(p.language);
 	syncToServiceWorker(p);
 	notify(p);
 }

@@ -346,8 +346,8 @@ export function directoryCandidates(key: string): string[] {
 	if (key.endsWith("/")) {
 		for (const f of MANIFEST_ONLY_INDEX_FILES) push(key + f);
 	} else if (!looksLikeFile) {
-		for (const f of MANIFEST_ONLY_INDEX_FILES) push(key + "/" + f);
-		if (MANIFEST_ONLY_TRY_HTML_EXTENSION) push(key + ".html");
+		for (const f of MANIFEST_ONLY_INDEX_FILES) push(`${key}/${f}`);
+		if (MANIFEST_ONLY_TRY_HTML_EXTENSION) push(`${key}.html`);
 	}
 	return out;
 }
@@ -448,7 +448,7 @@ export async function downloadIntoCache(
 						const res = await fetchWithTimeout(url, NETWORK_TIMEOUT_MS, {
 							cache: bust ? "reload" : cacheModeFor("normal"),
 						});
-						if (!res || !res.ok) throw new Error(`bad ${res && res.status}`);
+						if (!res?.ok) throw new Error(`bad ${res?.status}`);
 						await cache.put(url, res.clone());
 						// 关键修复：同步覆盖磁盘缓存后，立即丢弃内存 LRU 里的旧副本。
 						// cacheMatch 先查内存，不失效的话 SW 进程存活期内会一直吐旧内容。

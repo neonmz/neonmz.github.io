@@ -17,7 +17,7 @@ import {
 	NETWORK_TIMEOUT_MS,
 	P,
 } from "./config";
-import { absUrl, getCache, getMeta, metaGet, metaPut, sw } from "./core";
+import { absUrl, getCache, getMeta, metaPut, sw } from "./core";
 import { ensureManifest } from "./manifest";
 import { fetchWithTimeout, isOnline } from "./net";
 
@@ -273,7 +273,7 @@ export async function getErrorPage(
 			} catch {
 				continue;
 			}
-			if (!res || !res.ok) continue;
+			if (!res?.ok) continue;
 			if (ERROR_PAGE_CACHE_TEMPLATE)
 				await cache.put(url, res.clone()).catch(() => undefined);
 		}

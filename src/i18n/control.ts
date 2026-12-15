@@ -98,6 +98,10 @@ const en = {
 	languageTitle: "Language",
 	languageDesc: "Interface language. Takes effect immediately.",
 	languageHint: "Article content is not translated automatically.",
+	commentLanguageLabel: "Comment area",
+	commentLanguageDesc:
+		"Language used by the comment widget. \u201cFollow interface\u201d keeps it in sync with the language above.",
+	commentLanguageAuto: "Follow interface",
 
 	advancedTitle: "Advanced",
 	advancedDesc: "Back up your settings or start over.",
@@ -196,6 +200,10 @@ const zh_CN: Partial<Record<ControlKey, string>> = {
 	languageTitle: "语言",
 	languageDesc: "界面语言，切换后立即生效。",
 	languageHint: "文章正文不会自动翻译。",
+	commentLanguageLabel: "评论区",
+	commentLanguageDesc:
+		"评论区（Twikoo）使用的语言。「跟随界面」时会与上方语言保持一致。",
+	commentLanguageAuto: "跟随界面",
 
 	advancedTitle: "高级",
 	advancedDesc: "备份设置，或恢复出厂状态。",
@@ -289,6 +297,10 @@ const zh_TW: Partial<Record<ControlKey, string>> = {
 	languageTitle: "語言",
 	languageDesc: "介面語言，切換後立即生效。",
 	languageHint: "文章內文不會自動翻譯。",
+	commentLanguageLabel: "留言區",
+	commentLanguageDesc:
+		"留言區（Twikoo）使用的語言。「跟隨介面」時會與上方語言保持一致。",
+	commentLanguageAuto: "跟隨介面",
 
 	advancedTitle: "進階",
 	advancedDesc: "備份設定，或回復預設狀態。",
@@ -382,6 +394,10 @@ const zh_HK: Partial<Record<ControlKey, string>> = {
 	languageTitle: "語言",
 	languageDesc: "介面語言，切換後立即生效。",
 	languageHint: "文章內文不會自動翻譯。",
+	commentLanguageLabel: "留言區",
+	commentLanguageDesc:
+		"留言區（Twikoo）使用的語言。「跟隨介面」時會與上方語言保持一致。",
+	commentLanguageAuto: "跟隨介面",
 
 	advancedTitle: "進階",
 	advancedDesc: "備份設定，或回復預設狀態。",
@@ -485,6 +501,10 @@ const ja: Partial<Record<ControlKey, string>> = {
 	languageTitle: "言語",
 	languageDesc: "表示言語です。すぐに反映されます。",
 	languageHint: "記事本文は自動翻訳されません。",
+	commentLanguageLabel: "コメント欄",
+	commentLanguageDesc:
+		"コメント欄で使う言語。「表示言語に合わせる」を選ぶと上の設定に連動します。",
+	commentLanguageAuto: "表示言語に合わせる",
 
 	advancedTitle: "詳細",
 	advancedDesc: "設定のバックアップや初期化。",

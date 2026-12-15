@@ -133,8 +133,7 @@ export async function serveLockedAsset(
 
 	const client = await sw.clients.get(event.clientId);
 	if (
-		!client ||
-		client.type !== "window" ||
+		client?.type !== "window" ||
 		!/^\/posts\/[a-f0-9]{16}(?:\/(?:index\.html)?)?$/.test(
 			new URL(client.url).pathname,
 		)
@@ -177,13 +176,13 @@ export async function serveLockedAsset(
 		: { start: 0, end: asset.size - 1 };
 	const headers = new Headers({ ...noStore, "Accept-Ranges": "bytes" });
 	if (!range) {
-		headers.set("Content-Range", "bytes */" + asset.size);
+		headers.set("Content-Range", `bytes */${asset.size}`);
 		return new Response(null, { status: 416, headers });
 	}
 	if (requested)
 		headers.set(
 			"Content-Range",
-			"bytes " + range.start + "-" + range.end + "/" + asset.size,
+			`bytes ${range.start}-${range.end}/${asset.size}`,
 		);
 	headers.set("Content-Length", String(range.end - range.start + 1));
 	headers.set(
@@ -191,17 +190,17 @@ export async function serveLockedAsset(
 		download
 			? "application/octet-stream"
 			: asset.type.startsWith("text/")
-				? asset.type + "; charset=utf-8"
+				? `${asset.type}; charset=utf-8`
 				: asset.type,
 	);
 	if (download) {
 		const filename = encodeURIComponent(asset.name).replace(
 			/['()*]/g,
-			(char) => "%" + char.charCodeAt(0).toString(16),
+			(char) => `%${char.charCodeAt(0).toString(16)}`,
 		);
 		headers.set(
 			"Content-Disposition",
-			"attachment; filename*=UTF-8''" + filename,
+			`attachment; filename*=UTF-8''${filename}`,
 		);
 	}
 	const status = requested ? 206 : 200;

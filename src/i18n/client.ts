@@ -1,4 +1,8 @@
-import { loadLanguage as twikooLoadLanguage } from "@components/twikoo/i18n";
+import {
+	type TwikooLanguage,
+	twikooLanguages,
+	loadLanguage as twikooLoadLanguage,
+} from "@components/twikoo/i18n";
 import { type Writable, writable } from "svelte/store";
 import { siteConfig } from "@/config";
 import { setLanguage as swSetLanguage } from "@/sw/register";
@@ -28,7 +32,7 @@ import type { Translation } from "./translation";
 export type { SupportedLanguage };
 export { supportedLanguages };
 
-const langCodeMapTwikoo = {
+const langCodeMapTwikoo: Record<SupportedLanguage, string | undefined> = {
 	zh_CN: "zh-CN",
 	zh_TW: "zh-TW",
 	zh_HK: "zh-HK",
@@ -89,6 +93,65 @@ function getInitialLanguage(): SupportedLanguage {
 
 export function getCurrentLanguage(): SupportedLanguage {
 	return getInitialLanguage();
+}
+
+/* ======================== 评论区独立语言 ======================== */
+
+/**
+ * 评论区语言偏好存进控制面板的 neon:prefs JSON 里。
+ * 这里直接读存储而不 import @utils/prefs 的常量：后者反过来 import 本模块，
+ * 保持依赖单向可以避免循环引用。
+ */
+const PREFS_STORAGE_KEY = "neon:prefs";
+
+function isTwikooLanguage(value: unknown): value is TwikooLanguage {
+	return (
+		typeof value === "string" &&
+		twikooLanguages.some((item) => item.code === value)
+	);
+}
+
+/** 评论区语言偏好："auto" 表示跟随界面语言，否则是 Twikoo 自带语言的任一标识 */
+export type CommentLanguagePref = TwikooLanguage | "auto";
+
+function isCommentLanguagePref(value: unknown): value is CommentLanguagePref {
+	return value === "auto" || isTwikooLanguage(value);
+}
+
+/** 读取评论区语言偏好；缺失 / 非法值一律回落 "auto" */
+export function readCommentLanguagePref(): CommentLanguagePref {
+	if (typeof localStorage === "undefined") return "auto";
+	try {
+		const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+		if (!raw) return "auto";
+		const parsed: unknown = JSON.parse(raw);
+		if (!parsed || typeof parsed !== "object") return "auto";
+		const value = (parsed as Record<string, unknown>).commentLanguage;
+		return isCommentLanguagePref(value) ? value : "auto";
+	} catch {
+		return "auto";
+	}
+}
+
+/**
+ * 评论区实际生效的 Twikoo 语言标识：
+ * auto 时跟随界面语言（经 langCodeMapTwikoo 映射），否则用独立设置。
+ * 界面语言没有对应词表（es / th / tr）时回落英文。
+ */
+export function resolveCommentLanguage(
+	uiLang: SupportedLanguage = getCurrentLanguage(),
+): string {
+	const pref = readCommentLanguagePref();
+	return pref === "auto" ? (langCodeMapTwikoo[uiLang] ?? "en") : pref;
+}
+
+/** 只重载评论区的语言（不改界面语言）；面板单独切换评论区语言时调用 */
+export function applyCommentLanguage(
+	uiLang: SupportedLanguage = getCurrentLanguage(),
+): void {
+	if (typeof document === "undefined") return;
+	// resolveCommentLanguage 已返回 Twikoo 语言标识，别再套一层映射
+	twikooLoadLanguage({ lang: resolveCommentLanguage(uiLang) });
 }
 
 /**
@@ -316,7 +379,8 @@ export function applyLanguage(lang: SupportedLanguage): void {
 	);
 	applyPostLanguageSwitch(lang);
 
-	twikooLoadLanguage({ lang: langCodeMapTwikoo[lang] });
+	// 评论区语言可以独立于界面语言设置；auto 时经映射跟随界面语言
+	twikooLoadLanguage({ lang: resolveCommentLanguage(lang) });
 	swSetLanguage(lang);
 }
 

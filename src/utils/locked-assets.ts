@@ -65,7 +65,7 @@ export async function openLockedDocument({
 	const session = crypto.randomUUID();
 	const path = pagePath();
 	const resources = new Map(assets.map((asset) => [asset.id, asset]));
-	const prefix = LOCKED_RESOURCE_ROUTE + session + "/";
+	const prefix = `${LOCKED_RESOURCE_ROUTE + session}/`;
 	const loadError = document.getElementById("locked-root")?.dataset.msgLoad;
 	const downloads = new WeakSet<HTMLAnchorElement>();
 	const observer = new MutationObserver(() => {
@@ -145,6 +145,6 @@ export async function openLockedDocument({
 	observer.observe(document, { childList: true, subtree: true });
 	return html.replaceAll(
 		LOCKED_RESOURCE_MARKER,
-		LOCKED_RESOURCE_ROUTE + session + "/",
+		`${LOCKED_RESOURCE_ROUTE + session}/`,
 	);
 }

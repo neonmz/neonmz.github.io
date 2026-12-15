@@ -50,7 +50,7 @@ export const HEADERS_PATH: string = new URL(HEADERS_FILE, sw.location.href)
  */
 export function normalizePath(p: string): string {
 	return p
-		.replace(/%([0-9a-fA-F]{2})/g, (_m, h: string) => "%" + h.toUpperCase())
+		.replace(/%([0-9a-fA-F]{2})/g, (_m, h: string) => `%${h.toUpperCase()}`)
 		.replace(/ /g, "%20");
 }
 
@@ -101,7 +101,7 @@ export function globToRegExp(glob: string): RegExp {
 	const escaped = glob
 		.replace(/[.+^${}()|[\]\\]/g, "\\$&")
 		.replace(/\*/g, ".*");
-	return new RegExp("^" + escaped + "$");
+	return new RegExp(`^${escaped}$`);
 }
 
 /** 前缀通配（只支持尾部 *），比正则快 */
@@ -275,7 +275,8 @@ function memEvict(): void {
 	while (mem.size > MEMORY_MAX_ENTRIES || memBytes > MEMORY_MAX_BYTES) {
 		const oldest = mem.keys().next().value as string | undefined;
 		if (oldest === undefined) break;
-		const e = mem.get(oldest)!;
+		const e = mem.get(oldest);
+		if (!e) break;
 		mem.delete(oldest);
 		memBytes -= e.bytes;
 	}

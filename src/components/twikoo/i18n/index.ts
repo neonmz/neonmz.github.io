@@ -35,6 +35,35 @@ export type TranslationKey = keyof typeof zh_CN;
 /** 全部翻译键清单（键集 diff 校验用） */
 export const TRANSLATION_KEYS = keys as TranslationKey[];
 
+/**
+ * Twikoo 自带的语言清单（一语言一词表）。
+ *
+ * 与主站的语言表（src/i18n/lang-core.ts）是两回事：这里多出主站没有的
+ * 维吾尔语（uz-UZ 拉丁 / uz-Cyrl 西里尔），而主站的 es / th / tr 没有词表。
+ * 控制面板「评论区语言」的选项以此为准。
+ */
+export const twikooLanguages = [
+	{ code: "zh-CN", label: "简体中文" },
+	{ code: "zh-TW", label: "繁體中文（台灣）" },
+	{ code: "zh-HK", label: "繁體中文（香港）" },
+	{ code: "en", label: "English" },
+	{ code: "ja-JP", label: "日本語" },
+	{ code: "ko-KR", label: "한국어" },
+	{ code: "vi-VN", label: "Tiếng Việt" },
+	{ code: "id-ID", label: "Indonesia" },
+	{ code: "uz-UZ", label: "Oʻzbekcha" },
+	{ code: "uz-Cyrl", label: "Ўзбекча" },
+] as const;
+
+/** Twikoo 语言标识（即 locales/ 文件名） */
+export type TwikooLanguage = (typeof twikooLanguages)[number]["code"];
+
+/** 编译期守卫：twikooLanguages 漏列 BUILTIN 中任一词表时此处不再满足 never */
+type EnsureTwikooLanguagesListed<T extends never> = T;
+export type TwikooLanguageCoverage = EnsureTwikooLanguagesListed<
+	Exclude<TwikooLanguage, keyof typeof BUILTIN>
+>;
+
 /** 英文兜底语言 */
 const FALLBACK = "en";
 

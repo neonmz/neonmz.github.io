@@ -311,7 +311,7 @@ export async function probeOrigin(originOf?: string): Promise<boolean> {
 	const o = originOf || ORIGIN;
 	try {
 		// 用清单做探针：体积极小，且成功即说明服务端正常
-		const url = o === ORIGIN ? MANIFEST_URL : o + "/";
+		const url = o === ORIGIN ? MANIFEST_URL : `${o}/`;
 		const res = await fetchWithTimeout(
 			url,
 			Math.min(NETWORK_TIMEOUT_MS, 8000),
@@ -370,7 +370,7 @@ export function scheduledFetch(
 				queueTimeoutMs,
 			)
 			.finally(
-				() => setTimeout(() => inflight.delete(url), 0) as unknown as void,
+				() => setTimeout(() => inflight.delete(url), 0) as unknown as undefined,
 			);
 		inflight.set(url, p);
 	}

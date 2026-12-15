@@ -40,13 +40,7 @@ import {
 	prefetchErrorPages,
 	setLang,
 } from "./lang";
-import {
-	entryFor,
-	fillMissing,
-	loadStoredManifest,
-	sync,
-	warmMemory,
-} from "./manifest";
+import { entryFor, fillMissing, loadStoredManifest, sync } from "./manifest";
 import {
 	bustUrl,
 	cacheModeFor,

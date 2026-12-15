@@ -4,8 +4,13 @@ import { language, supportedLanguages } from "@/i18n/client";
 // @ts-expect-error virtual module
 import "virtual:iconify-bundle";
 import Icon from "@iconify/svelte";
+import { twikooLanguages } from "@/components/twikoo/i18n";
 import { prefs, updatePrefs } from "@utils/prefs";
 import Section from "./Section.svelte";
+
+function setCommentLanguage(value: "auto" | (typeof twikooLanguages)[number]["code"]): void {
+	updatePrefs({ commentLanguage: value });
+}
 </script>
 
 <Section
@@ -33,6 +38,50 @@ import Section from "./Section.svelte";
 		{/each}
 	</div>
 	<p class="hint text-50">{ct("languageHint", $language)}</p>
+
+	<div class="comment-block">
+		<p class="group-label text-90">{ct("commentLanguageLabel", $language)}</p>
+		<div class="lang-grid">
+			<button
+				type="button"
+				class="lang-btn"
+				class:active={$prefs.commentLanguage === "auto"}
+				aria-pressed={$prefs.commentLanguage === "auto"}
+				onclick={() => setCommentLanguage("auto")}
+			>
+				<Icon
+					icon="material-symbols:sync-rounded"
+					class="text-[1rem] lang-sync"
+				/>
+				<span class="lang-label">{ct("commentLanguageAuto", $language)}</span>
+				{#if $prefs.commentLanguage === "auto"}
+					<Icon
+						icon="material-symbols:check-rounded"
+						class="text-[1.1rem] lang-check"
+					/>
+				{/if}
+			</button>
+			{#each twikooLanguages as item}
+				<button
+					type="button"
+					class="lang-btn"
+					class:active={$prefs.commentLanguage === item.code}
+					aria-pressed={$prefs.commentLanguage === item.code}
+					onclick={() => setCommentLanguage(item.code)}
+				>
+					<span class="lang-code">{item.code}</span>
+					<span class="lang-label">{item.label}</span>
+					{#if $prefs.commentLanguage === item.code}
+						<Icon
+							icon="material-symbols:check-rounded"
+							class="text-[1.1rem] lang-check"
+						/>
+					{/if}
+				</button>
+			{/each}
+		</div>
+		<p class="hint text-50">{ct("commentLanguageDesc", $language)}</p>
+	</div>
 </Section>
 
 <style>
@@ -74,9 +123,23 @@ import Section from "./Section.svelte";
 		font-weight: 600;
 		color: var(--btn-content);
 	}
+	.lang-sync {
+		flex: 0 0 auto;
+		color: var(--btn-content);
+	}
 	.lang-check {
 		margin-left: auto;
 		color: var(--primary);
+	}
+	.comment-block {
+		margin-top: 1.25rem;
+		padding-top: 1.25rem;
+		border-top: 1px dashed var(--line-divider);
+	}
+	.group-label {
+		margin: 0 0 0.5rem;
+		font-size: 0.88rem;
+		font-weight: 700;
 	}
 	.hint {
 		margin: 0.9rem 0 0;

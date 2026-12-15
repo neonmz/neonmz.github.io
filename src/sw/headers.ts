@@ -177,7 +177,7 @@ export function headersForUrl(href: string): [string, string][] | null {
 export function applyInjected(res: Response, href: string): Response {
 	if (!MANUAL_HEADERS_ENABLED || res.type === "opaque") return res;
 	const extra = headersForUrl(href);
-	if (!extra || !extra.length) return res;
+	if (!extra?.length) return res;
 	const h = new Headers(res.headers);
 	for (const [k, v] of extra) {
 		if (MANUAL_HEADERS_OVERRIDE || !h.has(k)) h.set(k, v);

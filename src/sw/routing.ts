@@ -35,7 +35,7 @@ import { applyPragmaStatus, finalize, materializeHit } from "./serve";
 
 /** 模板渲染 + 路径整理（去重斜杠、保证前导 /） */
 export function tidyPath(p: string): string {
-	let s = p.startsWith("/") ? p : "/" + p;
+	let s = p.startsWith("/") ? p : `/${p}`;
 	s = s.replace(/\/{2,}/g, "/");
 	return s;
 }
@@ -98,7 +98,7 @@ export function endsWithLang(base: string, knownLangs?: string[]): boolean {
 	if (!routing.guardAgainstLoop || !base) return false;
 	const seg = base.slice(base.lastIndexOf("/") + 1);
 	if (!routing.langPattern.test(seg)) return false;
-	if (knownLangs && knownLangs.length) {
+	if (knownLangs?.length) {
 		const n = langNorm(seg);
 		return knownLangs.some((l) => langNorm(l) === n);
 	}
@@ -360,7 +360,7 @@ export function htmlRedirectResponse(to: string, reason: string): Response {
 }
 
 /** 命中的语言 key → 对外 URL（重定向目标用目录形式更友好） */
-export function langUrlOf(key: string, lang: string): string {
+export function langUrlOf(key: string, _lang: string): string {
 	let p = key;
 	if (/\/index\.html?$/i.test(p)) p = p.replace(/\/index\.html?$/i, "/");
 	if (!p.endsWith("/")) p += "/";
@@ -378,7 +378,11 @@ export async function serveLangPage(
 ): Promise<Response> {
 	const t0 = Date.now();
 	const cache = await getCache();
-	const key = r.key!;
+	const key = r.key;
+	if (!key) {
+		// 防御分支：viaLang 命中时 key 必有；真缺失说明清单状态异常，直接 404
+		return new Response("not found", { status: 404, statusText: "Not Found" });
+	}
 	const cacheUrl = absUrl(key);
 	let res = await cache
 		.match(cacheUrl, { ignoreVary: MATCH_IGNORE_VARY })
@@ -467,12 +471,12 @@ export async function handleRouting(
 	}
 
 	// ② 只有「通过语言回退命中」才需要处理；直接命中的交给正常流程
-	if (!r.viaLang || !r.entry) return null;
+	if (!r.viaLang || !r.entry || !r.key || !r.lang) return null;
 
 	if (cfg.hijackAction === "off") return null;
 
 	if (cfg.hijackAction === "redirect") {
-		const to = langUrlOf(r.key!, r.lang!);
+		const to = langUrlOf(r.key, r.lang);
 		mark("redirect", 0, req.url, req.destination);
 		return routing.redirectMode === "html"
 			? htmlRedirectResponse(to, `lang-redirect:${r.lang}`)
