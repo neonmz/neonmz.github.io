@@ -88,6 +88,32 @@ export function getCurrentLanguage(): SupportedLanguage {
 	return getInitialLanguage();
 }
 
+/**
+ * 读取 URL 上的 ?lang=xx 作为「内容语言」覆盖（不改全局 UI 语言）。
+ * 只接受站点支持的语言；未知值回落到 fallback。
+ */
+export function getContentLanguageFromUrl(
+	href: string,
+	fallback: SupportedLanguage,
+): SupportedLanguage {
+	const raw = new URL(href, "https://example.com").searchParams
+		.get("lang")
+		?.trim();
+	if (!raw) return fallback;
+
+	const canon = canonicalLang(raw);
+	const exact = supportedLanguages.find(
+		(item) => canonicalLang(item.code) === canon,
+	);
+	if (exact) return exact.code;
+
+	const family = canon.split("-")[0];
+	const familyMatch = supportedLanguages.find(
+		(item) => canonicalLang(item.code).split("-")[0] === family,
+	);
+	return familyMatch?.code ?? fallback;
+}
+
 export const language: Writable<SupportedLanguage> =
 	writable<SupportedLanguage>(getInitialLanguage());
 
@@ -106,6 +132,7 @@ export function translate(
 export function applyLanguageToDocument(
 	root: ParentNode,
 	lang: SupportedLanguage,
+	contentLang: SupportedLanguage = lang,
 ): void {
 	for (const element of root.querySelectorAll<HTMLElement>("[data-i18n-key]")) {
 		const key = element.dataset.i18nKey as I18nKey | undefined;
@@ -122,7 +149,50 @@ export function applyLanguageToDocument(
 		}
 	}
 
-	applyPostCardLanguage(root, lang);
+	// 列表卡片和文章末尾的前后篇都属于「内容」，跟随内容语言
+	applyPostCardLanguage(root, contentLang);
+	applyPostNavLanguage(root, contentLang);
+}
+
+/**
+ * 文章末尾上一篇 / 下一篇卡片：标题按当前语言切换，
+ * 链接带上 ?lang=xx，让跳转后的文章继续显示该语言版本。
+ */
+export function applyPostNavLanguage(
+	root: ParentNode,
+	lang: SupportedLanguage,
+): void {
+	if (typeof window === "undefined") return;
+
+	for (const nav of root.querySelectorAll<HTMLElement>(
+		"[data-post-nav-link]",
+	)) {
+		let titles: Record<string, string> = {};
+		try {
+			titles = nav.dataset.postNavTitles
+				? (JSON.parse(nav.dataset.postNavTitles) as Record<string, string>)
+				: {};
+		} catch {
+			titles = {};
+		}
+
+		const available = Object.keys(titles);
+		if (available.length > 0) {
+			const choice = pickLanguage(available, lang, {
+				defaultLang: siteConfig.lang,
+			});
+			const title = choice ? titles[choice.lang] : undefined;
+			const titleEl = nav.querySelector<HTMLElement>("[data-post-nav-title]");
+			if (titleEl && title) titleEl.textContent = title;
+		}
+
+		const href = nav.getAttribute("href");
+		if (!href || href === "#") continue;
+		const url = new URL(href, window.location.href);
+		url.searchParams.set("lang", lang);
+		const next = `${url.pathname}${url.search}${url.hash}`;
+		if (next !== href) nav.setAttribute("href", next);
+	}
 }
 
 interface PostLangText {
@@ -236,7 +306,11 @@ export function applyLanguage(lang: SupportedLanguage): void {
 	}
 
 	document.documentElement.lang = resolveDocumentLang(lang);
-	applyLanguageToDocument(document, lang);
+	applyLanguageToDocument(
+		document,
+		lang,
+		getContentLanguageFromUrl(window.location.href, lang),
+	);
 	applyPostLanguageSwitch(lang);
 
 	twikooLoadLanguage({ lang: langCodeMapTwikoo[lang] });

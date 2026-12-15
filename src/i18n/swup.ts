@@ -19,6 +19,7 @@ import { siteConfig } from "@/config";
 import {
 	applyLanguage,
 	applyLanguageToDocument,
+	getContentLanguageFromUrl,
 	getCurrentLanguage,
 } from "./client";
 import { pickLanguage, sameLang } from "./lang-core";
@@ -213,7 +214,12 @@ export function registerSwupI18nHooks(swup: SwupLike): void {
 	swup.hooks.before("content:replace", (visit) => {
 		const doc = visit.to.document;
 		if (!doc) return;
-		applyLanguageToDocument(doc, getCurrentLanguage());
+		const uiLang = getCurrentLanguage();
+		applyLanguageToDocument(
+			doc,
+			uiLang,
+			getContentLanguageFromUrl(visit.to.url, uiLang),
+		);
 	});
 
 	// ② 语言版本劫持：内容取语言版本，URL 保持逻辑路径

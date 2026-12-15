@@ -27,8 +27,11 @@ type PostData = {
 	/* For internal use */
 	prevTitle: string;
 	prevSlug: string;
+	/** 上一篇 / 下一篇在各语言下的标题，供切换语言时更新前后篇卡片 */
+	prevLangTitles: Record<string, string>;
 	nextTitle: string;
 	nextSlug: string;
+	nextLangTitles: Record<string, string>;
 	/** 本文所有语言版本的语言代码（按默认语言优先排序） */
 	languages: string[];
 	/** 本文所有语言版本的明细，供语言版本切换器 / 列表卡片渲染 */
@@ -66,8 +69,10 @@ const postsSchema = z.object({
 	/* For internal use */
 	prevTitle: z.string().default(""),
 	prevSlug: z.string().default(""),
+	prevLangTitles: z.record(z.string(), z.string()).default({}),
 	nextTitle: z.string().default(""),
 	nextSlug: z.string().default(""),
+	nextLangTitles: z.record(z.string(), z.string()).default({}),
 	languages: z.array(z.string()).default([]),
 	langVersions: z
 		.array(

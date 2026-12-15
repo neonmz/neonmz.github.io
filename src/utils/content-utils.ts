@@ -91,6 +91,15 @@ function assignNeighbors(sorted: CollectionEntry<"posts">[]): void {
 		if (representative) representatives.set(key, representative);
 	}
 
+	/** 某个翻译组在各语言下的标题，用于前后篇卡片的语言切换 */
+	const langTitlesOf = (key: string): Record<string, string> => {
+		const titles: Record<string, string> = {};
+		for (const version of representatives.get(key)?.data.langVersions ?? []) {
+			if (version.title) titles[version.lang] = version.title;
+		}
+		return titles;
+	};
+
 	for (let i = 0; i < sorted.length; i++) {
 		let newer = -1;
 		for (let j = i - 1; j >= 0; j--) {
@@ -121,6 +130,8 @@ function assignNeighbors(sorted: CollectionEntry<"posts">[]): void {
 				? (representatives.get(olderKey)?.data.title ??
 					sorted[older].data.title)
 				: "";
+		sorted[i].data.nextLangTitles = newerKey ? langTitlesOf(newerKey) : {};
+		sorted[i].data.prevLangTitles = olderKey ? langTitlesOf(olderKey) : {};
 	}
 }
 
