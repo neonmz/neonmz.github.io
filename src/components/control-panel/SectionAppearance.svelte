@@ -12,7 +12,7 @@ import { language, translate } from "@/i18n/client";
 import "virtual:iconify-bundle";
 import Icon from "@iconify/svelte";
 import { getDefaultHue } from "@utils/setting-utils";
-import { prefs, updatePrefs } from "@utils/prefs";
+import { prefs, refreshBackgroundImage, updatePrefs } from "@utils/prefs";
 import Row from "./Row.svelte";
 import Section from "./Section.svelte";
 import Toggle from "./Toggle.svelte";
@@ -54,6 +54,23 @@ onMount(() => {
 $: themeOptions = moeThemes.includes($prefs.moeTheme)
 	? moeThemes
 	: [$prefs.moeTheme, ...moeThemes];
+
+// 背景图强刷状态：处理中禁用按钮，避免重复点击反复触发 reload
+let bgRefreshing = false;
+let bgRefreshFailed = false;
+
+async function handleRefreshBackground(): Promise<void> {
+	if (bgRefreshing || !$prefs.background) return;
+	bgRefreshing = true;
+	bgRefreshFailed = false;
+	try {
+		await refreshBackgroundImage();
+		// 成功：refreshBackgroundImage 内部会 reload；保持禁用/处理中直到页面刷新
+	} catch {
+		bgRefreshFailed = true;
+		bgRefreshing = false;
+	}
+}
 </script>
 
 <Section
@@ -114,7 +131,26 @@ $: themeOptions = moeThemes.includes($prefs.moeTheme)
 				label={ct("background", $language)}
 				onchange={(v) => updatePrefs({ background: v })}
 			/>
+			<button
+				type="button"
+				class="btn-regular h-8 px-2 rounded-md text-xs gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
+				aria-label={ct("refreshBackground", $language)}
+				disabled={!$prefs.background || bgRefreshing}
+				onclick={handleRefreshBackground}
+			>
+				<span class:animate-spin={bgRefreshing}>
+					<Icon icon="fa6-solid:arrow-rotate-left" class="text-[0.75rem]" />
+				</span>
+				<span>
+					{bgRefreshing
+						? ct("actionRunning", $language)
+						: ct("refreshBackground", $language)}
+				</span>
+			</button>
 		</Row>
+		{#if bgRefreshFailed}
+			<p class="refresh-note text-50">{ct("actionFailed", $language)}</p>
+		{/if}
 
 		<Row
 			label={ct("backgroundBlur", $language)}
@@ -210,6 +246,11 @@ $: themeOptions = moeThemes.includes($prefs.moeTheme)
 		font-size: 0.9rem;
 		font-weight: 700;
 		opacity: 0.75;
+	}
+	.refresh-note {
+		margin: -0.35rem 0 0.5rem;
+		font-size: 0.78rem;
+		color: var(--primary);
 	}
 	.hue-value {
 		min-width: 3.25rem;

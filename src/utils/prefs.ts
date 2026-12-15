@@ -22,7 +22,11 @@ import { get, writable } from "svelte/store";
 import { siteConfig } from "@/config";
 import type { SupportedLanguage } from "@/i18n/client";
 import { getCurrentLanguage, setLanguage } from "@/i18n/client";
-import { setSyncInterval, setPrefs as swSetPrefs } from "@/sw/register";
+import {
+	refresh,
+	setSyncInterval,
+	setPrefs as swSetPrefs,
+} from "@/sw/register";
 import type { LIGHT_DARK_MODE } from "@/types/config";
 import { DEFAULT_SW_PREFS, type SwPrefs, sanitizeSwPrefs } from "@/types/prefs";
 
@@ -206,6 +210,49 @@ export function applyPrefs(p: Prefs): void {
 	applyAppearance(p);
 	syncToServiceWorker(p);
 	notify(p);
+}
+
+/** 去掉 URL 上的 _t，拿到 SW 缓存用的原始 URL */
+function withoutCacheBuster(value: string): string {
+	try {
+		const u = new URL(value, location.href);
+		u.searchParams.delete("_t");
+		return u.toString();
+	} catch {
+		return value;
+	}
+}
+
+/**
+ * 立即换一张随机背景图。
+ *
+ * 背景图是固定 URL（随机图由服务端每次返回不同图片），SW 以完整 URL 作为
+ * opaque 缓存 key。给当前页 data-bg-* 加时间戳只会让当前页换图：其它页面
+ * （包括 soft nav 后的页面）SSR 出来的仍是原始 URL，会命中旧缓存。
+ *
+ * 所以这里只让 SW 用 reload 强刷「原始 URL」的缓存，等 refreshed 回执后
+ * reload 当前页。所有页面都用同一个原始 URL，命中同一份新缓存，不做广播；
+ * 其它已打开的页面等它们下次导航 / 刷新即可。
+ */
+export async function refreshBackgroundImage(): Promise<void> {
+	if (typeof document === "undefined") return;
+	const root = document.documentElement;
+	const originals = [root.dataset.bgPc, root.dataset.bgMb]
+		.filter((v): v is string => !!v)
+		.map(withoutCacheBuster);
+	if (!originals.length) throw new Error("no background url");
+
+	// opaque 图片要跨域 no-cors；SW 用 reload 绕过 HTTP 缓存重取并覆盖原始 key。
+	// 等 refreshed 回执：全部成功才 reload，否则抛错交给调用方提示。
+	const results = await refresh(originals, {
+		destination: "image",
+		mode: "no-cors",
+		credentials: "omit",
+	});
+	if (!results.length || results.some((r) => !r.ok)) {
+		throw new Error("background refresh failed");
+	}
+	location.reload();
 }
 
 /**
