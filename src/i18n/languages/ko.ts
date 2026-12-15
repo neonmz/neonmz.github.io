@@ -20,6 +20,8 @@ export const ko: Translation = {
 	[Key.searchDevTestDescription]:
 		"<mark>npm build && npm preview</mark>를 실행해 보세요.",
 	[Key.language]: "언어",
+	[Key.postLanguageVersions]: "다른 언어 버전",
+	[Key.postLanguageFallback]: "사용 중인 언어 버전이 없어 표시 중:",
 
 	[Key.bangumi]: "방구미",
 	[Key.bangumiDrama]: "드라마",

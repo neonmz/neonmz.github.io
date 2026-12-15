@@ -19,6 +19,8 @@ export const ja: Translation = {
 	[Key.searchDevTestDescription]:
 		"<mark>npm build && npm preview</mark> を実行してください。",
 	[Key.language]: "言語",
+	[Key.postLanguageVersions]: "他の言語版",
+	[Key.postLanguageFallback]: "お使いの言語版がないため、表示中：",
 
 	[Key.bangumi]: "追番",
 	[Key.bangumiDrama]: "ドラマ",

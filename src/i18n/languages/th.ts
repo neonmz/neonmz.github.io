@@ -20,6 +20,8 @@ export const th: Translation = {
 	[Key.searchDevTestDescription]:
 		"ให้รัน <mark>npm build && npm preview</mark> แทน",
 	[Key.language]: "ภาษา",
+	[Key.postLanguageVersions]: "มีฉบับภาษาอื่น",
+	[Key.postLanguageFallback]: "ไม่มีฉบับในภาษาของคุณ กำลังแสดง",
 
 	[Key.bangumi]: "Bangumi",
 	[Key.bangumiDrama]: "ซีรีส์",

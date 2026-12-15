@@ -309,6 +309,7 @@ import {
 } from "../constants/constants";
 import { siteConfig } from '../config';
 import { applyLanguage, getCurrentLanguage } from "../i18n/client";
+import { registerSwupI18nHooks, type SwupLike } from "../i18n/swup";
 import { initPrefs } from "../utils/prefs";
 
 /* Preload fonts */
@@ -480,7 +481,7 @@ const setup = () => {
 	window.swup.hooks.on('page:view', () => {
 		applyPageChromeStyles();
 		forceStyleRepaint();
-		applyLanguage(getCurrentLanguage());
+		// 语言（含文章语言版本切换器 / <html lang>）由 i18n swup hook 统一处理
 
 		// hide the temp high element when the transition is done
 		const heightExtend = document.getElementById('page-height-extend')
@@ -503,10 +504,17 @@ const setup = () => {
         }, 200)
 	});
 }
-if (window?.swup?.hooks) {
+function bootSwup() {
 	setup()
+	if (window?.swup?.hooks) {
+		// 多语言劫持 / 交换前翻译 / 文章语言版本切换器，见 src/i18n/swup.ts
+		registerSwupI18nHooks(window.swup as unknown as SwupLike)
+	}
+}
+if (window?.swup?.hooks) {
+	bootSwup()
 } else {
-	document.addEventListener('swup:enable', setup)
+	document.addEventListener('swup:enable', bootSwup)
 }
 
 let backToTopBtn = document.getElementById('back-to-top-btn');

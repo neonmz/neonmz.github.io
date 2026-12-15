@@ -21,6 +21,8 @@ export const es: Translation = {
 	[Key.searchDevTestDescription]:
 		"Ejecuta <mark>npm build && npm preview</mark> en su lugar.",
 	[Key.language]: "Idioma",
+	[Key.postLanguageVersions]: "También disponible en",
+	[Key.postLanguageFallback]: "No hay versión en tu idioma, se muestra en",
 
 	[Key.bangumi]: "Bangumi",
 	[Key.bangumiDrama]: "Series",

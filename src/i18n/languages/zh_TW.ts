@@ -19,6 +19,8 @@ export const zh_TW: Translation = {
 	[Key.searchDevTestDescription]:
 		"請改為執行 <mark>npm build && npm preview</mark>。",
 	[Key.language]: "語言",
+	[Key.postLanguageVersions]: "其他語言版本",
+	[Key.postLanguageFallback]: "本文暫無你的語言版本，目前顯示",
 
 	[Key.bangumi]: "追番",
 	[Key.bangumiDrama]: "追劇",

@@ -21,6 +21,8 @@ export const id: Translation = {
 	[Key.searchDevTestDescription]:
 		"Jalankan <mark>npm build && npm preview</mark> sebagai gantinya.",
 	[Key.language]: "Bahasa",
+	[Key.postLanguageVersions]: "Juga tersedia dalam",
+	[Key.postLanguageFallback]: "Tidak ada versi dalam bahasa Anda, menampilkan",
 
 	[Key.bangumi]: "Bangumi",
 	[Key.bangumiDrama]: "Drama",
