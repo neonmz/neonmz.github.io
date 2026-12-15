@@ -9,6 +9,9 @@ export const es: Translation = {
 	[Key.linksDescription]: "Blogs de amigos y sitios recomendados",
 	[Key.other]: "Otros",
 	[Key.otherDescription]: "Más páginas y funciones del sitio",
+	[Key.controlPanel]: "Panel de control",
+	[Key.controlPanelDescription]:
+		"Ajusta caché, apariencia e idioma en este navegador",
 	[Key.search]: "Buscar",
 	[Key.searchPanel]: "Panel de búsqueda",
 	[Key.searchDevTitle]: "Este es un resultado de búsqueda falso",

@@ -6,6 +6,8 @@ enum I18nKey {
 	linksDescription = "linksDescription",
 	other = "other",
 	otherDescription = "otherDescription",
+	controlPanel = "controlPanel",
+	controlPanelDescription = "controlPanelDescription",
 	search = "search",
 	searchPanel = "searchPanel",
 	searchDevTitle = "searchDevTitle",

@@ -15,7 +15,6 @@
 import type { Manifest, ManifestEntry, Pragmas } from "./config";
 import {
 	GROUP_PREFETCH_COOLDOWN_MS,
-	GROUP_PREFETCH_ENABLED,
 	GROUP_PREFETCH_PRIORITY,
 	MANIFEST_KEY,
 	MANIFEST_ONLY_INDEX_FILES,
@@ -23,7 +22,6 @@ import {
 	MANIFEST_ONLY_TRY_HTML_EXTENSION,
 	MANIFEST_URLS,
 	MATCH_IGNORE_VARY,
-	MEMORY_ENABLED,
 	MEMORY_MAX_ENTRY_BYTES,
 	MEMORY_WARM_MAX_BYTES,
 	MEMORY_WARM_ON_INSTALL,
@@ -63,6 +61,7 @@ import {
 	markNetOk,
 	scheduler,
 } from "./net";
+import { prefs } from "./prefs";
 
 export const EMPTY_PRAGMAS: Pragmas = {
 	nocache: false,
@@ -510,7 +509,7 @@ const groupLastTrigger = new Map<string, number>();
  * 返回真正下载成功的 URL 列表；组不存在 / 只有一个成员时返回空数组。
  */
 export function prefetchGroup(group: string): Promise<string[]> {
-	if (!GROUP_PREFETCH_ENABLED || !group) return Promise.resolve([]);
+	if (!prefs.groupPrefetch || !group) return Promise.resolve([]);
 	const running = groupRunning.get(group);
 	if (running) return running;
 
@@ -556,7 +555,7 @@ export function triggerGroupPrefetch(
 	group: string | null | undefined,
 	waitUntil?: (p: Promise<unknown>) => void,
 ): void {
-	if (!GROUP_PREFETCH_ENABLED || !group) return;
+	if (!prefs.groupPrefetch || !group) return;
 	const now = Date.now();
 	const last = groupLastTrigger.get(group) || 0;
 	if (now - last < GROUP_PREFETCH_COOLDOWN_MS) return;
@@ -641,6 +640,13 @@ export async function doSync({
 
 	const next: Manifest = Object.create(null);
 	for (const k of Object.keys(remote)) next[k] = remote[k];
+
+	// manifest-only：只更新清单（用于「安装时不预取」），一个文件都不下载。
+	// 清单本身仍要刷新，否则 manifestOnly 的 404 判定会停在旧版本。
+	if (mode === "manifest-only") {
+		await saveManifest(next);
+		return { updated: [], removed };
+	}
 
 	const changed = Array.from(changedSet).filter(
 		(k) => !remote[k].pragmas.nocache && !remote[k].pragmas.noprefetch,
@@ -793,7 +799,7 @@ export async function fillMissing(): Promise<{ filled: string[] }> {
 /* ============================ 内存预热 ============================ */
 
 export async function warmMemory(): Promise<{ warmed: number; bytes: number }> {
-	if (!MEMORY_ENABLED || !MEMORY_WARM_ON_INSTALL)
+	if (!prefs.memoryCache || !MEMORY_WARM_ON_INSTALL)
 		return { warmed: 0, bytes: 0 };
 	const m = await loadStoredManifest();
 	const cache = await getCache();

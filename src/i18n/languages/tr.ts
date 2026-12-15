@@ -9,6 +9,9 @@ export const tr: Translation = {
 	[Key.linksDescription]: "Arkadaş blogları ve önerilen siteler",
 	[Key.other]: "Diğer",
 	[Key.otherDescription]: "Daha fazla sayfa ve site özelliği",
+	[Key.controlPanel]: "Kontrol Paneli",
+	[Key.controlPanelDescription]:
+		"Bu tarayıcıda önbellek, görünüm ve dili ayarlayın",
 	[Key.search]: "Ara",
 	[Key.searchPanel]: "Arama Paneli",
 	[Key.searchDevTitle]: "Bu Sahte Bir Arama Sonucudur",

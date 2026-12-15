@@ -7,11 +7,11 @@ import { onMount } from "svelte";
 import {
 	applyLanguage,
 	language,
-	setLanguage,
 	supportedLanguages,
 	translate,
 	type SupportedLanguage,
 } from "@/i18n/client";
+import { updatePrefs } from "@utils/prefs";
 
 onMount(() => {
 	applyLanguage($language);
@@ -52,7 +52,7 @@ function togglePanel() {
 }
 
 function chooseLanguage(lang: SupportedLanguage) {
-	setLanguage(lang);
+	updatePrefs({ language: lang });
 	hidePanel();
 }
 </script>

@@ -148,7 +148,24 @@ const config = JSON.stringify({
 
 	function readCfg(el: HTMLElement): MoeCounterConfig | null {
 		try {
-			return JSON.parse(el.dataset.config ?? "{}") as MoeCounterConfig;
+			const cfg = JSON.parse(el.dataset.config ?? "{}") as MoeCounterConfig;
+			// 控制面板的主题 / 高度覆盖（面板写在 neon:prefs 里，这里只读不依赖其模块）
+			try {
+				const raw = localStorage.getItem("neon:prefs");
+				if (raw) {
+					const p = JSON.parse(raw) as {
+						moeTheme?: unknown;
+						moeHeight?: unknown;
+					};
+					if (typeof p.moeTheme === "string" && p.moeTheme.trim())
+						cfg.theme = p.moeTheme.trim();
+					const h = Number(p.moeHeight);
+					if (Number.isFinite(h) && h > 0) cfg.height = h;
+				}
+			} catch {
+				/* 覆盖值损坏时用组件默认值 */
+			}
+			return cfg;
 		} catch {
 			return null;
 		}
@@ -268,4 +285,23 @@ const config = JSON.stringify({
 	init(document);
 	// 不监听 swup/astro:page-load：Footer 不在 swup 替换范围内，本来就只 init 一次；
 	// scope 计数是事件驱动的，软导航后出现的新容器由 moecounter:view 直接渲染。
+
+	/** 控制面板改了主题 / 高度后即时重绘（Footer 常驻，不会自己重新初始化） */
+	let lastMoeKey = "";
+	window.addEventListener("neon:prefs", (event) => {
+		const detail = (
+			event as CustomEvent<{ moeTheme?: unknown; moeHeight?: unknown }>
+		).detail;
+		const key = `${String(detail?.moeTheme ?? "")}|${String(detail?.moeHeight ?? "")}`;
+		// 只关心计数器相关字段：拖主题色滑块等操作不应重绘数字
+		if (key === lastMoeKey) return;
+		lastMoeKey = key;
+		for (const el of document.querySelectorAll<HTMLElement>(
+			"[data-moe-counter]",
+		)) {
+			el.removeAttribute("data-moe-counter-done");
+			el.innerHTML = "";
+		}
+		init(document);
+	});
 </script>

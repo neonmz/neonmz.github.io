@@ -62,6 +62,13 @@ import {
 	visibleClients,
 } from "./net";
 import {
+	applyPrefs,
+	ensurePrefs,
+	persistPrefs,
+	prefs,
+	prefsSnapshot,
+} from "./prefs";
+import {
 	clearSecurityLog,
 	getSecurityLog,
 	resetSecurityRules,
@@ -394,6 +401,23 @@ export function onMessage(event: ExtendableMessageEvent): void {
 			reply({ type: "sw:net", online: true, reachable: true, net: netStats() });
 			break;
 
+		case "sw:prefs-get":
+			event.waitUntil(
+				ensurePrefs().then(() =>
+					reply({ type: "sw:prefs", prefs: prefsSnapshot() }),
+				),
+			);
+			break;
+
+		case "sw:prefs-set":
+			// 控制面板下发运行时策略：立即生效并持久化，SW 重启后仍然有效
+			event.waitUntil(
+				applyPrefs(data.prefs).then((snapshot) =>
+					reply({ type: "sw:prefs", prefs: snapshot }),
+				),
+			);
+			break;
+
 		case "sw:skip-waiting":
 			sw.skipWaiting();
 			break;
@@ -422,13 +446,19 @@ export function onMessage(event: ExtendableMessageEvent): void {
 		case "sw:clear":
 			event.waitUntil(
 				(async () => {
+					// 先确保偏好已读入，否则清掉 meta 缓存后会把默认值写回去
+					await ensurePrefs();
 					memClear(); // 内存 LRU 一并清空，否则 warmMemory 会误判「已预热」而保留旧字节
 					await Promise.all([
 						caches.delete(CACHE_NAME),
 						caches.delete(META_CACHE_NAME),
 					]);
 					await resetCacheHandles();
-					await sync({ mode: "install" });
+					// meta 缓存被删了，把面板偏好重新落盘，避免清缓存把用户设置一起清掉
+					await persistPrefs();
+					await sync({
+						mode: prefs.prefetchOnInstall ? "install" : "background",
+					});
 					await ensureHeaderRules();
 				})(),
 			);

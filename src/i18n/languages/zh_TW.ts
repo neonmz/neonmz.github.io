@@ -9,6 +9,8 @@ export const zh_TW: Translation = {
 	[Key.linksDescription]: "朋友們的部落格和推薦站點",
 	[Key.other]: "其他",
 	[Key.otherDescription]: "更多頁面與站點功能",
+	[Key.controlPanel]: "控制面板",
+	[Key.controlPanelDescription]: "調整本站的快取、外觀與語言",
 	[Key.search]: "搜尋",
 	[Key.searchPanel]: "搜尋面板",
 	[Key.searchDevTitle]: "這是一條假的搜尋結果",
