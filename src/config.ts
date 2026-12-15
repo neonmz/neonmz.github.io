@@ -69,7 +69,7 @@ export const MusicConfig: MusicConfigType = {
 };
 
 export const MomentsConfig: MomentsConfigType = {
-	enable: true,
+	enable: false,
 	limit: 30, // 多个 RSS 源合并后的最大展示条数
 	pageSize: 8, // 每页展示数量
 	hidePaginationWhenSinglePage: true, // 只有一页时隐藏底部分页
