@@ -33,7 +33,7 @@ function ignore() {
 async function reload() {
 	if (applying) return;
 	applying = true;
-	await applyUpdateAndReload();
+	await applyUpdateAndReload(current?.signature);
 }
 </script>
 

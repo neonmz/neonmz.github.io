@@ -701,7 +701,11 @@ export async function doSync({
 
 	await saveManifest(next);
 
-	const updated = Array.from(changedSet);
+	// 只把真正会下载落盘的条目算作「更新」。
+	// nocache / noprefetch（如加密文章的 HTML 与 payload）按约定永不入缓存，
+	// 因此每次 sync 都会出现在 changedSet 里；若把它们广播出去，hasEntryUpdate
+	// 会恒为 true，页面每次加载（包括刚刷新完）都会提示「有新版本」。
+	const updated = changed;
 	if (updated.length) {
 		broadcast({
 			type: "sw:update",

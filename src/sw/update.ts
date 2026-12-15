@@ -261,10 +261,12 @@ export function stopUpdateWatch(): void {
  * 有 waiting worker 时先让它接管（skipWaiting），等 controllerchange 再刷新，
  * 避免刷新后又被旧 SW 接管导致「刷新了还是旧版」。
  */
-export async function applyUpdateAndReload(): Promise<void> {
+export async function applyUpdateAndReload(signature?: string): Promise<void> {
 	if (typeof location === "undefined") return;
 	// 已经刷新了，别让挂载时的补发逻辑再弹一次
 	storeDel(PENDING_KEY);
+	// 同意更新也标记为已处理：刷新后若同一更新被再次广播，就不会又弹出来
+	if (signature) dismissUpdate(signature);
 
 	let waiting: ServiceWorker | null = null;
 	try {
