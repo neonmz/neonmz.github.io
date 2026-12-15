@@ -7,6 +7,7 @@ import "../styles/variables.css";
 import "../styles/markdown-extend.css";
 
 import ConfigCarrier from "@components/ConfigCarrier.astro";
+import UpdatePrompt from "@components/misc/UpdatePrompt.svelte";
 import { profileConfig, siteConfig } from "@/config";
 import {
 	AUTO_MODE,
@@ -172,9 +173,12 @@ const bgImageMobile =
 		</script>
 		<script>
 			import { registerSW, syncNow } from '@/sw/register';
+			import { startUpdateWatch } from '@/sw/update';
 
 			const lang = localStorage.getItem('language') ?? 'zh-cn'; // storage 由业务侧管
 
+			// 尽早开始监听更新：SW 的首次 sync 可能在本脚本之后立刻广播
+			startUpdateWatch();
 			registerSW({ url: '/sw.js', scope: '/', language: lang });
 			syncNow();
 		</script>
@@ -248,6 +252,9 @@ const bgImageMobile =
 		</style>
 		<ConfigCarrier></ConfigCarrier>
 		<slot />
+
+		<!-- 新版本提示：放在 swup 容器（main）之外，页面切换时不会被替换 -->
+		<UpdatePrompt client:idle />
 
 		<!-- increase the page height during page transition to prevent the scrolling animation from jumping -->
 		<div id="page-height-extend" class="hidden h-[300vh]"></div>

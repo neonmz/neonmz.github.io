@@ -153,6 +153,14 @@ export const vi: Translation = {
 
 	[Key.themeColor]: "Màu giao diện",
 
+	[Key.updateAvailable]: "Đã có phiên bản mới",
+	[Key.updateAvailableDescription]:
+		"Trang đã được cập nhật. Tải lại để xem nội dung mới nhất.",
+	[Key.updateReload]: "Tải lại",
+	[Key.updateReloading]: "Đang tải lại…",
+	[Key.updateLater]: "Để sau",
+	[Key.updateClose]: "Đóng thông báo cập nhật",
+
 	[Key.lightMode]: "Sáng",
 	[Key.darkMode]: "Tối",
 	[Key.systemMode]: "Hệ thống",

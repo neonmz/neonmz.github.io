@@ -153,6 +153,14 @@ export const en: Translation = {
 
 	[Key.themeColor]: "Theme Color",
 
+	[Key.updateAvailable]: "A new version is available",
+	[Key.updateAvailableDescription]:
+		"The site has been updated. Reload to see the latest content.",
+	[Key.updateReload]: "Reload",
+	[Key.updateReloading]: "Reloading...",
+	[Key.updateLater]: "Later",
+	[Key.updateClose]: "Dismiss update notice",
+
 	[Key.lightMode]: "Light",
 	[Key.darkMode]: "Dark",
 	[Key.systemMode]: "System",

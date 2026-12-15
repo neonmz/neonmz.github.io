@@ -152,6 +152,14 @@ export const ko: Translation = {
 
 	[Key.themeColor]: "테마 색상",
 
+	[Key.updateAvailable]: "새 버전이 있습니다",
+	[Key.updateAvailableDescription]:
+		"사이트가 업데이트되었습니다. 새로고침하면 최신 내용을 볼 수 있습니다.",
+	[Key.updateReload]: "새로고침",
+	[Key.updateReloading]: "새로고침 중…",
+	[Key.updateLater]: "나중에",
+	[Key.updateClose]: "업데이트 알림 닫기",
+
 	[Key.lightMode]: "밝은 모드",
 	[Key.darkMode]: "어두운 모드",
 	[Key.systemMode]: "시스템 모드",

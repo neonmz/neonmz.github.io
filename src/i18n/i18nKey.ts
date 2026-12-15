@@ -145,6 +145,13 @@ enum I18nKey {
 
 	themeColor = "themeColor",
 
+	updateAvailable = "updateAvailable",
+	updateAvailableDescription = "updateAvailableDescription",
+	updateReload = "updateReload",
+	updateReloading = "updateReloading",
+	updateLater = "updateLater",
+	updateClose = "updateClose",
+
 	lightMode = "lightMode",
 	darkMode = "darkMode",
 	systemMode = "systemMode",

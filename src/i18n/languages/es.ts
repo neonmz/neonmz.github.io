@@ -156,6 +156,14 @@ export const es: Translation = {
 
 	[Key.themeColor]: "Color del tema",
 
+	[Key.updateAvailable]: "Hay una nueva versión disponible",
+	[Key.updateAvailableDescription]:
+		"El sitio se ha actualizado. Recarga para ver el contenido más reciente.",
+	[Key.updateReload]: "Recargar",
+	[Key.updateReloading]: "Recargando...",
+	[Key.updateLater]: "Más tarde",
+	[Key.updateClose]: "Cerrar aviso de actualización",
+
 	[Key.lightMode]: "Claro",
 	[Key.darkMode]: "Oscuro",
 	[Key.systemMode]: "Sistema",

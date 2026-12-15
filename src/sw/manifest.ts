@@ -610,6 +610,12 @@ export async function doSync({
 	const local = await loadStoredManifest();
 	const cached = await cachedKeySet();
 
+	/**
+	 * 首次同步（本地还没有任何清单）时 diff 结果等于全量，页面侧不能把它当成
+	 * 「有新版本」—— 否则首次访问就会弹出更新提示。故随广播带上 initial 标记。
+	 */
+	const initial = Object.keys(local).length === 0;
+
 	// hash 变化（或新出现）的条目：必须绕过 HTTP 缓存重新下载
 	const hashChanged = new Set(
 		Object.keys(remote).filter((k) => {
@@ -701,13 +707,18 @@ export async function doSync({
 
 	await saveManifest(next);
 
-	const updated = Array.from(changedSet);
+	// 只把真正会下载落盘的条目算作「更新」。
+	// nocache / noprefetch（如加密文章的 HTML 与 payload）按约定永不入缓存，
+	// 因此每次 sync 都会出现在 changedSet 里；若把它们广播出去，hasEntryUpdate
+	// 会恒为 true，页面每次加载（包括刚刷新完）都会提示「有新版本」。
+	const updated = changed;
 	if (updated.length) {
 		broadcast({
 			type: "sw:update",
 			updated,
 			removed,
 			hasEntryUpdate: updated.some(isEntryFile),
+			initial,
 		});
 	}
 	if (PRECACHE_REPORT_PROGRESS && mode !== "background") {

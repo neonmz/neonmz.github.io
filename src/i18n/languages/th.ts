@@ -150,6 +150,13 @@ export const th: Translation = {
 
 	[Key.themeColor]: "สีของธีม",
 
+	[Key.updateAvailable]: "มีเวอร์ชันใหม่พร้อมใช้งาน",
+	[Key.updateAvailableDescription]: "เว็บไซต์ได้รับการอัปเดตแล้ว รีเฟรชเพื่อดูเนื้อหาล่าสุด",
+	[Key.updateReload]: "รีเฟรช",
+	[Key.updateReloading]: "กำลังรีเฟรช…",
+	[Key.updateLater]: "ไว้ภายหลัง",
+	[Key.updateClose]: "ปิดการแจ้งเตือนอัปเดต",
+
 	[Key.lightMode]: "สว่าง",
 	[Key.darkMode]: "มืด",
 	[Key.systemMode]: "ตามระบบ",

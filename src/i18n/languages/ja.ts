@@ -154,6 +154,14 @@ export const ja: Translation = {
 
 	[Key.themeColor]: "テーマカラー",
 
+	[Key.updateAvailable]: "新しいバージョンがあります",
+	[Key.updateAvailableDescription]:
+		"サイトが更新されました。再読み込みすると最新の内容を表示します。",
+	[Key.updateReload]: "再読み込み",
+	[Key.updateReloading]: "再読み込み中…",
+	[Key.updateLater]: "あとで",
+	[Key.updateClose]: "更新の通知を閉じる",
+
 	[Key.lightMode]: "ライト",
 	[Key.darkMode]: "ダーク",
 	[Key.systemMode]: "システム",
