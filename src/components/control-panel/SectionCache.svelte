@@ -225,7 +225,7 @@ onMount(() => {
 
 	<div class="divider"></div>
 
-	<div class="block">
+	<div class="block text-90">
 		<h3 class="sub-title">{ct("actionsTitle", $language)}</h3>
 		<div class="actions">
 			<button
@@ -307,7 +307,7 @@ onMount(() => {
 
 	<div class="divider"></div>
 
-	<div class="block">
+	<div class="block text-90">
 		<h3 class="sub-title">{ct("statusTitle", $language)}</h3>
 		<div class="stats">
 			<div class="stat">

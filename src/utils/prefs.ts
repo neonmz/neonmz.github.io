@@ -160,6 +160,17 @@ export function applyAppearance(p: Prefs): void {
 	if (typeof document === "undefined") return;
 	const root = document.documentElement;
 	root.dataset.bg = p.background ? "on" : "off";
+	// 背景图地址来自 Layout 写在 <html data-bg-pc / data-bg-mb> 上的配置。
+	// 关闭时移除变量（CSS 回落到 none），从源头避免再发起图片请求。
+	if (p.background) {
+		const pc = root.dataset.bgPc;
+		const mb = root.dataset.bgMb;
+		if (pc) root.style.setProperty("--bg-image-pc", `url("${pc}")`);
+		if (mb) root.style.setProperty("--bg-image-mb", `url("${mb}")`);
+	} else {
+		root.style.removeProperty("--bg-image-pc");
+		root.style.removeProperty("--bg-image-mb");
+	}
 	root.style.setProperty("--bg-blur", `${p.backgroundBlur}px`);
 	root.classList.toggle("reduce-motion", p.reduceMotion);
 	root.dataset.codewrap = p.codeWrap ? "on" : "off";

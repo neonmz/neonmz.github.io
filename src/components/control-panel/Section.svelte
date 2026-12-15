@@ -6,9 +6,9 @@ export let desc = "";
 
 <section class="cp-section">
 	<header class="cp-section-head">
-		<h2 class="cp-section-title">{title}</h2>
+		<h2 class="cp-section-title text-90">{title}</h2>
 		{#if desc}
-			<p class="cp-section-desc">{desc}</p>
+			<p class="cp-section-desc text-50">{desc}</p>
 		{/if}
 	</header>
 	<div class="cp-section-body">
@@ -32,6 +32,5 @@ export let desc = "";
 		margin: 0.35rem 0 0;
 		font-size: 0.83rem;
 		line-height: 1.55;
-		opacity: 0.6;
 	}
 </style>

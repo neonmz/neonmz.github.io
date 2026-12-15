@@ -15,11 +15,6 @@ type TabId = "cache" | "appearance" | "language" | "advanced";
 
 const tabs: { id: TabId; key: ControlKey; icon: string }[] = [
 	{
-		id: "cache",
-		key: "tabCache",
-		icon: "material-symbols:storage-rounded",
-	},
-	{
 		id: "appearance",
 		key: "tabAppearance",
 		icon: "material-symbols:palette-outline",
@@ -30,13 +25,18 @@ const tabs: { id: TabId; key: ControlKey; icon: string }[] = [
 		icon: "material-symbols:translate-rounded",
 	},
 	{
+		id: "cache",
+		key: "tabCache",
+		icon: "material-symbols:storage-rounded",
+	},
+	{
 		id: "advanced",
 		key: "tabAdvanced",
 		icon: "material-symbols:tune-rounded",
 	},
 ];
 
-let tab: TabId = "cache";
+let tab: TabId = "appearance";
 
 onMount(() => {
 	// 面板可能先于 Layout 的 init 挂载：这里再读一次，保证 store 与存储一致

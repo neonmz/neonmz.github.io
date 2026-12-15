@@ -76,10 +76,17 @@ const bannerOffsetByPosition = {
 };
 const bannerOffset =
 	bannerOffsetByPosition[siteConfig.banner.position || "center"];
+
+// 随机背景图地址：是否真正发起请求由控制面板的「随机背景图」开关决定
+// （首屏由内联脚本写入 --bg-image-*，之后由 utils/prefs.ts 同步）
+const bgImageDesktop =
+	"https://uapis.cn/api/v1/random/image?category=acg&type=pc";
+const bgImageMobile =
+	"https://uapis.cn/api/v1/random/image?category=acg&type=mb";
 ---
 
 <!DOCTYPE html>
-<html lang={siteLang} class="bg-[var(--page-bg)] transition text-[14px] md:text-[16px]">
+<html lang={siteLang} data-bg-pc={bgImageDesktop} data-bg-mb={bgImageMobile} class="bg-[var(--page-bg)] transition text-[14px] md:text-[16px]">
 	<head>
 
 		<title>{pageTitle}</title>
@@ -115,7 +122,7 @@ const bannerOffset =
 		))}
 
 		<!-- Set the theme before the page is rendered to avoid a flash -->
-		<script is:inline define:vars={{DEFAULT_THEME, LIGHT_MODE, DARK_MODE, AUTO_MODE, BANNER_HEIGHT_EXTEND, PAGE_WIDTH, configHue}}>
+		<script is:inline define:vars={{DEFAULT_THEME, LIGHT_MODE, DARK_MODE, AUTO_MODE, BANNER_HEIGHT_EXTEND, PAGE_WIDTH, configHue, bgImageDesktop, bgImageMobile}}>
 			// Load the theme from local storage
 			const theme = localStorage.getItem('theme') || DEFAULT_THEME;
 			switch (theme) {
@@ -142,7 +149,13 @@ const bannerOffset =
 				const rawPrefs = localStorage.getItem('neon:prefs');
 				const storedPrefs = rawPrefs ? JSON.parse(rawPrefs) : {};
 				const rootEl = document.documentElement;
-				if (storedPrefs.background === false) rootEl.dataset.bg = 'off';
+				if (storedPrefs.background === false) {
+					// 关闭背景图：不写入 --bg-image-*，CSS 解析为 none，不会发起图片请求
+					rootEl.dataset.bg = 'off';
+				} else {
+					rootEl.style.setProperty('--bg-image-pc', 'url("' + bgImageDesktop + '")');
+					rootEl.style.setProperty('--bg-image-mb', 'url("' + bgImageMobile + '")');
+				}
 				if (typeof storedPrefs.backgroundBlur === 'number') {
 					rootEl.style.setProperty('--bg-blur', storedPrefs.backgroundBlur + 'px');
 				}
@@ -193,7 +206,15 @@ const bannerOffset =
 				background-repeat: no-repeat;
 				filter: blur(var(--bg-blur, 0px));
 			}
-			/* 控制面板：关闭随机背景图 */
+			/* 控制面板：关闭随机背景图后给一个跟随主题色的纯色渐变，避免暗色模式一片纯黑 */
+			html[data-bg="off"] {
+				background: linear-gradient(160deg, oklch(0.97 0.02 var(--hue)), oklch(0.91 0.045 var(--hue)));
+				background-attachment: fixed;
+			}
+			html[data-bg="off"].dark {
+				background: linear-gradient(160deg, oklch(0.26 0.04 var(--hue)), oklch(0.14 0.02 var(--hue)));
+				background-attachment: fixed;
+			}
 			html[data-bg="off"] #bg-container,
 			html[data-bg="off"] .bg-container-cover {
 				display: none;
@@ -215,13 +236,13 @@ const bannerOffset =
 			@media (width >= 64rem)
 			{
 				#bg-container {
-					background-image: url("https://uapis.cn/api/v1/random/image?category=acg&type=pc");
+					background-image: var(--bg-image-pc, none);
 				}
 			}
 			@media not (width >= 64rem)
 			{
 				#bg-container {
-					background-image: url("https://uapis.cn/api/v1/random/image?category=acg&type=mb");
+					background-image: var(--bg-image-mb, none);
 				}
 			}
 		</style>
