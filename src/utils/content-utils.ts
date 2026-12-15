@@ -5,7 +5,10 @@ import { getCategoryUrl } from "@utils/url-utils.ts";
 import {
 	applyPostLanguages,
 	ensurePostLanguages,
+	groupPostsByTranslation,
 	isPublicPost,
+	pickRepresentativeEntry,
+	sortLangVersions,
 	translationKeyOf,
 } from "./post-i18n";
 
@@ -20,11 +23,35 @@ export async function getAboutMultiLanguage(): Promise<
 > {
 	const allAboutPages = await getRawAboutMultiLanguage();
 	// entry.id 就是语言代码（about/en.md → en），全部页共享同一份语言列表
-	const languages = allAboutPages.map((entry) => entry.id);
+	const languages = sortLangVersions(
+		allAboutPages.map((entry) => ({
+			lang: entry.id,
+			slug: entry.id,
+			title: "",
+			description: "",
+		})),
+	).map((version) => version.lang);
 	for (const entry of allAboutPages) {
 		entry.data.languages = languages;
 	}
 	return allAboutPages;
+}
+
+/** About 页所有语言版本（按站点默认语言优先排序），供语言切换器使用 */
+export async function getAboutLanguageVersions(): Promise<{ lang: string }[]> {
+	const entries = await getAboutMultiLanguage();
+	return (entries[0]?.data.languages ?? []).map((lang) => ({ lang }));
+}
+
+/** About 逻辑页 `/about/` 渲染的默认语言版本 */
+export async function getPreferredAboutEntry(): Promise<
+	CollectionEntry<"about"> | undefined
+> {
+	const entries = await getAboutMultiLanguage();
+	const preferredId = entries[0]?.data.languages?.[0];
+	return (
+		entries.find((entry) => entry.id === preferredId) ?? entries[0] ?? undefined
+	);
 }
 
 export async function getStatusPages(): Promise<CollectionEntry<"http">[]> {
@@ -54,9 +81,15 @@ async function getRawSortedPosts() {
 /**
  * 上一篇 / 下一篇。
  * 跳过「同一翻译组」的条目：一篇文章的中文版和英文版之间不该互相成为上下篇。
+ * 链接输出逻辑路径（translationKey），具体语言版本由访客语言决定。
  */
 function assignNeighbors(sorted: CollectionEntry<"posts">[]): void {
 	const groups = sorted.map((entry) => translationKeyOf(entry));
+	const representatives = new Map<string, CollectionEntry<"posts">>();
+	for (const [key, members] of groupPostsByTranslation(sorted)) {
+		const representative = pickRepresentativeEntry(members);
+		if (representative) representatives.set(key, representative);
+	}
 
 	for (let i = 0; i < sorted.length; i++) {
 		let newer = -1;
@@ -74,35 +107,71 @@ function assignNeighbors(sorted: CollectionEntry<"posts">[]): void {
 			}
 		}
 
-		sorted[i].data.nextSlug = newer >= 0 ? sorted[newer].id : "";
-		sorted[i].data.nextTitle = newer >= 0 ? sorted[newer].data.title : "";
-		sorted[i].data.prevSlug = older >= 0 ? sorted[older].id : "";
-		sorted[i].data.prevTitle = older >= 0 ? sorted[older].data.title : "";
+		const newerKey = newer >= 0 ? groups[newer] : "";
+		const olderKey = older >= 0 ? groups[older] : "";
+		sorted[i].data.nextSlug = newerKey;
+		sorted[i].data.nextTitle =
+			newerKey !== ""
+				? (representatives.get(newerKey)?.data.title ??
+					sorted[newer].data.title)
+				: "";
+		sorted[i].data.prevSlug = olderKey;
+		sorted[i].data.prevTitle =
+			olderKey !== ""
+				? (representatives.get(olderKey)?.data.title ??
+					sorted[older].data.title)
+				: "";
 	}
 }
 
-let _getSortedPosts = async () => {
+/** 同一翻译组在列表里只保留一个代表条目（默认语言优先） */
+function dedupeByTranslationGroup(
+	sorted: CollectionEntry<"posts">[],
+): CollectionEntry<"posts">[] {
+	const chosen = new Set<CollectionEntry<"posts">>();
+	for (const members of groupPostsByTranslation(sorted).values()) {
+		const representative = pickRepresentativeEntry(members);
+		if (representative) chosen.add(representative);
+	}
+	return sorted.filter((entry) => chosen.has(entry));
+}
+
+let _allSortedPosts: (() => Promise<CollectionEntry<"posts">[]>) | null = null;
+
+async function getAllSortedPostsInternal(): Promise<
+	CollectionEntry<"posts">[]
+> {
+	if (_allSortedPosts) return await _allSortedPosts();
+
 	const sorted = await getRawSortedPosts();
 	assignNeighbors(sorted);
 
-	if (import.meta.env.PROD) _getSortedPosts = async () => sorted;
+	if (import.meta.env.PROD) _allSortedPosts = async () => sorted;
 
 	return sorted;
-};
+}
+
+/** 所有语言版本条目（路由生成用） */
+export async function getAllSortedPosts(): Promise<CollectionEntry<"posts">[]> {
+	return await getAllSortedPostsInternal();
+}
+
+/** 列表用：同一翻译组只保留一个代表条目 */
 export async function getSortedPosts(): Promise<CollectionEntry<"posts">[]> {
-	return await _getSortedPosts();
+	return dedupeByTranslationGroup(await getAllSortedPostsInternal());
 }
 
 export type PostForList = {
+	/** 逻辑路径用的 slug（translationKey），不是具体语言版本的 entry.id */
 	slug: string;
 	data: CollectionEntry<"posts">["data"];
 };
 export async function getSortedPostsList(): Promise<PostForList[]> {
-	const sortedFullPosts = await getRawSortedPosts();
+	const sortedPosts = await getSortedPosts();
 
 	// delete post.body
-	const sortedPostsList = sortedFullPosts.map((post) => ({
-		slug: post.id,
+	const sortedPostsList = sortedPosts.map((post) => ({
+		slug: translationKeyOf(post),
 		data: post.data,
 	}));
 
@@ -114,7 +183,8 @@ export type Tag = {
 };
 
 export async function getTagList(): Promise<Tag[]> {
-	const allBlogPosts = await getCollection("posts", isPublicPost);
+	// 用去重后的列表，同一翻译组只计一次
+	const allBlogPosts = await getSortedPosts();
 
 	const countMap: { [key: string]: number } = {};
 	allBlogPosts.forEach((post: { data: { tags: string[] } }) => {
@@ -140,7 +210,8 @@ export type Category = {
 };
 
 export async function getCategoryList(): Promise<Category[]> {
-	const allBlogPosts = await getCollection("posts", isPublicPost);
+	// 用去重后的列表，同一翻译组只计一次
+	const allBlogPosts = await getSortedPosts();
 	const count: { [key: string]: { count: number; I18nKey: string } } = {};
 	allBlogPosts.forEach((post: { data: { category: string | null } }) => {
 		if (!post.data.category) {

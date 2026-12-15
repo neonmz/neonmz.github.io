@@ -1,22 +1,35 @@
 ---
-
 import { getEntry, render } from "astro:content";
 import Markdown from "@components/misc/Markdown.astro";
-import I18nKey from "../i18n/i18nKey";
-import { i18n } from "../i18n/translation";
-import MainGridLayout from "../layouts/MainGridLayout.astro";
+import PostLanguageSwitch from "@components/PostLanguageSwitch.astro";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import {
+	getAboutLanguageVersions,
+	getPreferredAboutEntry,
+} from "@utils/content-utils";
+import { url } from "@utils/url-utils";
+import { siteConfig } from "@/config";
 
-const aboutPost = await getEntry("spec", "about");
+const preferred = await getPreferredAboutEntry();
 
+// 逻辑页 /about/ 渲染默认语言版本；没有多语言内容时退回 spec/about.md
+const aboutPost = preferred ?? (await getEntry("spec", "about"));
 if (!aboutPost) {
 	throw new Error("About page content not found");
 }
-
 const { Content } = await render(aboutPost);
+
+const versions = await getAboutLanguageVersions();
+const logicalUrl = url("/about/");
+const currentLang = preferred?.id ?? siteConfig.lang;
+const languages = preferred?.data.languages ?? [];
 ---
-<MainGridLayout title={i18n(I18nKey.about)} description={i18n(I18nKey.about)}>
+<MainGridLayout title={i18n(I18nKey.about)} description={i18n(I18nKey.about)} lang={currentLang} languages={languages} canonicalUrl={logicalUrl}>
     <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative min-h-32">
         <div class="card-base z-10 px-9 py-6 relative w-full ">
+            <PostLanguageSwitch versions={versions} current={currentLang} logicalUrl={logicalUrl} />
             <Markdown class="mt-2">
                 <Content />
             </Markdown>

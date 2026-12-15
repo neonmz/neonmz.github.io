@@ -1,7 +1,7 @@
 ---
 import LockedPost from "@components/LockedPost.astro";
 import PostArticle from "@components/PostArticle.astro";
-import { getSortedPosts } from "@utils/content-utils";
+import { getAllSortedPosts } from "@utils/content-utils";
 import { getLockedPosts, hashedSlug } from "@utils/locked-posts";
 import {
 	groupPostsByTranslation,
@@ -12,7 +12,7 @@ import { getPostUrlBySlug } from "@utils/url-utils";
 
 export async function getStaticPaths() {
 	const [blogEntries, lockedEntries] = await Promise.all([
-		getSortedPosts(),
+		getAllSortedPosts(),
 		getLockedPosts(),
 	]);
 	const publicIds = new Set(blogEntries.map((entry) => entry.id));
@@ -60,6 +60,7 @@ export async function getStaticPaths() {
 				lang: langOf(member),
 				slug: member.id,
 				title: member.data.title,
+				description: member.data.description ?? "",
 			})),
 		)[0];
 		if (!preferred) continue;
@@ -72,8 +73,8 @@ export async function getStaticPaths() {
 			props: {
 				entry,
 				locked: false,
-				// 逻辑页和具体版本内容一致，canonical 指向具体版本避免重复收录
-				canonicalUrl: getPostUrlBySlug(preferred.slug),
+				// 逻辑页是规范链接，具体语言版本页的 canonical 也会收敛到这里
+				canonicalUrl: getPostUrlBySlug(key),
 			},
 		});
 	}

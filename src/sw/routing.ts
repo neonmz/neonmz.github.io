@@ -247,9 +247,14 @@ export async function resolveRoute(
 
 	// ② 语言形式（路径末段不是语言时才插语言目录）
 	if (!blank.entry && !isLangPath) {
-		const wanted = cfg.useClientLang
-			? await langForAsync(clientId)
-			: normalizeLang(ERROR_PAGE_DEFAULT_LANG);
+		// URL 上的 ?lang=xx 优先级最高：强制覆盖当前全局语言
+		const explicitLang = url.searchParams.get("lang")?.trim();
+		const wanted =
+			explicitLang && explicitLang !== ""
+				? normalizeLang(explicitLang)
+				: cfg.useClientLang
+					? await langForAsync(clientId)
+					: normalizeLang(ERROR_PAGE_DEFAULT_LANG);
 		const allLangs = scanLangs(manifest);
 
 		// 找出 base 下真实存在语言版本的 langs

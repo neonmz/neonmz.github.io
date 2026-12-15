@@ -31,8 +31,13 @@ type PostData = {
 	nextSlug: string;
 	/** 本文所有语言版本的语言代码（按默认语言优先排序） */
 	languages: string[];
-	/** 本文所有语言版本的明细，供语言版本切换器渲染 */
-	langVersions: { lang: string; slug: string; title: string }[];
+	/** 本文所有语言版本的明细，供语言版本切换器 / 列表卡片渲染 */
+	langVersions: {
+		lang: string;
+		slug: string;
+		title: string;
+		description: string;
+	}[];
 };
 
 type AboutData = {
@@ -70,6 +75,7 @@ const postsSchema = z.object({
 				lang: z.string(),
 				slug: z.string(),
 				title: z.string(),
+				description: z.string().default(""),
 			}),
 		)
 		.default([]),

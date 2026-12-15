@@ -32,6 +32,7 @@ export interface PostLangVersion {
 	lang: string;
 	slug: string;
 	title: string;
+	description: string;
 }
 
 /** lang-index.json 的结构 */
@@ -136,6 +137,29 @@ export function sortLangVersions(
 		.filter((version): version is PostLangVersion => version !== undefined);
 }
 
+/**
+ * 从同一翻译组里挑一个代表条目用于列表展示：
+ * 默认语言优先，其次按 fallback 顺序；都没有语言标记时取第一条。
+ */
+export function pickRepresentativeEntry(
+	members: readonly PostEntry[],
+): PostEntry | undefined {
+	if (members.length === 0) return undefined;
+	const preferred = sortLangVersions(
+		members.map((member) => ({
+			lang: langOf(member),
+			slug: member.id,
+			title: member.data.title,
+			description: member.data.description ?? "",
+		})),
+	)[0];
+	if (preferred) {
+		const hit = members.find((member) => member.id === preferred.slug);
+		if (hit) return hit;
+	}
+	return members[0];
+}
+
 interface CollectedLanguages {
 	languages: string[];
 	langVersions: PostLangVersion[];
@@ -161,6 +185,7 @@ export function collectPostLanguages(entries: readonly PostEntry[]): void {
 				lang,
 				slug: member.id,
 				title: member.data.title,
+				description: member.data.description ?? "",
 			});
 		}
 

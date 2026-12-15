@@ -1,10 +1,15 @@
 ---
 import { render } from "astro:content";
 import Markdown from "@components/misc/Markdown.astro";
+import PostLanguageSwitch from "@components/PostLanguageSwitch.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
-import { getAboutMultiLanguage } from "@utils/content-utils";
+import {
+	getAboutLanguageVersions,
+	getAboutMultiLanguage,
+} from "@utils/content-utils";
+import { url } from "@utils/url-utils";
 
 export async function getStaticPaths() {
 	const aboutEntries = await getAboutMultiLanguage();
@@ -16,10 +21,13 @@ export async function getStaticPaths() {
 
 const { entry } = Astro.props;
 const { Content } = await render(entry);
+const versions = await getAboutLanguageVersions();
+const logicalUrl = url("/about/");
 ---
-<MainGridLayout title={i18n(I18nKey.about)} description={i18n(I18nKey.about)} lang={entry.id} languages={entry.data.languages}>
+<MainGridLayout title={i18n(I18nKey.about)} description={i18n(I18nKey.about)} lang={entry.id} languages={entry.data.languages} canonicalUrl={logicalUrl}>
     <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative min-h-32">
         <div class="card-base z-10 px-9 py-6 relative w-full ">
+            <PostLanguageSwitch versions={versions} current={entry.id} logicalUrl={logicalUrl} />
             <Markdown class="mt-2">
                 <Content />
             </Markdown>

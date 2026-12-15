@@ -1,4 +1,5 @@
 import { getSortedPosts } from "@utils/content-utils";
+import { translationKeyOf } from "@utils/post-i18n";
 import { url } from "@utils/url-utils";
 import type { APIContext } from "astro";
 import MarkdownIt from "markdown-it";
@@ -40,7 +41,10 @@ export async function GET(context: APIContext): Promise<Response> {
 			const renderedContent = sanitizeHtml(parser.render(cleanedContent), {
 				allowedTags: sanitizeHtml.defaults.allowedTags.concat(["img"]),
 			});
-			const link = absoluteUrl(`/posts/${post.id}/`, context.site ?? undefined);
+			const link = absoluteUrl(
+				`/posts/${translationKeyOf(post)}/`,
+				context.site ?? undefined,
+			);
 			const description = escapeXml(post.data.description || "");
 			const title = escapeXml(post.data.title);
 

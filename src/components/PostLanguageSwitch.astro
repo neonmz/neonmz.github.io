@@ -2,17 +2,25 @@
 import I18nKey from "@i18n/i18nKey";
 import { languageLabel, sameLang } from "@i18n/lang-core";
 import { i18n } from "@i18n/translation";
-import type { PostLangVersion } from "@utils/post-i18n";
 import { getPostUrlBySlug } from "@utils/url-utils";
 
-interface Props {
-	/** 本文所有语言版本（按站点默认语言优先排序） */
-	versions: PostLangVersion[];
-	/** 当前页实际渲染的语言 */
-	current: string;
+interface LanguageVersionOption {
+	lang: string;
 }
 
-const { versions, current } = Astro.props;
+interface Props {
+	/** 所有语言版本（按站点默认语言优先排序） */
+	versions: readonly LanguageVersionOption[];
+	/** 当前页实际渲染的语言 */
+	current: string;
+	/** 文章逻辑路径 slug（translationKey），链接指向 /posts/{logicalSlug}/?lang=xx */
+	logicalSlug?: string;
+	/** 非文章页面（如 About）的逻辑路径 URL，传了它就不用 logicalSlug */
+	logicalUrl?: string;
+}
+
+const { versions, current, logicalSlug = "", logicalUrl } = Astro.props;
+const baseHref = logicalUrl ?? getPostUrlBySlug(logicalSlug);
 // 只有一个版本时没有切换的意义，直接不渲染
 const hasVersions = versions.length > 1;
 ---
@@ -29,7 +37,7 @@ const hasVersions = versions.length > 1;
 		</span>
 		{versions.map((item) => (
 			<a
-				href={getPostUrlBySlug(item.slug)}
+				href={`${baseHref}?lang=${encodeURIComponent(item.lang)}`}
 				data-lang={item.lang}
 				data-active={sameLang(item.lang, current) ? "true" : "false"}
 				class="post-language-switch-item rounded-md px-1.5 py-0.5 transition hover:text-[var(--primary)]"

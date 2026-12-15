@@ -21,7 +21,7 @@ import {
 	applyLanguageToDocument,
 	getCurrentLanguage,
 } from "./client";
-import { pickLanguage } from "./lang-core";
+import { pickLanguage, sameLang } from "./lang-core";
 
 /* ------------------------------ 类型 ------------------------------ */
 
@@ -109,6 +109,27 @@ function splitPath(value: string): { pathname: string; search: string } {
 
 const trimSlash = (value: string): string => value.replace(/\/+$/, "") || "/";
 
+function sameUrlPath(a: string, b: string): boolean {
+	return trimSlash(splitPath(a).pathname) === trimSlash(splitPath(b).pathname);
+}
+
+/** 读取 URL 上的 ?lang=xx 强制覆盖（不修改全局语言） */
+function langFromSearch(search: string): string | null {
+	if (!search) return null;
+	const raw = new URLSearchParams(search).get("lang");
+	const lang = raw?.trim();
+	return lang ? lang : null;
+}
+
+/** 去掉 query 里的 lang 参数（保留其它参数），用于请求具体版本路径 */
+function stripLangParam(search: string): string {
+	if (!search) return "";
+	const params = new URLSearchParams(search);
+	params.delete("lang");
+	const rest = params.toString();
+	return rest ? `?${rest}` : "";
+}
+
 function lookupVersions(
 	pages: Record<string, Record<string, string>>,
 	pathname: string,
@@ -157,7 +178,9 @@ export async function resolveLanguageVersion(
 	const versions = lookupVersions(index.pages, bare);
 	if (!versions) return null;
 
-	const choice = pickLanguage(Object.keys(versions), lang, {
+	// ?lang=xx 优先级高于当前全局 UI 语言：强制显示指定版本
+	const requested = langFromSearch(search) ?? lang;
+	const choice = pickLanguage(Object.keys(versions), requested, {
 		defaultLang: index.defaultLang || siteConfig.lang,
 		fallback: index.fallback ?? [],
 	});
@@ -165,10 +188,10 @@ export async function resolveLanguageVersion(
 
 	const target = versions[choice.lang];
 	if (!target) return null;
-	if (trimSlash(target) === trimSlash(bare)) return null;
 
 	return {
-		path: `${target}${search}`,
+		// 具体版本请求不再携带 lang，避免缓存键重复；历史 URL 仍由 visit.to.url 保留
+		path: `${target}${stripLangParam(search)}`,
 		lang: choice.lang,
 		fallback: choice.fallback,
 		logical,
@@ -200,7 +223,9 @@ export function registerSwupI18nHooks(swup: SwupLike): void {
 			getCurrentLanguage(),
 		).catch(() => null);
 
-		if (!target) return defaultHandler(visit, args);
+		if (!target || sameUrlPath(target.path, visit.to.url)) {
+			return defaultHandler(visit, args);
+		}
 
 		visit.meta.langVersion = target;
 		try {
@@ -223,26 +248,59 @@ export function registerSwupI18nHooks(swup: SwupLike): void {
 	// ④ 切换语言：清掉按旧语言缓存的页面，必要时把当前页换成新语言版本
 	document.addEventListener("i18n:change", (event) => {
 		swup.cache.clear();
-		const lang =
-			(event as CustomEvent<{ lang?: string }>).detail?.lang ??
-			getCurrentLanguage();
+		const detail = (event as CustomEvent<{ lang?: string }>).detail;
+		const lang = detail?.lang ?? getCurrentLanguage();
 		void switchCurrentPageLanguage(swup, lang);
 	});
+
+	// ⑤ 首屏：URL 带 ?lang=xx（或全局语言与首屏内容不一致）时，补一次劫持
+	void applyInitialLanguageVersion(swup);
 }
 
 /**
- * 语言切换后，如果当前页存在该语言的版本，就地重新导航一次。
- * 用 replace 语义（同一 URL）→ 不产生额外历史记录。
+ * 首屏兜底：SW 没接管时，直接访问 /posts/xxx/?lang=en 或带全局语言
+ * 仍然显示默认语言 HTML。这里对比 data-page-lang 与解析结果，不一致就重导航一次。
+ */
+async function applyInitialLanguageVersion(swup: SwupLike): Promise<void> {
+	const current = window.location.pathname + window.location.search;
+	const target = await resolveLanguageVersion(
+		current,
+		getCurrentLanguage(),
+		true,
+	).catch(() => null);
+	if (!target) return;
+
+	const shown =
+		document
+			.querySelector<HTMLElement>("[data-page-lang]")
+			?.dataset.pageLang?.trim() ?? "";
+	if (sameLang(shown, target.lang)) return;
+
+	swup.navigate(current, { cache: false });
+}
+
+/**
+ * 全局语言切换后，如果当前页存在该语言的版本，就地重新导航一次。
+ * 会移除 URL 上的 ?lang=，让全局语言重新决定版本。
  */
 async function switchCurrentPageLanguage(
 	swup: SwupLike,
 	lang: string,
 ): Promise<void> {
-	const current = window.location.pathname + window.location.search;
+	const url = new URL(window.location.href);
+	url.searchParams.delete("lang");
+	const current = url.pathname + url.search;
+
 	const target = await resolveLanguageVersion(current, lang, false).catch(
 		() => null,
 	);
-	if (!target) return;
+	if (!target) {
+		// 当前页没有多语言版本，但 URL 上可能残留 ?lang=，重新导航一次把它清掉
+		if (url.search !== window.location.search) {
+			swup.navigate(current, { cache: false });
+		}
+		return;
+	}
 
 	// 逻辑路径保持不变（内容由 hook 劫持）；具体版本路径则跳到新语言的版本。
 	// 两种情况都用同一 URL 语义：逻辑路径原地重绘不增加历史记录。

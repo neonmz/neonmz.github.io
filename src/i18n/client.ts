@@ -6,6 +6,7 @@ import type I18nKey from "./i18nKey";
 import {
 	canonicalLang,
 	languageLabel,
+	pickLanguage,
 	type SupportedLanguage,
 	sameLang,
 	supportedLanguages,
@@ -119,6 +120,63 @@ export function applyLanguageToDocument(
 		if (key) {
 			element.setAttribute("aria-label", translate(key, lang));
 		}
+	}
+
+	applyPostCardLanguage(root, lang);
+}
+
+interface PostLangText {
+	lang: string;
+	title: string;
+	description?: string;
+}
+
+function readPostLangTexts(raw: string | undefined): PostLangText[] {
+	if (!raw) return [];
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		if (!Array.isArray(parsed)) return [];
+		return parsed.filter(
+			(item): item is PostLangText =>
+				typeof item === "object" &&
+				item !== null &&
+				typeof (item as PostLangText).lang === "string" &&
+				typeof (item as PostLangText).title === "string",
+		);
+	} catch {
+		return [];
+	}
+}
+
+/**
+ * 列表卡片的标题/描述按当前语言切换。
+ * 服务端只渲染默认语言代表条目的文本，其余语言版本放在 data-post-lang-texts 里。
+ */
+export function applyPostCardLanguage(
+	root: ParentNode,
+	lang: SupportedLanguage,
+): void {
+	for (const card of root.querySelectorAll<HTMLElement>(
+		"[data-post-lang-texts]",
+	)) {
+		const texts = readPostLangTexts(card.dataset.postLangTexts);
+		if (texts.length === 0) continue;
+
+		const choice = pickLanguage(
+			texts.map((item) => item.lang),
+			lang,
+			{ defaultLang: siteConfig.lang },
+		);
+		if (!choice) continue;
+
+		const text = texts.find((item) => sameLang(item.lang, choice.lang));
+		if (!text) continue;
+
+		const titleEl = card.querySelector<HTMLElement>("[data-post-title]");
+		if (titleEl) titleEl.textContent = text.title;
+
+		const descEl = card.querySelector<HTMLElement>("[data-post-description]");
+		if (descEl && text.description) descEl.textContent = text.description;
 	}
 }
 
