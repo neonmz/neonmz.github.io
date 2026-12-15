@@ -1,0 +1,97 @@
+---
+title: "Resource Cards: Attaching Files to a Post"
+published: 2026-12-15
+description: "A quick tour of the ::resource directive — attach downloads, images and links to any post."
+tags: [Markdown, Demo]
+category: Examples
+draft: false
+---
+
+Sometimes a post is more than text: a dataset, a PDF, a zip archive, a printable
+cheat sheet. The `::resource` directive turns any file into a compact download
+card that matches the rest of the site.
+
+## Attach a file next to the post
+
+The simplest form only needs `src`. Relative paths are resolved against the
+markdown file, so `notes.txt` can sit right beside `index.md`:
+
+::resource{src="./notes.txt"}
+
+```markdown
+::resource{src="./notes.txt"}
+```
+
+## Add a title and a description
+
+Wrap a label in square brackets to override the name, and use `description` for
+a short hint. The file size is detected at build time:
+
+::resource[Sample dataset]{src="./sample-data.json" description="A tiny JSON file used by the demo"}
+
+```markdown
+::resource[Sample dataset]{src="./sample-data.json" description="A tiny JSON file used by the demo"}
+```
+
+## Images work too
+
+Point `src` at an image and the card still behaves like a download — the saved
+file keeps its real name even when a label is shown:
+
+::resource[Post cover]{src="../guide/cover.jpeg" description="JPEG, resolved from the sibling folder"}
+
+And if you just want the image inline, plain Markdown still works as usual:
+
+![Post cover](../guide/cover.jpeg)
+
+## Files from public/
+
+Paths starting with `/` are served from `public/` as-is and are not copied:
+
+::resource{src="/demo-banner.png"}
+
+## External links
+
+Absolute URLs are never copied or rewritten. They render with an **Open** action
+instead of a download:
+
+::resource{src="https://example.com/handbook.pdf" name="handbook.pdf" description="Hosted somewhere else"}
+
+## Open in the browser instead
+
+Pass `download="false"` to get a normal link:
+
+::resource{src="./notes.txt" download="false"}
+
+In an encrypted post the same attribute works for types a browser can display
+safely (`txt`, `csv`, `json`, `pdf`, images, audio and video): the Service
+Worker serves the decrypted bytes inline instead of as an attachment. Anything
+else — `zip`, `svg`, `html`, unknown extensions — cannot be rendered safely and
+falls back to a download.
+
+## What about encrypted posts?
+
+Nothing changes in the Markdown. A file referenced **only** by an encrypted post
+keeps its relative `href` and is sealed into the encrypted payload, so it can
+only be fetched after unlocking — exactly like images. A file that is also
+referenced by a public post is never sealed: the encrypted post simply points at
+the public `/_astro/` copy.
+
+```markdown
+---
+title: Secret archive
+algorithm: aes-256-gcm
+password: my-password
+---
+
+::resource{src="./private.zip"}
+```
+
+## Quick reference
+
+| Attribute          | Description                                                               |
+|:-------------------|:--------------------------------------------------------------------------|
+| `src`              | Required. `./x` next to the post, `/x` from `public/`, or an absolute URL |
+| `name` / `[label]` | Display name, defaults to the file name                                   |
+| `description`      | Second line, shown before the file size                                   |
+| `download="false"` | Render a normal link instead of a download                                |
