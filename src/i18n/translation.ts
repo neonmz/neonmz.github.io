@@ -9,6 +9,7 @@ import { th } from "./languages/th";
 import { tr } from "./languages/tr";
 import { vi } from "./languages/vi";
 import { zh_CN } from "./languages/zh_CN";
+import { zh_HK } from "./languages/zh_HK";
 import { zh_TW } from "./languages/zh_TW";
 
 export type Translation = {
@@ -25,6 +26,7 @@ const map: { [key: string]: Translation } = {
 	en_au: en,
 	zh_cn: zh_CN,
 	zh_tw: zh_TW,
+	zh_hk: zh_HK,
 	ja: ja,
 	ja_jp: ja,
 	ko: ko,

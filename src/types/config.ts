@@ -9,6 +9,7 @@ export type SiteConfig = {
 		| "en"
 		| "zh_CN"
 		| "zh_TW"
+		| "zh_HK"
 		| "ja"
 		| "ko"
 		| "es"

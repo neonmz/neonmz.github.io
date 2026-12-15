@@ -21,6 +21,7 @@ import { th } from "./languages/th";
 import { tr } from "./languages/tr";
 import { vi } from "./languages/vi";
 import { zh_CN } from "./languages/zh_CN";
+import { zh_HK } from "./languages/zh_HK";
 import { zh_TW } from "./languages/zh_TW";
 import type { Translation } from "./translation";
 
@@ -30,6 +31,7 @@ export { supportedLanguages };
 const langCodeMapTwikoo = {
 	zh_CN: "zh-CN",
 	zh_TW: "zh-TW",
+	zh_HK: "zh-HK",
 	en: "en",
 	ja: "ja-JP",
 	ko: "ko-KR",
@@ -51,6 +53,7 @@ const translations: Record<SupportedLanguage, Translation> = {
 	vi,
 	zh_CN,
 	zh_TW,
+	zh_HK,
 };
 
 function isSupportedLanguage(lang: string | null): lang is SupportedLanguage {
@@ -67,7 +70,7 @@ export function normalizeLanguage(lang: unknown): SupportedLanguage {
 	for (const item of supportedLanguages) {
 		if (canonicalLang(item.code) === canon) return item.code;
 	}
-	// 同语系兜底：zh-hk → zh_CN
+	// 同语系兜底：zh-mo → zh_CN（zh_TW / zh_HK 已精确命中，走不到这里）
 	const family = canon.split("-")[0];
 	for (const item of supportedLanguages) {
 		if (canonicalLang(item.code).split("-")[0] === family) return item.code;

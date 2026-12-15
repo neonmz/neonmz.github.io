@@ -3,7 +3,8 @@
  *
  * **打包策略**：
  * - `zh-CN` / `en` **内置**进主产物（`en` 同时是 fallback 源）；
- * - 其余 7 种（`zh-HK` / `zh-TW` / `uz-UZ` / `ja-JP` / `ko-KR` / `vi-VN` / `id-ID`）
+ * - 其余 8 种（`zh-HK` / `zh-TW` / `uz-UZ`（拉丁） / `uz-Cyrl`（西里尔） /
+ *   `ja-JP` / `ko-KR` / `vi-VN` / `id-ID`）
  *   各为一个独立分片 `dist/locales/<lang>.js`，运行时按需动态加载。
  *
  * **加载纪律**：分片基址从主脚本自身 URL 推导（UMD 场景无 `import.meta.url`）；
@@ -17,6 +18,7 @@ import en from "./locales/en.json";
 import zh_HK from "./locales/zh-HK.json";
 import zh_TW from "./locales/zh-TW.json";
 import uz_UZ from "./locales/uz-UZ.json";
+import uz_Cyrl from "./locales/uz-Cyrl.json";
 import ja_JP from "./locales/ja-JP.json";
 import ko_KR from "./locales/ko-KR.json";
 import vi_VN from "./locales/vi-VN.json";
@@ -43,6 +45,7 @@ const BUILTIN: Record<string, Locale> = {
   "zh-HK": zh_HK,
   "zh-TW": zh_TW,
   "uz-UZ": uz_UZ,
+  "uz-Cyrl": uz_Cyrl,
   "ja-JP": ja_JP,
   "ko-KR": ko_KR,
   "vi-VN": vi_VN,
@@ -66,6 +69,8 @@ const LANG_ALIASES: Record<string, string> = {
   "en-gb": "en",
   uz: "uz-UZ",
   "uz-uz": "uz-UZ",
+  "uz-cyrl": "uz-Cyrl",
+  "uz-cyrl-uz": "uz-Cyrl",
   ja: "ja-JP",
   "ja-jp": "ja-JP",
   ko: "ko-KR",

@@ -10,7 +10,8 @@
 
 export const supportedLanguages = [
 	{ code: "zh_CN", label: "简体中文" },
-	{ code: "zh_TW", label: "繁體中文" },
+	{ code: "zh_TW", label: "繁體中文（台灣）" },
+	{ code: "zh_HK", label: "繁體中文（香港）" },
 	{ code: "en", label: "English" },
 	{ code: "ja", label: "日本語" },
 	{ code: "ko", label: "한국어" },
