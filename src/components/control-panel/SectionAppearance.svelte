@@ -1,4 +1,5 @@
 <script lang="ts">
+import { onMount } from "svelte";
 import {
 	AUTO_MODE,
 	DARK_MODE,
@@ -23,14 +24,36 @@ const modeIcons: Record<string, string> = {
 	[DARK_MODE]: "material-symbols:dark-mode-outline-rounded",
 	[AUTO_MODE]: "material-symbols:radio-button-partial-outline",
 };
-const moeThemes = [
+// 候选主题以 /mct/themes.json 为准，清单不可用时才用内置的常见主题兜底
+let moeThemes: string[] = [
 	"gelbooru",
 	"moebooru",
+	"gelbooru-h",
+	"moebooru-h",
 	"asoul",
 	"nixietube-1",
 	"nixietube-2",
-	"shimakaze",
 ];
+onMount(() => {
+	void (async () => {
+		try {
+			const res = await fetch("/mct/themes.json");
+			if (!res.ok) return;
+			const data = (await res.json()) as { themes?: unknown };
+			if (!Array.isArray(data.themes)) return;
+			const list = data.themes.filter(
+				(theme): theme is string => typeof theme === "string" && theme.length > 0,
+			);
+			if (list.length) moeThemes = list;
+		} catch {
+			// 清单请求失败时保留内置候选
+		}
+	})();
+});
+// 旧配置里可能存着清单已移除的主题；保留它作为可选项，用户才改得回来
+$: themeOptions = moeThemes.includes($prefs.moeTheme)
+	? moeThemes
+	: [$prefs.moeTheme, ...moeThemes];
 </script>
 
 <Section
@@ -143,21 +166,17 @@ const moeThemes = [
 			desc={ct("moeThemeDesc", $language)}
 			forId="cp-moe-theme"
 		>
-			<input
+			<select
 				id="cp-moe-theme"
-				type="text"
-				list="cp-moe-themes"
-				class="text-input"
-				value={$prefs.moeTheme}
+				class="h-9 rounded-lg px-2 text-sm font-medium bg-[var(--btn-regular-bg)] text-[var(--btn-content)] outline-none cursor-pointer"
 				aria-label={ct("moeTheme", $language)}
-				onchange={(e) =>
-					updatePrefs({ moeTheme: e.currentTarget.value.trim() || "gelbooru" })}
-			/>
-			<datalist id="cp-moe-themes">
-				{#each moeThemes as theme}
-					<option value={theme}></option>
+				value={$prefs.moeTheme}
+				onchange={(e) => updatePrefs({ moeTheme: e.currentTarget.value })}
+			>
+				{#each themeOptions as theme}
+					<option value={theme}>{theme}</option>
 				{/each}
-			</datalist>
+			</select>
 		</Row>
 		<Row
 			label={ct("moeHeight", $language)}
@@ -233,19 +252,5 @@ const moeThemes = [
 	.seg-btn.active {
 		background: var(--primary);
 		color: #fff;
-	}
-	.text-input {
-		width: 9rem;
-		height: 2.25rem;
-		padding: 0 0.6rem;
-		border-radius: 0.5rem;
-		background: var(--btn-regular-bg);
-		color: var(--btn-content);
-		font-size: 0.85rem;
-		outline: none;
-	}
-	.text-input:focus-visible {
-		outline: 2px solid var(--primary);
-		outline-offset: 1px;
 	}
 </style>

@@ -73,6 +73,19 @@ import {
 const lockedArticlePath =
 	/^\/(?:posts|locked)\/[a-f0-9]{16}(?:\/index\.html|\/|\.json)?$/;
 
+/**
+ * /mct/ 下的清单由页面 fetch() 加载，destination=empty 默认只走内存不落盘。
+ * 这里把 JSON 当静态资源处理：Cache First + 后台按 TTL 刷新。
+ */
+const MCT_JSON_TTL_MS = 6 * 60 * 60 * 1000;
+function isMctJson(url: URL): boolean {
+	return (
+		url.origin === ORIGIN &&
+		url.pathname.startsWith("/mct/") &&
+		url.pathname.endsWith(".json")
+	);
+}
+
 export async function handleSameOrigin(
 	ctx: FetchCtx,
 	url: URL,
@@ -88,6 +101,7 @@ export async function handleSameOrigin(
 		/text\/html/i.test(req.headers.get("accept") || "");
 	const dest = acceptHtml ? "document" : String(req.destination);
 	const isNavigation = req.mode === "navigate" || acceptHtml;
+	const mctJsonGet = req.method === "GET" && isMctJson(url);
 
 	/* ---------------- 清单键解析（更新生效的关键） ---------------- */
 	/**
@@ -158,7 +172,8 @@ export async function handleSameOrigin(
 	/* ---------------- 接口类：只白嫖内存，不落盘 ---------------- */
 	const apiLike =
 		!acceptHtml &&
-		PASSTHROUGH_DESTINATIONS.indexOf(String(req.destination)) >= 0;
+		PASSTHROUGH_DESTINATIONS.indexOf(String(req.destination)) >= 0 &&
+		!mctJsonGet;
 	if (apiLike) {
 		const m = await cacheMatch(cache, url, req as ReqLike, dest, {
 			memoryOnly: true,
@@ -223,6 +238,33 @@ export async function handleSameOrigin(
 							}
 						} catch {
 							/* 后台刷新失败无所谓 */
+						}
+					})(),
+				);
+			}
+		}
+		// /mct/ 清单：用旧清单秒回，过期后后台刷新，下次切换主题就能看到新列表
+		if (mctJsonGet) {
+			const key = cacheKeyOf(cacheTarget, dest);
+			const expiry = await readTtl(key);
+			if (!expiry || expiry < Date.now()) {
+				ctx.waitUntil(
+					(async () => {
+						try {
+							const fresh = await scheduledFetch(
+								cacheTarget.href,
+								P.IDLE,
+								{ cache: "no-cache" },
+								QUEUE_TIMEOUT_MS,
+							);
+							if (fresh.ok) {
+								await cache.put(key, fresh.clone());
+								await writeTtl(key, MCT_JSON_TTL_MS);
+								memFeed(key, fresh, dest);
+								markNetOk();
+							}
+						} catch {
+							/* 刷新失败就用刚返回的旧清单 */
 						}
 					})(),
 				);
@@ -298,10 +340,11 @@ export async function handleSameOrigin(
 		prefs.cacheOutsideManifest &&
 		res.ok &&
 		res.type === "basic" &&
-		CACHEABLE_DESTINATIONS.has(dest)
+		(CACHEABLE_DESTINATIONS.has(dest) || mctJsonGet)
 	) {
 		await cache.put(key, res.clone()).catch(() => undefined);
 		memFeed(key, res, dest);
+		if (mctJsonGet) await writeTtl(key, MCT_JSON_TTL_MS);
 	}
 	if (acceptHtml && res.ok && res.type === "basic") {
 		memFeed(cacheKeyOf(url, "document"), res, "document");

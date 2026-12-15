@@ -2,8 +2,9 @@
 /**
  * MoeCounter —— 自托管访客计数（前端自渲染 div + img）。
  *
- * 资源：`{base}{theme}/{digit}.gif`（base 默认 /mct/，主题目录结构与
- * count.getloli.com 一致，逐位一张 GIF）。
+ * 资源：`{base}{theme}/{digit}.{gif|png|webp}`（base 默认 /mct/）。
+ * 后缀优先从主题的 `meta.json` 读取真实文件名；清单缺失时按常见后缀探测，
+ * 避免把 `.png` 主题硬编码成 `.gif` 导致 404。
  * 计数：复用 twikoo 后端的 `COUNTER_GET` 事件，两个维度解耦：
  * - site：本组件初始化时以 `{event:'COUNTER_GET', scope:'site'}` 拉一次；
  *   Footer 不在 swup 替换范围内，本来就只拉一次（不会因换页自增）。
@@ -142,6 +143,64 @@ const config = JSON.stringify({
 		site?: unknown;
 	}
 
+	interface MoeMeta {
+		chars?: Record<string, { file?: unknown }>;
+	}
+
+	type AssetMap = Record<string, string>;
+	const LEGACY_EXTENSIONS = ["gif", "png", "webp"] as const;
+	const assetCache = new Map<string, Promise<AssetMap | null>>();
+	const legacyCache = new Map<string, Promise<string | null>>();
+
+	function themeRoot(cfg: MoeCounterConfig): string {
+		const base = cfg.base.endsWith("/") ? cfg.base : `${cfg.base}/`;
+		return `${base}${cfg.theme}/`;
+	}
+
+	/** 优先按主题清单里的真实文件名取图；清单不可用时返回 null 走探测回退 */
+	function loadAssetMap(cfg: MoeCounterConfig): Promise<AssetMap | null> {
+		const root = themeRoot(cfg);
+		const cached = assetCache.get(root);
+		if (cached) return cached;
+		const task = (async (): Promise<AssetMap | null> => {
+			try {
+				const res = await fetch(`${root}meta.json`);
+				if (!res.ok) return null;
+				const meta = (await res.json()) as MoeMeta;
+				const files: AssetMap = {};
+				for (const [char, info] of Object.entries(meta?.chars ?? {})) {
+					if (typeof info?.file === "string" && info.file) files[char] = info.file;
+				}
+				return Object.keys(files).length ? files : null;
+			} catch {
+				return null;
+			}
+		})();
+		assetCache.set(root, task);
+		return task;
+	}
+
+	/** 旧资源没有 meta.json 时，探测该数字实际存在的文件后缀（结果按主题+数字缓存） */
+	function probeDigitFile(root: string, digit: string): Promise<string | null> {
+		const key = `${root}${digit}`;
+		const cached = legacyCache.get(key);
+		if (cached) return cached;
+		const task = (async (): Promise<string | null> => {
+			for (const ext of LEGACY_EXTENSIONS) {
+				const file = `${digit}.${ext}`;
+				try {
+					const res = await fetch(`${root}${file}`, { method: "HEAD" });
+					if (res.ok) return file;
+				} catch {
+					return null;
+				}
+			}
+			return null;
+		})();
+		legacyCache.set(key, task);
+		return task;
+	}
+
 	/** 站点总量：整页生命周期只拉一次；swup 软导航只复用，不重新请求 */
 	let siteCount: number | null = null;
 	let siteTask: Promise<number | null> | null = null;
@@ -215,11 +274,16 @@ const config = JSON.stringify({
 		for (const el of root.querySelectorAll<HTMLElement>("[data-moe-counter]")) {
 			const cfg = readCfg(el);
 			if (!cfg || cfg.num >= 0 || cfg.scope !== "site") continue;
-			render(el, cfg, siteCount);
+			void render(el, cfg, siteCount);
 		}
 	}
 
-	function render(el: HTMLElement, cfg: MoeCounterConfig, count: number): void {
+	async function render(el: HTMLElement, cfg: MoeCounterConfig, count: number): Promise<void> {
+		// 主题切换 / 计数更新可能交错；只让最后一次渲染写入 DOM
+		const token = String((Number(el.dataset.moeRenderToken) || 0) + 1);
+		el.dataset.moeRenderToken = token;
+		const stillCurrent = (): boolean => el.dataset.moeRenderToken === token;
+
 		const display = cfg.num >= 0 ? cfg.num : count;
 		const digitChars = String(display).split("");
 		if (cfg.prefix >= 0) {
@@ -237,10 +301,23 @@ const config = JSON.stringify({
 		]
 			.filter(Boolean)
 			.join(";");
-		el.innerHTML = digitChars
+
+		const root = themeRoot(cfg);
+		const assetMap = await loadAssetMap(cfg);
+		if (!stillCurrent()) return;
+		const files = await Promise.all(
+			digitChars.map(async (d) => assetMap?.[d] ?? probeDigitFile(root, d)),
+		);
+		if (!stillCurrent()) return;
+		// 任何一位都找不到就不渲染半截坏图（例如控制面板里输入了不存在的主题）
+		if (files.some((file) => !file)) {
+			el.innerHTML = "";
+			return;
+		}
+		el.innerHTML = files
 			.map(
-				(d) =>
-					`<img src="${cfg.base}${cfg.theme}/${d}.gif" alt="" style="${imgStyle}" draggable="false">`,
+				(file) =>
+					`<img src="${root}${file}" alt="" style="${imgStyle}" draggable="false">`,
 			)
 			.join("");
 		el.setAttribute("aria-label", String(display));
@@ -254,13 +331,13 @@ const config = JSON.stringify({
 			el.dataset.moeCounterDone = "1";
 			// num >= 0 = 固定数字：直接渲染，不请求 API、不产生计数自增
 			if (cfg.num >= 0) {
-				render(el, cfg, cfg.num);
+				void render(el, cfg, cfg.num);
 				continue;
 			}
 			if (cfg.scope === "site") {
 				if (!/^https?:\/\//.test(cfg.endpoint)) continue;
 				if (siteCount != null) {
-					render(el, cfg, siteCount);
+					void render(el, cfg, siteCount);
 				} else {
 					void loadSiteCount(cfg.endpoint);
 				}
@@ -278,7 +355,7 @@ const config = JSON.stringify({
 		for (const el of document.querySelectorAll<HTMLElement>("[data-moe-counter]")) {
 			const cfg = readCfg(el);
 			if (!cfg || cfg.num >= 0 || cfg.scope === "site") continue;
-			render(el, cfg, count);
+			void render(el, cfg, count);
 		}
 	});
 
