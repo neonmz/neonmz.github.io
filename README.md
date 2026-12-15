@@ -174,7 +174,8 @@ In addition to Astro's default support for [GitHub Flavored Markdown](https://gi
 The file must exist at build time — a missing attachment fails the build instead of shipping a dead link.
 
 - A relative file referenced by a **public** post is copied to `/_astro/<name>.<path-hash><ext>` and added to the SW manifest with `noprefetch,nocache`. The digest comes from the file path, not its content, so editing an attachment never leaves already-built pages pointing at a stale name.
-- A relative file referenced **only** by an encrypted post is never copied: the anchor keeps its relative `href` plus `download`, and `encrypt-locked.mjs` seals it into encrypted chunks, so it is served by the Service Worker after unlocking — the same pipeline as images. Files under `public/` and files also used by public pages stay public.
+- A relative file referenced **only** by an encrypted post is never copied: the anchor keeps its relative `href` plus `download`, and `encrypt-locked.mjs` seals it into encrypted chunks, so it is served by the Service Worker after unlocking — the same pipeline as images. Files under `public/` and files also used by public pages stay public: an encrypted post that references a shared attachment points at the public `/_astro/` copy instead of sealing it.
+- On an encrypted post, `download="false"` opens the file inline only for browser-safe types (`txt`, `csv`, `json`, `pdf`, images, audio, video); `zip`, `svg`, `html` and unknown extensions cannot be rendered safely and still download.
 
 ## ⚡ Commands
 

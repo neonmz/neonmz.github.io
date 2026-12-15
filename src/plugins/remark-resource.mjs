@@ -38,6 +38,10 @@ import { siteConfig } from "../config.ts";
 import I18nKey from "../i18n/i18nKey.ts";
 import { getTranslation } from "../i18n/translation.ts";
 import {
+	isLockedInlineType,
+	lockedMimeType,
+} from "../utils/locked-asset-format.ts";
+import {
 	formatResourceSize,
 	resolveResourceFile,
 	resourceAssetFor,
@@ -295,12 +299,13 @@ export function remarkResource(options = {}) {
 				labels.file;
 			const description =
 				readAttribute(attributes.description) ?? readAttribute(attributes.desc);
-			// Locked resources are always served as attachments by the SW.
-			const download =
-				locked ||
-				(target.external
-					? false
-					: String(attributes.download ?? "true") !== "false");
+			// `download="false"` opens the file in the browser. For encrypted posts
+			// only inline-safe types can be opened — the SW refuses to render
+			// anything else — so the rest degrades to a download.
+			const wantsOpen = String(attributes.download ?? "true") === "false";
+			const openable =
+				!locked || isLockedInlineType(lockedMimeType(sourceName));
+			const download = target.external ? false : !wantsOpen || !openable;
 			const size =
 				target.size === null ? null : formatResourceSize(target.size);
 			const meta = [description, size].filter(Boolean).join(" · ");
