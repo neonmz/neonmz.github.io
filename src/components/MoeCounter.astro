@@ -15,6 +15,7 @@
  * CLS 防护：`height` 参数在 SSR 阶段就把容器高度写死 —— 即使数字图片
  * 尚未加载、或 img 实际高度与 height 不同（height × scale 的溢出情况），
  * 容器高度都恒定不变。img 以 height × scale 渲染，`align` 控制垂直对齐。
+ * 控制面板改高度时，客户端会同步更新容器 height，避免容器仍是旧值。
  *
  * getloli 参数兼容：num（≥0 时显示固定数字，不再请求 API）、
  * padding（至少显示的位数，左侧补零）、prefix（≥0 时前置其数字位）、
@@ -235,6 +236,11 @@ const config = JSON.stringify({
 		return Number.isFinite(n) && n >= 0 ? n : null;
 	}
 
+	/** 面板改高度后 img 与容器一起变；没传 height 时保留 SSR / 自定义样式里的高度 */
+	function applyContainerHeight(el: HTMLElement, cfg: MoeCounterConfig): void {
+		if (cfg.height != null) el.style.height = `${Math.round(cfg.height)}px`;
+	}
+
 	async function requestCounter(
 		endpoint: string,
 		payload: Record<string, unknown>,
@@ -279,6 +285,7 @@ const config = JSON.stringify({
 	}
 
 	async function render(el: HTMLElement, cfg: MoeCounterConfig, count: number): Promise<void> {
+		applyContainerHeight(el, cfg);
 		// 主题切换 / 计数更新可能交错；只让最后一次渲染写入 DOM
 		const token = String((Number(el.dataset.moeRenderToken) || 0) + 1);
 		el.dataset.moeRenderToken = token;
@@ -328,6 +335,7 @@ const config = JSON.stringify({
 			if (el.dataset.moeCounterDone === "1") continue;
 			const cfg = readCfg(el);
 			if (!cfg) continue;
+			applyContainerHeight(el, cfg);
 			el.dataset.moeCounterDone = "1";
 			// num >= 0 = 固定数字：直接渲染，不请求 API、不产生计数自增
 			if (cfg.num >= 0) {
