@@ -38,9 +38,49 @@ const tabs: { id: TabId; key: ControlKey; icon: string }[] = [
 
 let tab: TabId = "appearance";
 
+/** URL hash 前缀：深链形式 /control#panel-language（加前缀避免与页内锚点冲突） */
+const HASH_PREFIX: string = "#panel-";
+
+/** 从当前 URL hash 解析出标签页 id；无效 / 不匹配返回 null */
+function tabFromHash(): TabId | null {
+	const h = window.location.hash;
+	if (!h.startsWith(HASH_PREFIX)) return null;
+	const id = h.slice(HASH_PREFIX.length) as TabId;
+	return tabs.some((t) => t.id === id) ? id : null;
+}
+
+/**
+ * 用 history.replaceState 写 hash：不产生历史记录、不滚动、不触发
+ * hashchange / popstate，因此不会惊动 swup 的导航处理。
+ */
+function setTabHash(id: TabId): void {
+	try {
+		history.replaceState(null, "", `${HASH_PREFIX}${id}`);
+	} catch {
+		/* 沙箱化 iframe 等环境下 replaceState 可能抛错，切换本身不受影响 */
+	}
+}
+
+function switchTab(id: TabId): void {
+	tab = id;
+	setTabHash(id);
+}
+
 onMount(() => {
 	// 面板可能先于 Layout 的 init 挂载：这里再读一次，保证 store 与存储一致
 	initPrefs();
+	// 深链：加载时带 #panel-xxx 则直接切到该标签页
+	const fromHash = tabFromHash();
+	if (fromHash && fromHash !== tab) tab = fromHash;
+	// 手动改 URL hash 时同步切换；replaceState 不触发 hashchange，不会成环
+	const onHashChange = (): void => {
+		const id = tabFromHash();
+		if (id && id !== tab) tab = id;
+	};
+	window.addEventListener("hashchange", onHashChange);
+	return (): void => {
+		window.removeEventListener("hashchange", onHashChange);
+	};
 });
 </script>
 
@@ -53,7 +93,7 @@ onMount(() => {
 				aria-selected={tab === item.id}
 				class="cp-tab"
 				class:active={tab === item.id}
-				onclick={() => (tab = item.id)}
+				onclick={() => switchTab(item.id)}
 			>
 				<Icon icon={item.icon} class="text-[1.15rem] cp-tab-icon" />
 				<span>{ct(item.key, $language)}</span>
