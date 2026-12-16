@@ -91,6 +91,13 @@ Content repos (public or private) are all checked out into the same `src/content
 
 Locked URLs use a hash of the real slug (`sha256(slug)[0:16]`), and the plaintext title, description, tags, dates and body only exist inside the encrypted payload. Locked posts are excluded from listings, RSS, sitemap, Pagefind and SW prefetch/cache.
 
+A locked post can also be unlocked directly from the URL, which skips the password form:
+
+- `?password=...` or `?pwd=...` — pass the article password (same as typing it into the form).
+- `?_key=...` — pass the raw 32-byte AES-256 key directly (64 hex chars or 43/44-char base64url), bypassing PBKDF2. This is the hook for obtaining the key from an external channel such as a backend. If the value is not a valid key it falls back to being treated as a password.
+
+These parameters are stripped from the URL on successful unlock. The `?unlock=1` / `?_unlock=1` query is an internal Swup navigation marker — the two alternate on each attempt so an already-unlocked URL can still be unlocked again; you do not need to set it manually.
+
 Frontmatter for an encrypted post:
 
 ```yaml

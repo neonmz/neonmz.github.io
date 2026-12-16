@@ -72,10 +72,32 @@ async function deriveKey(
 	);
 }
 
-export async function decryptText(
-	payload: LockedPayload,
-	password: string,
-): Promise<string> {
+/**
+ * Parse a raw 32-byte AES-256 key supplied as 64 hex chars or base64url.
+ * Returns null when the value does not look like a raw key, so callers can
+ * fall back to treating it as a password.
+ */
+export function parseRawKey(value: string): Uint8Array | null {
+	const text = value.trim();
+	if (/^[0-9a-fA-F]{64}$/.test(text)) {
+		const bytes = new Uint8Array(32);
+		for (let i = 0; i < 32; i++) {
+			bytes[i] = Number.parseInt(text.slice(i * 2, i * 2 + 2), 16);
+		}
+		return bytes;
+	}
+	if (/^[A-Za-z0-9_-]{43,44}$/.test(text)) {
+		try {
+			const bytes = fromBase64(text.replace(/-/g, "+").replace(/_/g, "/"));
+			if (bytes.length === 32) return bytes;
+		} catch {
+			// Not a raw key; the caller may treat it as a password.
+		}
+	}
+	return null;
+}
+
+function validatePayload(payload: LockedPayload): void {
 	if (!payload || (payload.v !== LOCKED_PAYLOAD_VERSION && payload.v !== 2)) {
 		throw new Error(LOCKED_DECRYPT_ERROR);
 	}
@@ -83,6 +105,32 @@ export async function decryptText(
 	if (algorithm !== LOCKED_ALGORITHM && algorithm !== "aes-gcm") {
 		throw new Error(LOCKED_DECRYPT_ERROR);
 	}
+}
+
+/** Decrypt to plaintext HTML. The v2 document wrapping stays outside the try. */
+async function decryptHtml(
+	payload: LockedPayload,
+	key: CryptoKey,
+): Promise<string> {
+	const plain = await globalThis.crypto.subtle.decrypt(
+		{ name: "AES-GCM", iv: arrayBuffer(fromBase64(payload.iv)) },
+		key,
+		arrayBuffer(fromBase64(payload.ciphertext)),
+	);
+	return decoder.decode(plain);
+}
+
+async function finish(payload: LockedPayload, html: string): Promise<string> {
+	return payload.v === 2
+		? await openLockedDocument(JSON.parse(html) as LockedDocument)
+		: html;
+}
+
+export async function decryptText(
+	payload: LockedPayload,
+	password: string,
+): Promise<string> {
+	validatePayload(payload);
 	if (payload.kdf?.name !== "PBKDF2" || payload.kdf?.hash !== "SHA-256") {
 		throw new Error(LOCKED_DECRYPT_ERROR);
 	}
@@ -96,18 +144,32 @@ export async function decryptText(
 	let html: string;
 	try {
 		const salt = fromBase64(payload.kdf.salt);
-		const iv = fromBase64(payload.iv);
 		const key = await deriveKey(password, salt, iterations);
-		const plain = await globalThis.crypto.subtle.decrypt(
-			{ name: "AES-GCM", iv: arrayBuffer(iv) },
-			key,
-			arrayBuffer(fromBase64(payload.ciphertext)),
-		);
-		html = decoder.decode(plain);
+		html = await decryptHtml(payload, key);
 	} catch {
 		throw new Error(LOCKED_DECRYPT_ERROR);
 	}
-	return payload.v === 2
-		? openLockedDocument(JSON.parse(html) as LockedDocument)
-		: html;
+	return await finish(payload, html);
+}
+
+/** Decrypt with the raw 32-byte AES-GCM key directly, skipping PBKDF2. */
+export async function decryptTextWithRawKey(
+	payload: LockedPayload,
+	rawKey: Uint8Array,
+): Promise<string> {
+	validatePayload(payload);
+	let html: string;
+	try {
+		const key = await globalThis.crypto.subtle.importKey(
+			"raw",
+			arrayBuffer(rawKey),
+			{ name: "AES-GCM" },
+			false,
+			["decrypt"],
+		);
+		html = await decryptHtml(payload, key);
+	} catch {
+		throw new Error(LOCKED_DECRYPT_ERROR);
+	}
+	return await finish(payload, html);
 }

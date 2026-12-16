@@ -29,11 +29,11 @@ const payloadUrl = lockedPayloadUrl(hash);
             <div class="h-10 w-10 rounded-md bg-black/5 dark:bg-white/10 flex items-center justify-center text-[var(--primary)]">
                 <Icon name="material-symbols:lock" class="text-2xl" />
             </div>
-            <h1 class="font-bold text-3xl md:text-[2.25rem]/[2.75rem] text-90">{title}</h1>
+            <h1 class="font-bold text-3xl md:text-[2.25rem]/[2.75rem] text-90" data-i18n-key={I18nKey.lockedTitle}>{title}</h1>
         </div>
-        <p class="text-75 mb-5">{i18n(I18nKey.lockedDescription)}</p>
+        <p class="text-75 mb-5" data-i18n-key={I18nKey.lockedDescription}>{i18n(I18nKey.lockedDescription)}</p>
         <form id="locked-form" class="flex flex-col md:flex-row gap-3">
-            <label class="sr-only" for="locked-password">{i18n(I18nKey.lockedPassword)}</label>
+            <label class="sr-only" for="locked-password" data-i18n-key={I18nKey.lockedPassword}>{i18n(I18nKey.lockedPassword)}</label>
             <input
                 id="locked-password"
                 class="btn-regular px-4 py-3 flex-1 min-w-0"
@@ -41,14 +41,21 @@ const payloadUrl = lockedPayloadUrl(hash);
                 autocomplete="current-password"
                 placeholder={i18n(I18nKey.lockedPassword)}
             />
-            <button class="btn-regular px-6 py-3" type="submit">{i18n(I18nKey.lockedUnlock)}</button>
+            <button class="btn-regular px-6 py-3" type="submit" data-i18n-key={I18nKey.lockedUnlock}>{i18n(I18nKey.lockedUnlock)}</button>
         </form>
         <p id="locked-error" class="hidden text-sm mt-3 text-[var(--primary)]" role="alert"></p>
     </div>
 </MainGridLayout>
 
 <script>
-    import { decryptText, LOCKED_DECRYPT_ERROR } from "@utils/locked-crypto";
+    import I18nKey from "@i18n/i18nKey";
+    import { getCurrentLanguage, translate } from "@i18n/client";
+    import {
+        decryptText,
+        decryptTextWithRawKey,
+        parseRawKey,
+        LOCKED_DECRYPT_ERROR,
+    } from "@utils/locked-crypto";
 
     interface SwupLike {
         navigate?: (url: string, options?: Record<string, unknown>) => void;
@@ -57,58 +64,155 @@ const payloadUrl = lockedPayloadUrl(hash);
         };
     }
 
-    const root = document.getElementById("locked-root");
-    const form = document.getElementById("locked-form");
-    const input = document.getElementById("locked-password") as HTMLInputElement | null;
-    const button = form?.querySelector("button") as HTMLButtonElement | null;
-    const errorEl = document.getElementById("locked-error");
-    if (root && form && input && button && errorEl) {
-        const payloadUrl = root.dataset.payloadUrl || "";
-        let pendingHtml = "";
+    /** URL 凭据参数，按优先级排列；_key 按「算法原始 key」优先尝试 */
+    const SECRET_PARAMS = ["_key", "pwd", "password"] as const;
+    const UNLOCK_MARKERS = ["unlock", "_unlock"] as const;
 
-        const showError = (message: string): void => {
-            errorEl.textContent = message;
+    let boundRoot: HTMLElement | null = null;
+    let submitting = false;
+    let activeErrorKey: I18nKey | null = null;
+    let pendingHtml = "";
+    let swupHookAttached = false;
+
+    /** 解锁成功后暂存 HTML，等 swup 替换内容时注入；未解锁时为空直接跳过 */
+    function injectPending(): void {
+        if (!pendingHtml) return;
+        const doc = new DOMParser().parseFromString(pendingHtml, "text/html");
+        const main = document.querySelector("main");
+        const nextMain = doc.querySelector("main");
+        if (main && nextMain) main.innerHTML = nextMain.innerHTML;
+        const toc = document.getElementById("TOC-sidebar-wrapper");
+        const nextToc = doc.getElementById("TOC-sidebar-wrapper");
+        if (toc && nextToc) toc.innerHTML = nextToc.innerHTML;
+        if (doc.title) document.title = doc.title;
+        pendingHtml = "";
+    }
+
+    /** swup hook 只注册一次：反复进出解锁页时 root 是新元素，不能跟着重复注册 */
+    function attachSwupHook(): void {
+        if (swupHookAttached) return;
+        const swup = (window as unknown as { swup?: SwupLike }).swup;
+        if (!swup?.hooks) return;
+        swupHookAttached = true;
+        swup.hooks.on("content:replace", injectPending);
+    }
+
+    /**
+     * 从 URL 读取直接解锁凭据：_key / pwd / password（按此优先级）。
+     * _key 按原始 AES key 尝试，其余按密码处理。
+     */
+    function readUrlSecret(): { secret: string; raw: boolean } | null {
+        const params = new URLSearchParams(window.location.search);
+        for (const name of SECRET_PARAMS) {
+            const value = params.get(name);
+            if (value) return { secret: value, raw: name === "_key" };
+        }
+        return null;
+    }
+
+    /**
+     * 构造解锁后导航的目标 URL：unlock / _unlock 交替，保证与当前 URL 不同，
+     * 否则 swup 会把它当作同一页跳过，content:replace 不触发、注入失败。
+     * 设置其中一个时清除另一个，并移除 URL 里的明文凭据。
+     */
+    function nextUnlockUrl(): string {
+        const url = new URL(window.location.href);
+        for (const name of SECRET_PARAMS) url.searchParams.delete(name);
+        const current = UNLOCK_MARKERS.find((name) => url.searchParams.has(name));
+        const next = current === "unlock" ? "_unlock" : "unlock";
+        for (const name of UNLOCK_MARKERS) url.searchParams.delete(name);
+        url.searchParams.set(next, "1");
+        return `${url.pathname}${url.search}${url.hash}`;
+    }
+
+    /** 用凭据解密：raw key 解码失败时回退为按密码派生 */
+    async function decryptWithSecret(
+        payload: Parameters<typeof decryptText>[0],
+        secret: string,
+        raw: boolean,
+    ): Promise<string> {
+        if (raw) {
+            const rawKey = parseRawKey(secret);
+            if (rawKey) {
+                try {
+                    return await decryptTextWithRawKey(payload, rawKey);
+                } catch (error) {
+                    if (
+                        !(error instanceof Error) ||
+                        error.message !== LOCKED_DECRYPT_ERROR
+                    ) {
+                        throw error;
+                    }
+                    // raw key 解不开时回退为普通密码，兼容 _key 传密码的用法
+                }
+            }
+        }
+        return decryptText(payload, secret);
+    }
+
+    /** placeholder / data-msg-* / 按钮态不属于 data-i18n-key 文本，切语言时手动同步 */
+    function syncRuntimeText(): void {
+        const root = boundRoot;
+        if (!root || !document.contains(root)) return;
+        const lang = getCurrentLanguage();
+        const input = document.getElementById("locked-password") as HTMLInputElement | null;
+        const button = root.querySelector<HTMLButtonElement>("#locked-form button");
+        const errorEl = document.getElementById("locked-error");
+        if (input) input.placeholder = translate(I18nKey.lockedPassword, lang);
+        if (button) {
+            button.textContent = translate(
+                submitting ? I18nKey.lockedUnlocking : I18nKey.lockedUnlock,
+                lang,
+            );
+        }
+        root.dataset.msgWrong = translate(I18nKey.lockedWrongPassword, lang);
+        root.dataset.msgLoad = translate(I18nKey.lockedLoadFailed, lang);
+        root.dataset.msgUnsupported = translate(I18nKey.lockedUnsupported, lang);
+        if (errorEl && activeErrorKey) {
+            errorEl.textContent = translate(activeErrorKey, lang);
+        }
+    }
+
+    function initLockedPage(): void {
+        const root = document.getElementById("locked-root");
+        const form = document.getElementById("locked-form");
+        const input = document.getElementById("locked-password") as HTMLInputElement | null;
+        const button = form?.querySelector("button") as HTMLButtonElement | null;
+        const errorEl = document.getElementById("locked-error");
+        if (!root || !form || !input || !button || !errorEl) return;
+        if (boundRoot === root) return;
+        boundRoot = root;
+        submitting = false;
+        activeErrorKey = null;
+
+        const payloadUrl = root.dataset.payloadUrl || "";
+
+        syncRuntimeText();
+
+        const showError = (key: I18nKey): void => {
+            activeErrorKey = key;
+            errorEl.textContent = translate(key);
             errorEl.classList.remove("hidden");
         };
 
-        const injectPending = (): void => {
-            if (!pendingHtml) return;
-            const doc = new DOMParser().parseFromString(pendingHtml, "text/html");
-            const main = document.querySelector("main");
-            const nextMain = doc.querySelector("main");
-            if (main && nextMain) main.innerHTML = nextMain.innerHTML;
-            const toc = document.getElementById("TOC-sidebar-wrapper");
-            const nextToc = doc.getElementById("TOC-sidebar-wrapper");
-            if (toc && nextToc) toc.innerHTML = nextToc.innerHTML;
-            if (doc.title) document.title = doc.title;
-            pendingHtml = "";
-        };
-
-        const attachSwupHook = (): void => {
-            const swup = (window as unknown as { swup?: SwupLike }).swup;
-            if (!swup?.hooks) return;
-            swup.hooks.on("content:replace", injectPending);
-        };
-        if ((window as unknown as { swup?: SwupLike }).swup) attachSwupHook();
-        else document.addEventListener("swup:enable", attachSwupHook);
-
-        form.addEventListener("submit", (event) => {
-            event.preventDefault();
+        const tryUnlock = (secret: string, raw: boolean): void => {
+            if (!secret || !payloadUrl || submitting) return;
             errorEl.classList.add("hidden");
-            const password = input.value;
-            if (!password || !payloadUrl) return;
+            activeErrorKey = null;
             button.disabled = true;
+            submitting = true;
+            syncRuntimeText();
 
             (async () => {
                 const res = await fetch(payloadUrl, { cache: "no-store" });
                 if (!res.ok) throw new Error(`payload ${res.status}`);
                 const payload = (await res.json()) as Parameters<typeof decryptText>[0];
-                const html = await decryptText(payload, password);
+                const html = await decryptWithSecret(payload, secret, raw);
                 if (!/<html/i.test(html)) throw new Error(LOCKED_DECRYPT_ERROR);
                 pendingHtml = html;
                 const swup = (window as unknown as { swup?: SwupLike }).swup;
                 if (swup?.navigate) {
-                    swup.navigate(`${window.location.pathname}?unlock=1`, {
+                    swup.navigate(nextUnlockUrl(), {
                         history: "replace",
                         cache: { read: false, write: false },
                     });
@@ -123,19 +227,38 @@ const payloadUrl = lockedPayloadUrl(hash);
                         error instanceof Error &&
                         error.message === LOCKED_DECRYPT_ERROR
                     ) {
-                        showError(root.dataset.msgWrong || "");
+                        showError(I18nKey.lockedWrongPassword);
                     } else if (
                         error instanceof Error &&
                         /algorithm|unsupported/i.test(error.message)
                     ) {
-                        showError(root.dataset.msgUnsupported || "");
+                        showError(I18nKey.lockedUnsupported);
                     } else {
-                        showError(root.dataset.msgLoad || "");
+                        showError(I18nKey.lockedLoadFailed);
                     }
                 })
                 .finally(() => {
                     button.disabled = false;
+                    submitting = false;
+                    syncRuntimeText();
                 });
+        };
+
+        form.addEventListener("submit", (event) => {
+            event.preventDefault();
+            tryUnlock(input.value, false);
         });
+
+        // URL 带凭据时直接解锁。boundRoot 守卫保证同一 root 只初始化一次，
+        // 软导航到另一篇加密文章（新 root）时仍会按新 URL 的凭据重试。
+        const urlSecret = readUrlSecret();
+        if (urlSecret) tryUnlock(urlSecret.secret, urlSecret.raw);
     }
+
+    // 首屏 + swup 软导航后都要初始化；界面语言切换时同步运行时文本
+    initLockedPage();
+    document.addEventListener("i18n:change", syncRuntimeText);
+    document.addEventListener("swup:page:view", initLockedPage);
+    document.addEventListener("swup:enable", attachSwupHook);
+    attachSwupHook();
 </script>
