@@ -169,6 +169,7 @@ export const tr: Translation = {
 	[Key.resourceDownload]: "İndir",
 	[Key.resourceOpen]: "Aç",
 	[Key.resourceFileType]: "Dosya",
+	[Key.resourceEncrypted]: "Şifrelenmiş kaynak",
 
 	[Key.author]: "Yazar",
 	[Key.publishedAt]: "Yayınlandı",

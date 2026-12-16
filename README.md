@@ -87,7 +87,7 @@ lang: jp      # Set only if the post's language differs from the site's language
 
 ## 🔒 Encrypted posts & external content repos
 
-Content repos (public or private) are all checked out into the same `src/content/posts` directory — a private repo can contain both public and encrypted articles. Encrypted posts are selected by frontmatter, not by directory. They are prebuilt by Astro, encrypted with AES-256-GCM (PBKDF2-SHA-256, 250k iterations), and decrypted in the browser. The decrypted HTML is injected through a Swup hook after navigating to `?unlock=1`; no markdown library ships to the client.
+Content repos (public or private) are all checked out into the same `src/content/posts` directory — a private repo can contain both public and encrypted articles. Encrypted posts are selected by frontmatter, not by directory. They are prebuilt by Astro, encrypted with AES-256-GCM (PBKDF2-SHA-256, 250k iterations), and decrypted in the browser. The decrypted HTML is injected through a Swup hook after navigating to `?unlock=1`; no markdown library ships to the client. All encrypted build output lives under one `/locked/` directory: payloads are `/locked/<hash>.json` (version, KDF salt, IV metadata) + `/locked/<hash>.bin` (raw ciphertext with GCM tag, not base64-encoded), and sealed asset chunks are `/locked/<id>/<index>.bin`.
 
 Locked URLs use a hash of the real slug (`sha256(slug)[0:16]`), and the plaintext title, description, tags, dates and body only exist inside the encrypted payload. Locked posts are excluded from listings, RSS, sitemap, Pagefind and SW prefetch/cache.
 
@@ -141,7 +141,7 @@ Set `CLEAR_LOCAL_POSTS=1` (or pass `--clear-local-posts`) to the prebuild step t
 
 To trigger a rebuild from a content repo, copy [`scripts/ci/notify-content-consumers.yml`](scripts/ci/notify-content-consumers.yml) into that repo's `.github/workflows/`. Set `PUBLIC_REPO` (or `PUBLIC_REPOS` as a JSON array of `owner/repo`) and `PUBLIC_REPO_TOKEN`. When those secrets are absent, the notification step is skipped. The public workflow listens for `locked-posts-update` and `content-update` events.
 
-The SW manifest marks locked page/payload URLs with `noprefetch,nocache`: they stay in the manifest so `manifestOnly` does not turn them into 404s, but SW never prefetches or caches them.
+The SW manifest marks locked page shells (`/posts/<hash>/index.html`) and `/music/` entries with `noprefetch`: they stay in the manifest so `manifestOnly` does not turn them into 404s, but SW never prefetches them (on-demand caching is still allowed, so no `nocache` pragma is needed). Everything under `/locked/` (payload JSON, ciphertext `.bin`, sealed asset chunks) is excluded from `_hash` generation and added to `MANIFEST_ONLY_EXCLUDE_PREFIX` in `src/sw/config.ts`, so requests pass through to the network without a manifest entry.
 
 Two extra manifest pragmas/options are available in `src/sw/config.ts`:
 
@@ -168,6 +168,7 @@ In addition to Astro's default support for [GitHub Flavored Markdown](https://gi
 ```markdown
 ::resource{src="./files/handbook.pdf"}
 ::resource[Handbook]{src="./files/handbook.pdf" description="2026 edition"}
+::resource{src="./files/secret.zip" password="resource-password"}
 ::resource{src="https://example.com/report.zip" name="report.zip"}
 ```
 
@@ -177,12 +178,17 @@ In addition to Astro's default support for [GitHub Flavored Markdown](https://gi
 | `name` / `[label]` | Display name, defaults to the file name                                   |
 | `description`      | Second line, shown before the file size                                   |
 | `download="false"` | Render a normal link instead of a download                                |
+| `password`         | Encrypt this file independently with its own password (relative `src` only) |
+| `meta="hidden"`    | With `password`, also hide the card's name/description/size/type until unlocked |
 
 The file must exist at build time — a missing attachment fails the build instead of shipping a dead link.
 
-- A relative file referenced by a **public** post is copied to `/_astro/<name>.<path-hash><ext>` and added to the SW manifest with `noprefetch,nocache`. The digest comes from the file path, not its content, so editing an attachment never leaves already-built pages pointing at a stale name.
+- A relative file referenced by a **public** post is copied to `/_astro/<name>.<path-hash><ext>` and added to the SW manifest with `noprefetch` (hashed URL, no `nocache`). The digest comes from the file path, not its content, so editing an attachment never leaves already-built pages pointing at a stale name.
 - A relative file referenced **only** by an encrypted post is never copied: the anchor keeps its relative `href` plus `download`, and `encrypt-locked.mjs` seals it into encrypted chunks, so it is served by the Service Worker after unlocking — the same pipeline as images. Files under `public/` and files also used by public pages stay public: an encrypted post that references a shared attachment points at the public `/_astro/` copy instead of sealing it.
-- On an encrypted post, `download="false"` opens the file inline only for browser-safe types (`txt`, `csv`, `json`, `pdf`, images, audio, video); `zip`, `svg`, `html` and unknown extensions cannot be rendered safely and still download.
+- Adding `password="..."` to a `::resource` in a **public** post encrypts that file on its own: it is never copied to `/_astro/`, and `encrypt-locked.mjs` seals it with the same chunk format and payload envelope as locked posts. The encrypted descriptor lives in the existing `/locked/<id>.json` + `/locked/<id>.bin` files (same v1 PBKDF2-SHA-256 + AES-GCM format as encrypted posts); `/locked/` is excluded from the SW manifest and `manifestOnly` via `MANIFEST_ONLY_EXCLUDE_PREFIX`. Readers enter the password on the card; after unlocking, the Service Worker streams the decrypted file with Range support, so inline opening (`download="false"`) and media seeking work like other sealed assets. On an **encrypted** post, resources without `password` (or with the same password as the post) keep following the article password; a different `password` makes that resource independently encrypted after the post is unlocked.
+- Add `meta="hidden"` to an independently encrypted resource to keep its display name, description, size and type out of the public HTML: the card shows a generic encrypted-resource placeholder until the password is entered, then reveals the real name/size and type from the decrypted metadata. The RSS feed strips `::resource` directives entirely so resource passwords never appear in `rss.xml`.
+- On an encrypted or independently encrypted resource, `download="false"` opens the file inline only for browser-safe types (`txt`, `csv`, `json`, `pdf`, images, audio, video); `zip`, `svg`, `html` and unknown extensions cannot be rendered safely and still download.
+- `astro dev` does not run postbuild steps, so independently encrypted resources cannot be unlocked in dev mode; use `pnpm build && pnpm preview` to test them.
 
 ## ⚡ Commands
 

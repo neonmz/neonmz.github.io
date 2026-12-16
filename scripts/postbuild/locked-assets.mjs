@@ -290,8 +290,12 @@ async function rawOutputCopies(dist, sources, keep) {
 	return result;
 }
 
-async function sealAsset(dist, file, name) {
-	const id = randomBytes(16).toString("hex");
+export async function sealAsset(
+	dist,
+	file,
+	name,
+	id = randomBytes(16).toString("hex"),
+) {
 	const key = randomBytes(32);
 	const size = (await stat(file)).size;
 	const mime = lockedMimeType(name);

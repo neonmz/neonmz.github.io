@@ -38,8 +38,11 @@ const MARKDOWN = /\.mdx?$/i;
 const DIRECTIVE = /^[ \t]{0,3}::resource(?:\[[^\]\n]*\])?\{([^}\n]*)\}/gm;
 const ATTRIBUTE = /([A-Za-z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s}]+))/g;
 
-const lockedFiles = new Set(
-	discoverLockedPosts().map((post) => resolve(POSTS_ROOT, post.file)),
+const lockedPosts = new Map(
+	discoverLockedPosts().map((post) => [
+		resolve(POSTS_ROOT, post.file),
+		post.password,
+	]),
 );
 
 /** Drop fenced blocks and inline code so documented examples are not scanned. */
@@ -49,9 +52,9 @@ function stripCode(text) {
 		.replace(/`[^`\n]*`/g, "");
 }
 
-function readSrc(attributes) {
+function readAttribute(attributes, name) {
 	for (const match of attributes.matchAll(ATTRIBUTE)) {
-		if (match[1] !== "src") continue;
+		if (match[1] !== name) continue;
 		return (match[2] ?? match[3] ?? match[4] ?? "").trim() || null;
 	}
 	return null;
@@ -71,10 +74,14 @@ const referenced = new Map();
 
 for (const file of markdownFiles(CONTENT_ROOT)) {
 	const text = stripCode(readFileSync(file, "utf8"));
-	const locked = lockedFiles.has(file);
+	const postPassword = lockedPosts.get(file);
 	for (const match of text.matchAll(DIRECTIVE)) {
-		const src = readSrc(match[1]);
+		const src = readAttribute(match[1], "src");
 		if (!src || EXTERNAL_URL.test(src) || src.startsWith("/")) continue;
+		const password = readAttribute(match[1], "password");
+		// Independently encrypted resources are sealed by encrypt-locked.mjs
+		// and must never be copied into the public /_astro/ directory.
+		if (password && (!postPassword || password !== postPassword)) continue;
 		const source = resolveResourceFile(src, dirname(file), POSTS_ROOT);
 		if (!source) {
 			// The remark plugin fails the build on this; only reachable when a
@@ -86,7 +93,7 @@ for (const file of markdownFiles(CONTENT_ROOT)) {
 			size: resourceFileSize(source) ?? 0,
 			public: false,
 		};
-		if (!locked) entry.public = true;
+		if (!postPassword) entry.public = true;
 		referenced.set(source, entry);
 	}
 }

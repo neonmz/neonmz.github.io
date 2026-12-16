@@ -134,9 +134,7 @@ export async function serveLockedAsset(
 	const client = await sw.clients.get(event.clientId);
 	if (
 		client?.type !== "window" ||
-		!/^\/posts\/[a-f0-9]{16}(?:\/(?:index\.html)?)?$/.test(
-			new URL(client.url).pathname,
-		)
+		new URL(client.url).origin !== sw.location.origin
 	)
 		return missing();
 	const asset = await askClient(client, match[1], match[2]);

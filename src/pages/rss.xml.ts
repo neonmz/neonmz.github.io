@@ -17,6 +17,38 @@ function stripInvalidXmlChars(str: string): string {
 	);
 }
 
+/**
+ * `::resource{...}` lines are rendered by the remark plugin, not by the
+ * markdown-it instance used for RSS. Drop them so attributes such as
+ * `password` never leak into the feed as literal text.
+ */
+function stripResourceDirectives(content: string): string {
+	const out: string[] = [];
+	let fence: string | null = null;
+	for (const line of content.split(/\r?\n/)) {
+		const open = /^[ \t]{0,3}(`{3,}|~{3,})/.exec(line);
+		if (open) {
+			const marker = open[1];
+			if (!fence) fence = marker;
+			else if (
+				marker[0] === fence[0] &&
+				marker.length >= fence.length &&
+				/^[ \t]{0,3}(`{3,}|~{3,})[ \t]*$/.test(line)
+			)
+				fence = null;
+			out.push(line);
+			continue;
+		}
+		if (
+			!fence &&
+			/^[ \t]{0,3}::resource(?:\[[^\]\n]*\])?\{[^}\n]*\}/.test(line)
+		)
+			continue;
+		out.push(line);
+	}
+	return out.join("\n");
+}
+
 function escapeXml(value: string): string {
 	return value
 		.replaceAll("&", "&amp;")
@@ -37,7 +69,9 @@ export async function GET(context: APIContext): Promise<Response> {
 		.map((post) => {
 			const content =
 				typeof post.body === "string" ? post.body : String(post.body || "");
-			const cleanedContent = stripInvalidXmlChars(content);
+			const cleanedContent = stripInvalidXmlChars(
+				stripResourceDirectives(content),
+			);
 			const renderedContent = sanitizeHtml(parser.render(cleanedContent), {
 				allowedTags: sanitizeHtml.defaults.allowedTags.concat(["img"]),
 			});

@@ -3,7 +3,7 @@
  * ========================================================================== */
 
 import {
-	LOCKED_RESOURCE_DIRECTORY,
+	LOCKED_DIRECTORY,
 	LOCKED_RESOURCE_ROUTE,
 } from "../utils/locked-asset-format";
 import {
@@ -119,7 +119,7 @@ export async function forceRefresh(
 			}
 			if (
 				u.origin === sw.location.origin &&
-				(u.pathname.startsWith(LOCKED_RESOURCE_DIRECTORY) ||
+				(u.pathname.startsWith(LOCKED_DIRECTORY) ||
 					u.pathname.startsWith(LOCKED_RESOURCE_ROUTE))
 			) {
 				results.push({

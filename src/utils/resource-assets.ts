@@ -76,6 +76,20 @@ export function resourceDigest(value: string): string {
 	return createHash("sha256").update(value).digest("hex").slice(0, 12);
 }
 
+/**
+ * Stable 32-hex id for an independently encrypted `::resource` declaration.
+ * The rendered markdown is cached by Astro, so the id must depend only on the
+ * markdown source, never on build-time secrets or random values.
+ */
+export function resourceLockId(
+	postFile: string,
+	src: string,
+	occurrence: number,
+): string {
+	const key: string = `${postFile.split(sep).join("/")}\0${src}\0${occurrence}`;
+	return createHash("sha256").update(key).digest("hex").slice(0, 32);
+}
+
 export function resourceFileSize(file: string): number | null {
 	try {
 		const stats = statSync(file);

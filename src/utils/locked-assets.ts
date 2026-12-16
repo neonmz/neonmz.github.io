@@ -1,9 +1,24 @@
 import {
 	LOCKED_RESOURCE_MARKER,
 	LOCKED_RESOURCE_ROUTE,
+	type LockedAsset,
 	type LockedDocument,
 } from "./locked-asset-format";
 
+interface LockedSessionEntry {
+	path: string;
+	resources: Map<string, LockedAsset>;
+}
+
+export interface LockedSession {
+	session: string;
+	prefix: string;
+	clear: () => void;
+}
+
+const sessions: Map<string, LockedSessionEntry> = new Map();
+let listeningContainer: ServiceWorkerContainer | undefined;
+let windowListenersInstalled = false;
 let clearPrevious: (() => void) | undefined;
 
 function pagePath(): string {
@@ -51,21 +66,87 @@ async function checkWorker(worker: ServiceWorker): Promise<void> {
 	}
 }
 
+function pruneSessions(): void {
+	const current = pagePath();
+	for (const [session, entry] of sessions) {
+		if (entry.path !== current) sessions.delete(session);
+	}
+}
+
+function onSessionLookup(event: MessageEvent): void {
+	const data = event.data;
+	if (
+		event.source !== listeningContainer?.controller ||
+		data?.type !== "locked-resource-lookup"
+	)
+		return;
+	const entry = sessions.get(data.session);
+	if (!entry || entry.path !== pagePath()) return;
+	event.ports[0]?.postMessage(entry.resources.get(data.id) ?? null);
+}
+
+function ensureSessionListener(container: ServiceWorkerContainer): void {
+	if (listeningContainer === container) return;
+	if (listeningContainer) {
+		listeningContainer.removeEventListener("message", onSessionLookup);
+	}
+	listeningContainer = container;
+	container.addEventListener("message", onSessionLookup);
+	if (windowListenersInstalled) return;
+	windowListenersInstalled = true;
+	window.addEventListener("pagehide", () => sessions.clear());
+	document.addEventListener("swup:page:view", pruneSessions);
+}
+
+/**
+ * Register one or more sealed assets for the current page and return the URL
+ * prefix the Service Worker serves them under. The page answers the SW's
+ * `locked-resource-lookup` with the key material, so a session is only usable
+ * while this page stays alive on the same path.
+ */
+export async function createLockedSession(
+	assets: LockedAsset[],
+): Promise<LockedSession> {
+	const container = navigator.serviceWorker;
+	if (!container) throw new Error("Resource worker is unavailable");
+	await checkWorker(await waitForController(container));
+	ensureSessionListener(container);
+	const session = crypto.randomUUID();
+	const path = pagePath();
+	const resources = new Map(assets.map((asset) => [asset.id, asset]));
+	sessions.set(session, { path, resources });
+	let cleared = false;
+	return {
+		session,
+		prefix: `${LOCKED_RESOURCE_ROUTE + session}/`,
+		clear: () => {
+			if (cleared) return;
+			cleared = true;
+			sessions.delete(session);
+		},
+	};
+}
+
+export async function fetchLockedAssetBlob(
+	prefix: string,
+	asset: LockedAsset,
+): Promise<Blob> {
+	const response = await fetch(`${prefix}${asset.id}`, { cache: "no-store" });
+	if (!response.ok) throw new Error("Locked attachment unavailable");
+	return response.blob();
+}
+
 export async function openLockedDocument({
 	html,
 	assets,
 }: LockedDocument): Promise<string> {
 	if (!assets.length || !html.includes(LOCKED_RESOURCE_MARKER))
 		throw new Error("Invalid locked document");
-	const container = navigator.serviceWorker;
-	if (!container) throw new Error("Resource worker is unavailable");
-	await checkWorker(await waitForController(container));
-
+	const lockedSession = await createLockedSession(assets);
+	const prefix = lockedSession.prefix;
 	clearPrevious?.();
-	const session = crypto.randomUUID();
 	const path = pagePath();
 	const resources = new Map(assets.map((asset) => [asset.id, asset]));
-	const prefix = `${LOCKED_RESOURCE_ROUTE + session}/`;
 	const loadError = document.getElementById("locked-root")?.dataset.msgLoad;
 	const downloads = new WeakSet<HTMLAnchorElement>();
 	const observer = new MutationObserver(() => {
@@ -74,11 +155,11 @@ export async function openLockedDocument({
 	});
 
 	function clear(): void {
-		container.removeEventListener("message", onRequest);
 		window.removeEventListener("pagehide", clear);
 		document.removeEventListener("click", onDownload, true);
 		observer.disconnect();
 		resources.clear();
+		lockedSession.clear();
 	}
 
 	function onDownload(event: MouseEvent): void {
@@ -100,9 +181,7 @@ export async function openLockedDocument({
 		// Browser download navigations may bypass a page's service worker.
 		void (async () => {
 			try {
-				const response = await fetch(link.href, { cache: "no-store" });
-				if (!response.ok) throw new Error("Locked attachment unavailable");
-				const blob = await response.blob();
+				const blob = await fetchLockedAssetBlob(prefix, asset);
 				if (pagePath() !== path || !resources.has(asset.id)) return;
 				const url = URL.createObjectURL(blob);
 				const save = document.createElement("a");
@@ -123,28 +202,9 @@ export async function openLockedDocument({
 		})();
 	}
 
-	function onRequest(event: MessageEvent): void {
-		const data = event.data;
-		if (
-			event.source !== container.controller ||
-			data?.type !== "locked-resource-lookup" ||
-			data.session !== session ||
-			pagePath() !== path
-		)
-			return;
-		// The existing non-Swup unlock path rewrites the document. Its new
-		// Window listeners can be installed on the first resource request.
-		window.addEventListener("pagehide", clear, { once: true });
-		event.ports[0]?.postMessage(resources.get(data.id) ?? null);
-	}
-
 	clearPrevious = clear;
-	container.addEventListener("message", onRequest);
 	window.addEventListener("pagehide", clear, { once: true });
 	document.addEventListener("click", onDownload, true);
 	observer.observe(document, { childList: true, subtree: true });
-	return html.replaceAll(
-		LOCKED_RESOURCE_MARKER,
-		`${LOCKED_RESOURCE_ROUTE + session}/`,
-	);
+	return html.replaceAll(LOCKED_RESOURCE_MARKER, prefix);
 }

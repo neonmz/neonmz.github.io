@@ -130,12 +130,13 @@ const payloadUrl = lockedPayloadUrl(hash);
         payload: Parameters<typeof decryptText>[0],
         secret: string,
         raw: boolean,
+        payloadUrl: string,
     ): Promise<string> {
         if (raw) {
             const rawKey = parseRawKey(secret);
             if (rawKey) {
                 try {
-                    return await decryptTextWithRawKey(payload, rawKey);
+                    return await decryptTextWithRawKey(payload, rawKey, payloadUrl);
                 } catch (error) {
                     if (
                         !(error instanceof Error) ||
@@ -147,7 +148,7 @@ const payloadUrl = lockedPayloadUrl(hash);
                 }
             }
         }
-        return decryptText(payload, secret);
+        return decryptText(payload, secret, payloadUrl);
     }
 
     /** placeholder / data-msg-* / 按钮态不属于 data-i18n-key 文本，切语言时手动同步 */
@@ -207,7 +208,7 @@ const payloadUrl = lockedPayloadUrl(hash);
                 const res = await fetch(payloadUrl, { cache: "no-store" });
                 if (!res.ok) throw new Error(`payload ${res.status}`);
                 const payload = (await res.json()) as Parameters<typeof decryptText>[0];
-                const html = await decryptWithSecret(payload, secret, raw);
+                const html = await decryptWithSecret(payload, secret, raw, payloadUrl);
                 if (!/<html/i.test(html)) throw new Error(LOCKED_DECRYPT_ERROR);
                 pendingHtml = html;
                 const swup = (window as unknown as { swup?: SwupLike }).swup;

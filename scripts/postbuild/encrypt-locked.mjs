@@ -4,20 +4,50 @@
 // /locked/<hash>.json, then deletes the temporary source page. The public
 // /posts/<hash>/ page is the generic lock shell Astro already generated.
 //
+// It also seals `::resource{src="./file" password="..."}` declarations that
+// are encrypted independently from their article, reusing the same payload
+// format (/locked/<id>.json), PBKDF2 + AES-GCM envelope and sealed-asset chunks
+// as locked posts.
+//
 // Format must stay in sync with src/utils/locked-crypto.ts:
 // AES-256-GCM, PBKDF2-SHA-256, 250000 iterations, 16-byte salt, 12-byte IV.
+// The JSON payload keeps metadata only; raw ciphertext (with GCM tag) is
+// written next to it as `<name>.bin` (same folder, never base64-encoded).
 
 import {
 	existsSync,
 	mkdirSync,
+	readdirSync,
+	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { readLockedManifest } from "../locked-manifest.mjs";
-import { prepareLockedAssets } from "./locked-assets.mjs";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import {
+	isLockedInlineType,
+	LOCKED_DIRECTORY,
+	lockedMimeType,
+} from "../../src/utils/locked-asset-format.ts";
+import {
+	formatResourceSize,
+	resolveResourceFile,
+	resourceLockId,
+	resourceTypeLabel,
+} from "../../src/utils/resource-assets.ts";
+import {
+	discoverLockedPosts,
+	readLockedManifest,
+} from "../locked-manifest.mjs";
+import { prepareLockedAssets, sealAsset } from "./locked-assets.mjs";
 
 const DIST = resolve(process.argv[2] || "dist");
+const ROOT = process.cwd();
+const CONTENT_ROOT = resolve(ROOT, "src/content");
+const POSTS_ROOT = resolve(ROOT, "src/content/posts");
+const EXTERNAL_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
+const MARKDOWN = /\.mdx?$/i;
+const DIRECTIVE = /^[ \t]{0,3}::resource(?:\[([^\]\n]*)\])?\{([^}\n]*)\}/gm;
+const ATTRIBUTE = /([A-Za-z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s}]+))/g;
 const ITERATIONS = 250_000;
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
@@ -39,7 +69,7 @@ function arrayBuffer(bytes) {
 	);
 }
 
-async function encrypt(html, password, version) {
+async function encrypt(text, password, version) {
 	const salt = globalThis.crypto.getRandomValues(new Uint8Array(SALT_BYTES));
 	const iv = globalThis.crypto.getRandomValues(new Uint8Array(IV_BYTES));
 	const material = await globalThis.crypto.subtle.importKey(
@@ -64,26 +94,147 @@ async function encrypt(html, password, version) {
 	const ciphertext = await globalThis.crypto.subtle.encrypt(
 		{ name: "AES-GCM", iv: arrayBuffer(iv) },
 		key,
-		arrayBuffer(encoder.encode(html)),
+		arrayBuffer(encoder.encode(text)),
 	);
 	return {
-		v: version,
-		algorithm: "aes-256-gcm",
-		kdf: {
-			name: "PBKDF2",
-			hash: "SHA-256",
-			iterations: ITERATIONS,
-			salt: toBase64(salt),
+		payload: {
+			v: version,
+			algorithm: "aes-256-gcm",
+			kdf: {
+				name: "PBKDF2",
+				hash: "SHA-256",
+				iterations: ITERATIONS,
+				salt: toBase64(salt),
+			},
+			iv: toBase64(iv),
 		},
-		iv: toBase64(iv),
-		ciphertext: toBase64(new Uint8Array(ciphertext)),
+		ciphertext: new Uint8Array(ciphertext),
 	};
+}
+
+/** Drop fenced blocks and inline code so documented examples are not scanned. */
+function stripCode(text) {
+	return text
+		.replace(/^([ \t]{0,3})(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[ \t]*$/gm, "")
+		.replace(/`[^`\n]*`/g, "");
+}
+
+function readAttribute(attributes, name) {
+	for (const match of attributes.matchAll(ATTRIBUTE)) {
+		if (match[1] !== name) continue;
+		return (match[2] ?? match[3] ?? match[4] ?? "").trim() || null;
+	}
+	return null;
+}
+
+function* markdownFiles(dir) {
+	for (const item of readdirSync(dir, { withFileTypes: true })) {
+		if (item.name.startsWith(".")) continue;
+		const full = join(dir, item.name);
+		if (item.isDirectory()) yield* markdownFiles(full);
+		else if (MARKDOWN.test(item.name)) yield full;
+	}
+}
+
+const lockedPosts = new Map(
+	discoverLockedPosts().map((post) => [
+		resolve(POSTS_ROOT, post.file),
+		post.password,
+	]),
+);
+
+/**
+ * Seal resources that carry a password different from their article password
+ * (or any password on a public post). They reuse `sealAsset` for chunks and
+ * the locked-post payload format for the encrypted descriptor.
+ */
+async function sealIndependentResources() {
+	let count = 0;
+	for (const file of markdownFiles(CONTENT_ROOT)) {
+		const text = stripCode(readFileSync(file, "utf8"));
+		const postFile = relative(ROOT, file).split(sep).join("/");
+		const postPassword = lockedPosts.get(file);
+		const occurrences = new Map();
+
+		for (const match of text.matchAll(DIRECTIVE)) {
+			const label = match[1]?.trim() || null;
+			const attributes = match[2];
+			const src = readAttribute(attributes, "src");
+			if (!src) continue;
+			const occurrence = occurrences.get(src) ?? 0;
+			occurrences.set(src, occurrence + 1);
+
+			const password = readAttribute(attributes, "password");
+			const independent =
+				!!password && (!postPassword || password !== postPassword);
+			if (!independent) continue;
+
+			if (EXTERNAL_URL.test(src) || src.startsWith("/")) {
+				throw new Error(
+					`[encrypt-locked] 独立加密资源必须使用相对路径：${src}（${postFile}）`,
+				);
+			}
+			const source = resolveResourceFile(src, dirname(file), POSTS_ROOT);
+			if (!source) {
+				throw new Error(
+					`[encrypt-locked] 找不到资源文件 "${src}"（${postFile}）`,
+				);
+			}
+
+			const id = resourceLockId(postFile, src, occurrence);
+			const chunkDir = join(DIST, LOCKED_DIRECTORY.replace(/^\/+/, ""), id);
+			rmSync(chunkDir, { recursive: true, force: true });
+
+			const asset = await sealAsset(DIST, source, basename(source), id);
+			const sourceName = src.split(/[?#]/, 1)[0].split("/").pop() ?? "";
+			const displayName =
+				readAttribute(attributes, "name") ||
+				readAttribute(attributes, "title") ||
+				label ||
+				sourceName;
+			const description =
+				readAttribute(attributes, "description") ??
+				readAttribute(attributes, "desc") ??
+				"";
+			const wantsOpen =
+				String(readAttribute(attributes, "download") ?? "true") === "false";
+			const openable = isLockedInlineType(lockedMimeType(sourceName));
+			const descriptor = {
+				...asset,
+				displayName,
+				description,
+				sizeLabel: formatResourceSize(asset.size),
+				badge: resourceTypeLabel(displayName) || resourceTypeLabel(src) || "",
+				mode: !wantsOpen || !openable ? "download" : "open",
+			};
+
+			// Same v1 payload shape as a plain encrypted post: v1 means the
+			// decrypted text is returned as-is (here a JSON descriptor).
+			const { payload, ciphertext } = await encrypt(
+				JSON.stringify(descriptor),
+				password,
+				1,
+			);
+			const payloadPath = join(
+				DIST,
+				LOCKED_DIRECTORY.replace(/^\/+/, ""),
+				`${id}.json`,
+			);
+			mkdirSync(dirname(payloadPath), { recursive: true });
+			writeFileSync(payloadPath, JSON.stringify(payload));
+			writeFileSync(payloadPath.replace(/\.json$/, ".bin"), ciphertext);
+			count += 1;
+		}
+	}
+	return count;
 }
 
 const entries = readLockedManifest();
 const sourceRoot = join(DIST, "locked-source");
 if (!entries.length && existsSync(sourceRoot)) {
-	throw new Error("[encrypt-locked] temporary pages exist without a locked manifest");
+	throw new Error(
+		"[encrypt-locked] temporary pages exist without a locked manifest",
+	);
 }
 const { pages, prune } = await prepareLockedAssets(DIST, entries);
 for (const entry of entries) {
@@ -103,12 +254,17 @@ for (const entry of entries) {
 
 	const page = pages.get(entry.urlSlug);
 	const html = page.html;
-	const payload = page.assets.length
-		? await encrypt(JSON.stringify({ html, assets: page.assets }), entry.password, 2)
+	const { payload, ciphertext } = page.assets.length
+		? await encrypt(
+				JSON.stringify({ html, assets: page.assets }),
+				entry.password,
+				2,
+			)
 		: await encrypt(html, entry.password, 1);
 	const payloadPath = join(DIST, entry.payload.replace(/^\/+/, ""));
 	mkdirSync(dirname(payloadPath), { recursive: true });
 	writeFileSync(payloadPath, JSON.stringify(payload));
+	writeFileSync(payloadPath.replace(/\.json$/, ".bin"), ciphertext);
 
 	rmSync(dirname(source), { recursive: true, force: true });
 	console.log(
@@ -116,7 +272,10 @@ for (const entry of entries) {
 	);
 }
 
+const independentCount = await sealIndependentResources();
 await prune();
 if (existsSync(sourceRoot))
 	rmSync(sourceRoot, { recursive: true, force: true });
-console.log(`[encrypt-locked] processed ${entries.length} article(s)`);
+console.log(
+	`[encrypt-locked] processed ${entries.length} article(s), sealed ${independentCount} independent resource(s)`,
+);

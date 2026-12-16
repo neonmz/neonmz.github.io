@@ -171,6 +171,7 @@ export const ja: Translation = {
 	[Key.resourceDownload]: "ダウンロード",
 	[Key.resourceOpen]: "開く",
 	[Key.resourceFileType]: "ファイル",
+	[Key.resourceEncrypted]: "暗号化リソース",
 
 	[Key.author]: "作者",
 	[Key.publishedAt]: "公開日",

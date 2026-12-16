@@ -13,15 +13,18 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
-import { LOCKED_RESOURCE_DIRECTORY } from "../../src/utils/locked-asset-format.ts";
+import { LOCKED_DIRECTORY } from "../../src/utils/locked-asset-format.ts";
 import { lockedManifestPaths } from "../locked-manifest.mjs";
 import { readResourceManifest } from "../resource-manifest.mjs";
 
 const DIST = process.argv[2] || "dist";
+// `/locked/` 的密文与分块不进清单，由 SW 的 MANIFEST_ONLY_EXCLUDE_PREFIX
+// 放行后直接回源。
+const SKIP_MANIFEST_PREFIXES = [LOCKED_DIRECTORY];
 const lockedPaths = lockedManifestPaths();
 // `::resource` copies live in /_astro/ under a stable name, so they are kept in
-// the manifest (manifestOnly must not 404 them) but never prefetched/cached:
-// they are downloads, not page assets.
+// the manifest (manifestOnly must not 404 them) but never prefetched: they are
+// downloads, not page assets. Their hashed URL makes on-demand caching safe.
 const resourcePaths = new Set(
 	readResourceManifest().resources.map((entry) => `/${entry.path}`),
 );
@@ -52,19 +55,26 @@ const files = readdirSync(DIST, { recursive: true })
 	.map((f) => f.toString())
 	.filter((f) => !isManifestFile(f) && f !== "sw.js")
 	.filter((f) => !f.startsWith("."))
+	.filter((f) => {
+		const cleanPath = `/${f.split(/[\\/]/).join("/")}`;
+		return !SKIP_MANIFEST_PREFIXES.some((prefix) =>
+			cleanPath.startsWith(prefix),
+		);
+	})
 	.filter((f) => statSync(join(DIST, f)).isFile());
 
 const lines = files.map((f) => {
 	const buf = readFileSync(join(DIST, f));
 	const hash = createHash("md5").update(buf).digest("hex").slice(0, 8);
 	const cleanPath = `/${f.split(/[\\/]/).join("/")}`;
-	// Locked pages/payloads stay in the manifest so manifestOnly does not 404
-	// them, but SW must never prefetch or cache them. Same for ::resource copies.
+	// Locked page shells, ::resource copies and /music/ media stay in the
+	// manifest so manifestOnly does not 404 them, but are never prefetched;
+	// on-demand caching is still allowed (no `nocache`).
 	const pragmas =
 		lockedPaths.has(cleanPath) ||
-		cleanPath.startsWith(LOCKED_RESOURCE_DIRECTORY) ||
-		resourcePaths.has(cleanPath)
-			? ",noprefetch,nocache"
+		resourcePaths.has(cleanPath) ||
+		cleanPath.startsWith("/music/")
+			? ",noprefetch"
 			: "";
 	return `${cleanPath} ${hash}${pragmas}`;
 });

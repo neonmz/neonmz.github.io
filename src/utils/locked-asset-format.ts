@@ -2,7 +2,8 @@ export const LOCKED_CHUNK_BYTES: number = 1024 * 1024;
 export const LOCKED_CHUNK_IV_BYTES: number = 12;
 export const LOCKED_RESOURCE_ROUTE: string = "/_locked-resource/";
 export const LOCKED_RESOURCE_MARKER: string = "/_locked-resource/@SESSION@/";
-export const LOCKED_RESOURCE_DIRECTORY: string = "/locked-assets/";
+/** Single encrypted-output root: payloads (`<hash>.json` + `<hash>.bin`) and sealed asset chunks (`<id>/<n>.bin`). */
+export const LOCKED_DIRECTORY: string = "/locked/";
 
 /**
  * MIME table shared by the sealer, the Service Worker and the `::resource`
@@ -77,7 +78,7 @@ export interface LockedDocument {
 }
 
 export function lockedChunkPath(id: string, index: number): string {
-	return `${LOCKED_RESOURCE_DIRECTORY + id}/${index}.bin`;
+	return `${LOCKED_DIRECTORY}${id}/${index}.bin`;
 }
 
 export function lockedChunkContext(

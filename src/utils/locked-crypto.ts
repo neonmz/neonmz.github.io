@@ -1,4 +1,7 @@
-/** Browser-side decryptor for Astro-prebuilt encrypted articles. */
+/**
+ * Browser-side decryptor for Astro-prebuilt encrypted articles and encrypted
+ * `::resource` descriptors (the latter use the v1 plain-text payload shape).
+ */
 import type { LockedDocument } from "./locked-asset-format";
 import { openLockedDocument } from "./locked-assets";
 
@@ -19,7 +22,6 @@ export interface LockedPayload {
 	algorithm: string;
 	kdf: LockedKdf;
 	iv: string;
-	ciphertext: string;
 }
 
 export interface LockedContent {
@@ -107,15 +109,24 @@ function validatePayload(payload: LockedPayload): void {
 	}
 }
 
+/** Ciphertext lives next to the JSON payload as `<name>.bin`. */
+async function loadCiphertext(payloadUrl: string): Promise<Uint8Array> {
+	const binUrl = payloadUrl.replace(/\.json(?=$|[?#])/, ".bin");
+	const response = await fetch(binUrl, { cache: "no-store" });
+	if (!response.ok) throw new Error("Locked ciphertext unavailable");
+	return new Uint8Array(await response.arrayBuffer());
+}
+
 /** Decrypt to plaintext HTML. The v2 document wrapping stays outside the try. */
 async function decryptHtml(
 	payload: LockedPayload,
 	key: CryptoKey,
+	ciphertext: Uint8Array,
 ): Promise<string> {
 	const plain = await globalThis.crypto.subtle.decrypt(
 		{ name: "AES-GCM", iv: arrayBuffer(fromBase64(payload.iv)) },
 		key,
-		arrayBuffer(fromBase64(payload.ciphertext)),
+		arrayBuffer(ciphertext),
 	);
 	return decoder.decode(plain);
 }
@@ -129,6 +140,7 @@ async function finish(payload: LockedPayload, html: string): Promise<string> {
 export async function decryptText(
 	payload: LockedPayload,
 	password: string,
+	payloadUrl: string,
 ): Promise<string> {
 	validatePayload(payload);
 	if (payload.kdf?.name !== "PBKDF2" || payload.kdf?.hash !== "SHA-256") {
@@ -141,11 +153,12 @@ export async function decryptText(
 		10_000,
 		Math.min(payload.kdf.iterations, 1_000_000),
 	);
+	const ciphertext = await loadCiphertext(payloadUrl);
 	let html: string;
 	try {
 		const salt = fromBase64(payload.kdf.salt);
 		const key = await deriveKey(password, salt, iterations);
-		html = await decryptHtml(payload, key);
+		html = await decryptHtml(payload, key, ciphertext);
 	} catch {
 		throw new Error(LOCKED_DECRYPT_ERROR);
 	}
@@ -156,8 +169,10 @@ export async function decryptText(
 export async function decryptTextWithRawKey(
 	payload: LockedPayload,
 	rawKey: Uint8Array,
+	payloadUrl: string,
 ): Promise<string> {
 	validatePayload(payload);
+	const ciphertext = await loadCiphertext(payloadUrl);
 	let html: string;
 	try {
 		const key = await globalThis.crypto.subtle.importKey(
@@ -167,7 +182,7 @@ export async function decryptTextWithRawKey(
 			false,
 			["decrypt"],
 		);
-		html = await decryptHtml(payload, key);
+		html = await decryptHtml(payload, key, ciphertext);
 	} catch {
 		throw new Error(LOCKED_DECRYPT_ERROR);
 	}

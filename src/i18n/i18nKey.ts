@@ -161,6 +161,7 @@ enum I18nKey {
 	resourceDownload = "resourceDownload",
 	resourceOpen = "resourceOpen",
 	resourceFileType = "resourceFileType",
+	resourceEncrypted = "resourceEncrypted",
 
 	author = "author",
 	publishedAt = "publishedAt",

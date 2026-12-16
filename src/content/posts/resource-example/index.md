@@ -87,6 +87,32 @@ password: my-password
 ::resource{src="./private.zip"}
 ```
 
+## Encrypt a single resource
+
+A public post can encrypt one attachment on its own by adding `password="..."`.
+The file is never copied to `/_astro/`; the card asks for the password, then the
+Service Worker streams the decrypted file. The demo password is `demo-password`:
+
+::resource{src="./encrypted-notes.txt" password="demo-password" description="Encrypted with its own password"}
+
+```markdown
+::resource{src="./encrypted-notes.txt" password="demo-password" description="Encrypted with its own password"}
+```
+
+Add `meta="hidden"` to hide the card's name, description, size and type until
+unlocked — the card shows a generic placeholder, then reveals the real file
+details from the decrypted metadata. The demo password is `demo-password`:
+
+::resource{src="./encrypted-hidden.txt" password="demo-password" meta="hidden" description="Revealed after unlocking"}
+
+```markdown
+::resource{src="./encrypted-hidden.txt" password="demo-password" meta="hidden" description="Revealed after unlocking"}
+```
+
+On an encrypted post, a resource without `password` (or with the same password
+as the post) keeps following the article password; a different `password` makes
+that resource require its own password after the post is unlocked.
+
 ## Quick reference
 
 | Attribute          | Description                                                               |
@@ -95,3 +121,5 @@ password: my-password
 | `name` / `[label]` | Display name, defaults to the file name                                   |
 | `description`      | Second line, shown before the file size                                   |
 | `download="false"` | Render a normal link instead of a download                                |
+| `password`         | Encrypt this file independently with its own password (relative `src` only) |
+| `meta="hidden"`    | With `password`, hide the card's name/description/size/type until unlocked |

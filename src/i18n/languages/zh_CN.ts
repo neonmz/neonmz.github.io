@@ -165,6 +165,7 @@ export const zh_CN: Translation = {
 	[Key.resourceDownload]: "下载",
 	[Key.resourceOpen]: "打开",
 	[Key.resourceFileType]: "文件",
+	[Key.resourceEncrypted]: "加密资源",
 
 	[Key.author]: "作者",
 	[Key.publishedAt]: "发布于",

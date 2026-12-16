@@ -170,6 +170,7 @@ export const vi: Translation = {
 	[Key.resourceDownload]: "Tải xuống",
 	[Key.resourceOpen]: "Mở",
 	[Key.resourceFileType]: "Tệp",
+	[Key.resourceEncrypted]: "Tài nguyên được mã hóa",
 
 	[Key.author]: "Tác giả",
 	[Key.publishedAt]: "Đăng vào lúc",
