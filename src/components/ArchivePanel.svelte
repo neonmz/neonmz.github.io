@@ -1,13 +1,20 @@
 <script lang="ts">
 import { onMount } from "svelte";
 
+import { pickLanguage } from "@i18n/lang-core";
 import I18nKey from "../i18n/i18nKey";
 import { getPostUrlBySlug } from "../utils/url-utils";
 import { language, translate } from "@/i18n/client";
+import { siteConfig } from "@/config";
 
 export let tags: string[] = [];
 export let categories: string[] = [];
 export let sortedPosts: Post[] = [];
+
+interface PostLangVersion {
+	lang: string;
+	title: string;
+}
 
 interface Post {
 	slug: string;
@@ -16,7 +23,25 @@ interface Post {
 		tags: string[];
 		category?: string | null;
 		published: Date;
+		langVersions?: PostLangVersion[];
 	};
+}
+
+/** 按当前语言从多语言版本里取标题，没有对应版本时按 fallback 规则选 */
+function getPostTitle(post: Post, lang: string): string {
+	const versions = post.data.langVersions ?? [];
+	if (versions.length > 0) {
+		const choice = pickLanguage(
+			versions.map((version) => version.lang),
+			lang,
+			{ defaultLang: siteConfig.lang },
+		);
+		const hit = choice
+			? versions.find((version) => version.lang === choice.lang)
+			: undefined;
+		if (hit) return hit.title;
+	}
+	return post.data.title;
 }
 
 interface Group {
@@ -112,7 +137,7 @@ onMount(() => {
             {#each group.posts as post}
                 <a
                         href={getPostUrlBySlug(post.slug)}
-                        aria-label={post.data.title}
+                        aria-label={getPostTitle(post, $language)}
                         class="group btn-plain !block h-10 w-full rounded-lg hover:text-[initial]"
                 >
                     <div class="flex flex-row justify-start items-center h-full">
@@ -139,7 +164,7 @@ onMount(() => {
                      group-hover:translate-x-1 transition-all group-hover:text-[var(--primary)]
                      text-75 pr-8 whitespace-nowrap overflow-ellipsis overflow-hidden"
                         >
-                            {post.data.title}
+                            {getPostTitle(post, $language)}
                         </div>
 
                         <!-- tag list -->
