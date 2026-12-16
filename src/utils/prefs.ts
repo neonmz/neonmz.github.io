@@ -18,7 +18,7 @@ import {
 	setHue,
 	setTheme,
 } from "@utils/setting-utils";
-import { get, writable } from "svelte/store";
+import { get, type Writable, writable } from "svelte/store";
 import { twikooLanguages } from "@/components/twikoo/i18n";
 import { siteConfig } from "@/config";
 import type { CommentLanguagePref, SupportedLanguage } from "@/i18n/client";
@@ -38,7 +38,7 @@ import { DEFAULT_SW_PREFS, type SwPrefs, sanitizeSwPrefs } from "@/types/prefs";
 /** 新选项的存储键；主题色 / 明暗 / 语言仍用原有键 */
 export const PREFS_STORAGE_KEY = "neon:prefs";
 /** 页面侧自动检查更新的默认间隔，与 src/sw/register.ts 的默认值一致 */
-export const SW_SYNC_INTERVAL_MS = 60 * 1000;
+export const SW_SYNC_INTERVAL_MS: number = 60 * 1000;
 
 export interface LocalPrefs {
 	/** 显示随机背景图 */
@@ -131,7 +131,7 @@ export function readPrefs(): Prefs {
 }
 
 /** 全局偏好 store：组件里用 $prefs 订阅 */
-export const prefs = writable<Prefs>(readPrefs());
+export const prefs: Writable<Prefs> = writable<Prefs>(readPrefs());
 
 /* ============================ 写入 ============================ */
 
