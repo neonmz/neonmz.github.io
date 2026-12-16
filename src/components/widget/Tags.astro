@@ -1,6 +1,8 @@
 ---
 
+import { siteConfig } from "../../config";
 import I18nKey from "../../i18n/i18nKey";
+import { translateTaxonomy } from "../../i18n/taxonomy";
 import { i18n } from "../../i18n/translation";
 import { getTagList } from "../../utils/content-utils";
 import { getTagUrl } from "../../utils/url-utils";
@@ -23,8 +25,8 @@ const style = Astro.props.style;
 <WidgetLayout name={i18n(I18nKey.tags)} i18nKey={I18nKey.tags} id="tags" isCollapsed={isCollapsed} collapsedHeight={COLLAPSED_HEIGHT} class={className} style={style}>
     <div class="flex gap-2 flex-wrap">
         {tags.map(t => (
-            <ButtonTag href={getTagUrl(t.name)} label={`View all posts with the ${t.name.trim()} tag`}>
-                {t.name.trim()}
+            <ButtonTag href={getTagUrl(t.name)} label={`View all posts with the ${translateTaxonomy("tag", t.name, siteConfig.lang)} tag`}>
+                <span data-taxonomy-kind="tag" data-taxonomy-key={t.name}>{translateTaxonomy("tag", t.name, siteConfig.lang)}</span>
             </ButtonTag>
         ))}
     </div>

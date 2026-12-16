@@ -27,6 +27,7 @@ import { vi } from "./languages/vi";
 import { zh_CN } from "./languages/zh_CN";
 import { zh_HK } from "./languages/zh_HK";
 import { zh_TW } from "./languages/zh_TW";
+import { translateTaxonomy } from "./taxonomy";
 import type { Translation } from "./translation";
 
 export type { SupportedLanguage };
@@ -218,6 +219,22 @@ export function applyLanguageToDocument(
 	// 列表卡片和文章末尾的前后篇都属于「内容」，跟随内容语言
 	applyPostCardLanguage(root, contentLang);
 	applyPostNavLanguage(root, contentLang);
+	applyTaxonomyLanguage(root, contentLang);
+}
+
+/** 按当前语言更新 tag / category 的显示文本，URL / 筛选键保持原文 */
+export function applyTaxonomyLanguage(
+	root: ParentNode,
+	lang: SupportedLanguage,
+): void {
+	for (const element of root.querySelectorAll<HTMLElement>(
+		"[data-taxonomy-kind][data-taxonomy-key]",
+	)) {
+		const kind = element.dataset.taxonomyKind;
+		const key = element.dataset.taxonomyKey;
+		if ((kind !== "tag" && kind !== "category") || !key) continue;
+		element.textContent = translateTaxonomy(kind, key, lang);
+	}
 }
 
 /**

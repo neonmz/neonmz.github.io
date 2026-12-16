@@ -1,5 +1,7 @@
 ---
+import { siteConfig } from "../../config";
 import I18nKey from "../../i18n/i18nKey";
+import { translateTaxonomy } from "../../i18n/taxonomy";
 import { i18n } from "../../i18n/translation";
 import { getCategoryList } from "../../utils/content-utils";
 import ButtonLink from "../control/ButtonLink.astro";
@@ -27,10 +29,12 @@ const style = Astro.props.style;
         <ButtonLink
             url={c.url}
             badge={String(c.count)}
-            label={`View all posts in the ${c.name.trim()} category`}
+            label={`View all posts in the ${translateTaxonomy("category", c.name, siteConfig.lang)} category`}
             {...(c.I18nKey ? { i18nKey: c.I18nKey }: {})}
         >
-            {c.name.trim()}
+            {c.I18nKey
+                ? c.name.trim()
+                : <span data-taxonomy-kind="category" data-taxonomy-key={c.name}>{translateTaxonomy("category", c.name, siteConfig.lang)}</span>}
         </ButtonLink>
     )}
 </WidgetLayout>

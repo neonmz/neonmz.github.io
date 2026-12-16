@@ -1,0 +1,16 @@
+import type { TaxonomyTable } from "./types";
+
+export const tr: TaxonomyTable = {
+	tag: {
+		demo: "Demo",
+		example: "Örnek",
+		blogging: "Blog",
+		customization: "Özelleştirme",
+		video: "Video",
+		i18n: "i18n",
+	},
+	category: {
+		examples: "Örnekler",
+		guides: "Rehberler",
+	},
+};

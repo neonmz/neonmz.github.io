@@ -2,6 +2,7 @@
 import { onMount } from "svelte";
 
 import { pickLanguage } from "@i18n/lang-core";
+import { translateTaxonomy } from "@i18n/taxonomy";
 import I18nKey from "../i18n/i18nKey";
 import { getPostUrlBySlug } from "../utils/url-utils";
 import { language, translate } from "@/i18n/client";
@@ -58,8 +59,10 @@ function formatDate(date: Date) {
 	return `${month}-${day}`;
 }
 
-function formatTag(tagList: string[]) {
-	return tagList.map((t) => `#${t}`).join(" ");
+function formatTag(tagList: string[], lang: string) {
+	return tagList
+		.map((tag) => `#${translateTaxonomy("tag", tag, lang)}`)
+		.join(" ");
 }
 
 function updateGroups() {
@@ -172,7 +175,7 @@ onMount(() => {
                                 class="hidden md:block md:w-[15%] text-left text-sm transition
                      whitespace-nowrap overflow-ellipsis overflow-hidden text-30"
                         >
-                            {formatTag(post.data.tags)}
+                            {formatTag(post.data.tags, $language)}
                         </div>
                     </div>
                 </a>
