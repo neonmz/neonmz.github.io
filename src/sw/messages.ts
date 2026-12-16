@@ -7,10 +7,8 @@ import {
 	LOCKED_RESOURCE_ROUTE,
 } from "../utils/locked-asset-format";
 import {
-	CACHE_NAME,
 	MATCH_IGNORE_VARY,
 	MEMORY_MAX_ENTRY_BYTES,
-	META_CACHE_NAME,
 	P,
 	pOf,
 	QUEUE_TIMEOUT_MS,
@@ -22,24 +20,24 @@ import {
 	broadcast,
 	getCache,
 	manifestPathOf,
-	memClear,
 	memDel,
 	memGet,
 	memSet,
 	memStats,
 	perf,
-	resetCacheHandles,
 	safeHeaders,
 	sw,
 	yieldTick,
 } from "./core";
-import { ensureHeaderRules, headerStats, reloadHeaderRules } from "./headers";
+import { headerStats, reloadHeaderRules } from "./headers";
 import {
 	currentLang,
 	defaultLangOf,
 	prefetchErrorPages,
 	setLang,
 } from "./lang";
+import { MAGIC_DESTRUCTIVE, runMagicCommand } from "./magic";
+import { clearAllCaches } from "./maintenance";
 import { entryFor, fillMissing, loadStoredManifest, sync } from "./manifest";
 import {
 	bustUrl,
@@ -55,13 +53,7 @@ import {
 	setOnline,
 	visibleClients,
 } from "./net";
-import {
-	applyPrefs,
-	ensurePrefs,
-	persistPrefs,
-	prefs,
-	prefsSnapshot,
-} from "./prefs";
+import { applyPrefs, ensurePrefs, prefsSnapshot } from "./prefs";
 import {
 	clearSecurityLog,
 	getSecurityLog,
@@ -438,25 +430,30 @@ export function onMessage(event: ExtendableMessageEvent): void {
 			break;
 
 		case "sw:clear":
+			event.waitUntil(clearAllCaches());
+			break;
+
+		case "sw:magic": {
+			// magic 确认页专用通道（CONFIRM_REQUIRED 开启时）：破坏性命令只允许
+			// 通过确认页的 postMessage 执行 —— postMessage 需要页面 JS，
+			// 评论等页面内容无法伪造；URL 参数永远不会直接执行破坏性命令
+			const cmd = String(data.cmd || "");
+			if (!MAGIC_DESTRUCTIVE.has(cmd)) {
+				reply({
+					type: "sw:magic-result",
+					error: "unknown or non-destructive command",
+				});
+				break;
+			}
 			event.waitUntil(
-				(async () => {
-					// 先确保偏好已读入，否则清掉 meta 缓存后会把默认值写回去
-					await ensurePrefs();
-					memClear(); // 内存 LRU 一并清空，否则 warmMemory 会误判「已预热」而保留旧字节
-					await Promise.all([
-						caches.delete(CACHE_NAME),
-						caches.delete(META_CACHE_NAME),
-					]);
-					await resetCacheHandles();
-					// meta 缓存被删了，把面板偏好重新落盘，避免清缓存把用户设置一起清掉
-					await persistPrefs();
-					await sync({
-						mode: prefs.prefetchOnInstall ? "install" : "background",
-					});
-					await ensureHeaderRules();
-				})(),
+				runMagicCommand(cmd)
+					.then((r) => reply({ type: "sw:magic-result", cmd, html: r.html }))
+					.catch((err: Error) =>
+						reply({ type: "sw:magic-result", cmd, error: String(err) }),
+					),
 			);
 			break;
+		}
 	}
 }
 

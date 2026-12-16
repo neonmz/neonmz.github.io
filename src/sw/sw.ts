@@ -33,6 +33,7 @@ import { handleManifestMiss, handleSameOrigin } from "./handlers";
 import { ensureHeaderRules } from "./headers";
 import { currentLang, prefetchErrorPages } from "./lang";
 import { serveLockedAsset } from "./locked-assets";
+import { handleMagicUrl, magicCommandOf } from "./magic";
 import { fillMissing, onManifestChange, sync, warmMemory } from "./manifest";
 import { onMessage } from "./messages";
 import { priorityOf } from "./net";
@@ -150,6 +151,12 @@ sw.addEventListener("fetch", (event) => {
 	if (req.method !== "GET") return;
 	if (!/^https?:$/.test(url.protocol)) return;
 	const pathname = url.pathname;
+
+	// —— magic 调试命令路径检测（/_sw/<cmd>）。是否接管由 handleMagicUrl 依据
+	//    请求上下文判定（仅地址栏直输等导航请求；评论区 img / 站内链接点击等
+	//    一律返回 null → 继续下面的正常流程，与普通未知路径无异，得 404）——
+	const magic = magicCommandOf(pathname);
+
 	if (isManifestPath(pathname)) return; // 清单本体（可能有多份）不走缓存策略
 	if (pathname.endsWith("/sw.js")) return;
 	if (req.headers.has("range")) return; // 分片请求（音视频）放行
@@ -184,8 +191,13 @@ sw.addEventListener("fetch", (event) => {
 
 	let p: Promise<Response>;
 	if (url.origin === ORIGIN) {
-		// 顺序：URL 规范化 / 多语言劫持 → 「清单即全部」404 → 正常缓存+网络
+		// 顺序：magic 调试命令 → URL 规范化 / 多语言劫持 → 「清单即全部」404 → 正常缓存+网络
+		// （magic 在最前：清单或缓存损坏时命令仍可达）
 		p = (async () => {
+			if (magic !== null) {
+				const handled = await handleMagicUrl(req, magic);
+				if (handled) return handled;
+			}
 			const routed = await handleRouting(ctx, url, req, dest, acceptHtml);
 			if (routed) return routed;
 			const miss = await handleManifestMiss(

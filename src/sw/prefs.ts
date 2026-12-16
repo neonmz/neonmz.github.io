@@ -86,3 +86,18 @@ export async function applyPrefs(patch: unknown): Promise<SwPrefs> {
 	await persistPrefs();
 	return prefsSnapshot();
 }
+
+/**
+ * 把运行时偏好重置为构建期默认值：删除 meta 缓存里的持久化副本，
+ * 并将内存对象复位。用于偏好被面板调乱后的恢复（magic URL /_sw/reset）。
+ */
+export async function resetPrefs(): Promise<SwPrefs> {
+	try {
+		const meta = await caches.open(META_CACHE_NAME);
+		await meta.delete(PREFS_KEY);
+	} catch {
+		/* meta 缓存不可用时仅复位内存 */
+	}
+	Object.assign(prefs, DEFAULT_SW_PREFS);
+	return prefsSnapshot();
+}
