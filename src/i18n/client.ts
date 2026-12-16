@@ -11,6 +11,7 @@ import {
 	canonicalLang,
 	languageLabel,
 	pickLanguage,
+	resolveLanguageTag,
 	type SupportedLanguage,
 	sameLang,
 	supportedLanguages,
@@ -83,13 +84,48 @@ export function normalizeLanguage(lang: unknown): SupportedLanguage {
 	return siteConfig.lang;
 }
 
+function readStoredLanguage(): SupportedLanguage | null {
+	try {
+		const stored = localStorage.getItem("language");
+		return isSupportedLanguage(stored) ? stored : null;
+	} catch {
+		return null;
+	}
+}
+
+function detectBrowserLanguage(): SupportedLanguage | null {
+	if (typeof navigator === "undefined") return null;
+	const languages =
+		Array.isArray(navigator.languages) && navigator.languages.length > 0
+			? navigator.languages
+			: navigator.language
+				? [navigator.language]
+				: [];
+
+	for (const tag of languages) {
+		const matched = resolveLanguageTag(tag);
+		if (matched) return matched;
+	}
+	return null;
+}
+
 function getInitialLanguage(): SupportedLanguage {
 	if (typeof window === "undefined") {
 		return siteConfig.lang;
 	}
 
-	const stored = localStorage.getItem("language");
-	return isSupportedLanguage(stored) ? stored : siteConfig.lang;
+	const stored = readStoredLanguage();
+	if (stored) return stored;
+
+	// localStorage 未设置（或值无效）：遍历浏览器语言列表，选第一个支持的语言并写回；
+	// 一个都不支持时回退 siteConfig.lang。
+	const detected = detectBrowserLanguage() ?? siteConfig.lang;
+	try {
+		localStorage.setItem("language", detected);
+	} catch {
+		/* 隐私模式 / 配额不足：仅本次会话生效 */
+	}
+	return detected;
 }
 
 export function getCurrentLanguage(): SupportedLanguage {

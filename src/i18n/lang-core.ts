@@ -128,6 +128,68 @@ export function pickLanguage(
 	};
 }
 
+/** 非中文语言：语言子标签 → 站点支持的语言代码 */
+const SIMPLE_LANGUAGE_TAGS: Record<string, SupportedLanguage> = {
+	en: "en",
+	ja: "ja",
+	ko: "ko",
+	es: "es",
+	th: "th",
+	vi: "vi",
+	tr: "tr",
+	id: "id",
+	// 旧版印尼语代码（兼容旧系统）
+	in: "id",
+};
+
+/** 中文地区子标签 → 站点支持的中文变体 */
+const CHINESE_REGIONS: Record<string, SupportedLanguage> = {
+	cn: "zh_CN",
+	sg: "zh_CN",
+	my: "zh_CN",
+	tw: "zh_TW",
+	hk: "zh_HK",
+	mo: "zh_HK",
+};
+
+/**
+ * 把浏览器 / 系统给出的 BCP 47 语言标签映射到站点支持的语言。
+ * 无法识别时返回 null，由调用方决定是否继续遍历或回退站点默认语言。
+ *
+ * 中文标签按「脚本优先、地区其次」解析：
+ *   zh-CN / zh-Hans / zh-Hans-CN / zh-SG → zh_CN
+ *   zh-TW / zh-Hant / zh-Hant-TW        → zh_TW
+ *   zh-HK / zh-MO / zh-Hant-HK          → zh_HK
+ */
+export function resolveLanguageTag(tag: string): SupportedLanguage | null {
+	const canon = canonicalLang(tag);
+	if (!canon) return null;
+
+	const parts = canon.split("-");
+	const language = parts[0];
+	if (language !== "zh") {
+		return SIMPLE_LANGUAGE_TAGS[language] ?? null;
+	}
+
+	let script = "";
+	let region = "";
+	for (const part of parts.slice(1)) {
+		// 遇到单字母 singleton（如 -u-ca-gregory）后不再解析扩展子标签
+		if (part.length === 1) break;
+		if (part === "hans" || part === "hant") {
+			script = part;
+		} else if (/^(?:[a-z]{2}|\d{3})$/.test(part)) {
+			region = part;
+		}
+	}
+
+	if (script === "hans") return "zh_CN";
+	if (script === "hant") {
+		return region === "hk" || region === "mo" ? "zh_HK" : "zh_TW";
+	}
+	return CHINESE_REGIONS[region] ?? "zh_CN";
+}
+
 /** 语言代码 → 展示名；未知语言原样返回 */
 export function languageLabel(code: string): string {
 	const canon = canonicalLang(code);
