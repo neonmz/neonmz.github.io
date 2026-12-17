@@ -1,0 +1,10 @@
+Sealed resource demo file.
+
+This plain-text file lives next to an encrypted article. The build seals it
+into the article's encrypted payload, so it is never published to dist:
+after the article is unlocked, the Service Worker serves the decrypted
+bytes, and the resource card's "View contents" action renders it inline
+through Expressive Code.
+
+If you can read this inside the article, the whole sealed round-trip works:
+seal → unlock → session URL → inline preview.

@@ -1,0 +1,10 @@
+PRIVATE KEYS — demo resource with its own password
+
+This ::resource declares password="demo-resource-password", which differs
+from the article password ("a-strong-password"). Even after the article is
+unlocked, this file stays sealed behind its own password: unlocking it
+reveals a second password prompt on the card, and only then the inline
+preview and download become available.
+
+source-key-1: 9f2c-a41b-77e0
+source-key-2: c05d-3b8a-1129
