@@ -197,7 +197,7 @@ To trigger a rebuild from a content repo, copy [`scripts/ci/notify-content-consu
 
 The notify workflow picks the event based on the content repo's visibility:
 
-- **Public content repo** (`github.event.repository.private == false`): dispatches event type `content-update` (override with variable `PUBLIC_EVENT_TYPE`) with a detailed `client_payload`: `repository`, `url`, `ref`, `sha`, `pusher`, `compare`, `head_commit`, `commits`, and `changed` (`added`/`modified`/`removed` files).
+- **Public content repo** (`github.event.repository.private == false`): dispatches event type `content-update` (override with variable `PUBLIC_EVENT_TYPE`) with a detailed `client_payload`: `event`, `visibility`, `rope_id`, `repository`, `url`, `ref`, `sha`, `pusher`, `compare`, and `changes` (`head_commit`, `commits`, `changed` with `added`/`modified`/`removed` files). GitHub limits `client_payload` to 10 top-level properties, so the change details are nested under `changes`.
 - **Private content repo**: dispatches the default fixed event `locked-posts-update` (override with variable `PRIVATE_EVENT_TYPE`) with a minimal payload `{ event, visibility, rope_id, ref, sha }`.
 
 `rope_id` is resolved from `env.ROPE_ID` (repository variable `ROPE_ID`) first, falling back to the `id` in `.rope.json` / `.rope/*.json`; it is then sha256-hashed and truncated to 8 hex chars, so the raw id never appears in the payload or logs.
