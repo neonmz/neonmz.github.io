@@ -171,6 +171,10 @@ export const id: Translation = {
 	[Key.resourceOpen]: "Buka",
 	[Key.resourceFileType]: "Berkas",
 	[Key.resourceEncrypted]: "Sumber daya terenkripsi",
+	[Key.resourcePreview]: "Lihat isi",
+	[Key.resourceCollapse]: "Tutup",
+	[Key.resourcePreviewLoading]: "Memuat pratinjau…",
+	[Key.resourcePreviewFailed]: "Gagal memuat pratinjau",
 
 	[Key.author]: "Penulis",
 	[Key.publishedAt]: "Diterbitkan pada",

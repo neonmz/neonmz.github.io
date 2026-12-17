@@ -33,6 +33,39 @@ a short hint. The file size is detected at build time:
 ::resource[Sample dataset]{src="./sample-data.json" description="A tiny JSON file used by the demo"}
 ```
 
+## Preview content inline
+
+Text-like files (code, JSON, Markdown, configs…) get a second **View contents**
+action. Clicking it expands the file inline — code files are highlighted by
+Expressive Code, and the content is fetched lazily on first expand. Browser-native
+media (images, video, audio) preview inline too:
+
+::resource[Fibonacci demo]{src="./snippet.ts" description="TypeScript source, rendered inline"}
+
+```markdown
+::resource[Fibonacci demo]{src="./snippet.ts" description="TypeScript source, rendered inline"}
+```
+
+Use `preview="false"` to hide the inline preview for a supported file:
+
+::resource{src="./sample-data.json" preview="false" description="JSON, preview disabled"}
+
+```markdown
+::resource{src="./sample-data.json" preview="false" description="JSON, preview disabled"}
+```
+
+Encrypted resources offer the same preview **after unlocking** — the demo
+password is `demo-password`:
+
+::resource{src="./encrypted-notes.txt" password="demo-password" description="Text preview available after unlocking"}
+
+```markdown
+::resource{src="./encrypted-notes.txt" password="demo-password" description="Text preview available after unlocking"}
+```
+
+Non-previewable binaries (archives and other opaque formats) only offer
+download/open.
+
 ## Images work too
 
 Point `src` at an image and the card still behaves like a download — the saved
@@ -121,5 +154,6 @@ that resource require its own password after the post is unlocked.
 | `name` / `[label]` | Display name, defaults to the file name                                   |
 | `description`      | Second line, shown before the file size                                   |
 | `download="false"` | Render a normal link instead of a download                                |
+| `preview="false"`  | Hide the inline text preview offered to text-like files                   |
 | `password`         | Encrypt this file independently with its own password (relative `src` only) |
 | `meta="hidden"`    | With `password`, hide the card's name/description/size/type until unlocked |

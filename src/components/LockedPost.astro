@@ -64,6 +64,30 @@ const payloadUrl = lockedPayloadUrl(hash);
         };
     }
 
+    interface SwupReady extends SwupLike {
+        navigate: NonNullable<SwupLike["navigate"]>;
+    }
+
+    /**
+     * 轮询等待 swup 就绪（@swup/astro 默认 loadOnIdle=true，首屏时
+     * window.swup 尚未挂载，且不派发 swup:enable 事件）。
+     * 超时返回 null，调用方据此报错而不是退回 document.write。
+     * 注意：返回的是 window.swup 原对象（不能直接解构方法），否则
+     * navigate() 调用时 this 丢失，swup 内部访问 this.options 会抛错。
+     */
+    function waitForSwup(timeoutMs = 8000): Promise<SwupReady | null> {
+        return new Promise((resolve) => {
+            const check = () => {
+                const swup = (window as unknown as { swup?: SwupReady }).swup;
+                if (swup?.navigate) return resolve(swup);
+                if (Date.now() - start >= timeoutMs) return resolve(null);
+                setTimeout(check, 50);
+            };
+            const start = Date.now();
+            check();
+        });
+    }
+
     /** URL 凭据参数，按优先级排列；_key 按「算法原始 key」优先尝试 */
     const SECRET_PARAMS = ["_key", "pwd", "password"] as const;
     const UNLOCK_MARKERS = ["unlock", "_unlock"] as const;
@@ -89,12 +113,12 @@ const payloadUrl = lockedPayloadUrl(hash);
     }
 
     /** swup hook 只注册一次：反复进出解锁页时 root 是新元素，不能跟着重复注册 */
-    function attachSwupHook(): void {
+    function attachSwupHook(swup?: SwupLike): void {
         if (swupHookAttached) return;
-        const swup = (window as unknown as { swup?: SwupLike }).swup;
-        if (!swup?.hooks) return;
+        const instance = swup ?? (window as unknown as { swup?: SwupLike }).swup;
+        if (!instance?.hooks) return;
         swupHookAttached = true;
-        swup.hooks.on("content:replace", injectPending);
+        instance.hooks.on("content:replace", injectPending);
     }
 
     /**
@@ -211,17 +235,24 @@ const payloadUrl = lockedPayloadUrl(hash);
                 const html = await decryptWithSecret(payload, secret, raw, payloadUrl);
                 if (!/<html/i.test(html)) throw new Error(LOCKED_DECRYPT_ERROR);
                 pendingHtml = html;
-                const swup = (window as unknown as { swup?: SwupLike }).swup;
-                if (swup?.navigate) {
-                    swup.navigate(nextUnlockUrl(), {
-                        history: "replace",
-                        cache: { read: false, write: false },
-                    });
-                } else {
-                    document.open();
-                    document.write(html);
-                    document.close();
-                }
+
+                // URL 凭据 (?pwd/_key) 首屏自动解锁时，@swup/astro 默认
+                // loadOnIdle=true，swup 要等浏览器 idle 才初始化并挂到 window。
+                // 此时必须等 swup 就绪后走 swup 导航（与手动输入密码完全一致），
+                // 不能用 document.open/write/close：整篇替换文档会摧毁其他
+                // 模块挂在 document 上的事件委托，且 module 因缓存不再重跑，
+                // 表现为解锁后「查看内容」等按钮点击无响应。
+                // 注意：@swup/astro 不派发 swup:enable，只有 astro:page-load，
+                // 因此用轮询等待 window.swup（首屏通常几帧内就绪）。
+                const swup = await waitForSwup();
+                if (!swup) throw new Error("swup not ready");
+                // swup 首次就绪时立刻注册 content:replace hook——首屏自动解锁
+                // 走不到脚本末尾的 attachSwupHook（那时 swup 还没挂载）。
+                attachSwupHook(swup);
+                swup.navigate(nextUnlockUrl(), {
+                    history: "replace",
+                    cache: { read: false, write: false },
+                });
             })()
                 .catch((error: unknown) => {
                     if (
@@ -260,6 +291,6 @@ const payloadUrl = lockedPayloadUrl(hash);
     initLockedPage();
     document.addEventListener("i18n:change", syncRuntimeText);
     document.addEventListener("swup:page:view", initLockedPage);
-    document.addEventListener("swup:enable", attachSwupHook);
+    document.addEventListener("swup:enable", () => attachSwupHook());
     attachSwupHook();
 </script>

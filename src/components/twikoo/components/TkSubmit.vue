@@ -132,6 +132,7 @@ import {
 	renderLinks,
 	renderMath,
 	sanitizeHtml,
+	shouldRenderCode,
 	t,
 } from "../utils";
 import { call, getAppState, getErrorMessage, TwikooError } from "../utils/api";
@@ -683,7 +684,7 @@ function updatePreview(): void {
 		if (!el) return;
 		renderLinks(el);
 		renderMath(el, getAppState().options.katex);
-		if (props.config.HIGHLIGHT === "true") {
+		if (shouldRenderCode(props.config.HIGHLIGHT)) {
 			renderCode(
 				el,
 				props.config.HIGHLIGHT_THEME,

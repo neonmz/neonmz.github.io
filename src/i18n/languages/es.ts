@@ -174,6 +174,10 @@ export const es: Translation = {
 	[Key.resourceOpen]: "Abrir",
 	[Key.resourceFileType]: "Archivo",
 	[Key.resourceEncrypted]: "Recurso cifrado",
+	[Key.resourcePreview]: "Ver contenido",
+	[Key.resourceCollapse]: "Contraer",
+	[Key.resourcePreviewLoading]: "Cargando vista previa…",
+	[Key.resourcePreviewFailed]: "Error al cargar la vista previa",
 
 	[Key.author]: "Autor",
 	[Key.publishedAt]: "Publicado el",

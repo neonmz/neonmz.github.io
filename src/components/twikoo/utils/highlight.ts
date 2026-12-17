@@ -139,6 +139,19 @@ function loadCss(theme: string, prismCdn: string): void {
 }
 
 /**
+ * 是否需要渲染代码块。
+ *
+ * 站点级自定义渲染器（codeRenderer）存在时恒真——它就是评论区的高亮机制，
+ * 不受面向 Prism 的 HIGHLIGHT 开关约束；否则沿用 1.x 的 HIGHLIGHT 配置。
+ * @param config `HIGHLIGHT` 配置值
+ * @returns 是否渲染
+ */
+export function shouldRenderCode(config?: unknown): boolean {
+	if (typeof getAppState().options.codeRenderer === "function") return true;
+	return config === "true";
+}
+
+/**
  * 对容器内的代码块做语法高亮（1.x `renderCode` 等价入口）。
  *
  * 内部改为异步（Prism 按需 `import`），对外仍是「调用即生效」的 fire-and-forget：
@@ -153,6 +166,15 @@ export function renderCode(
 	plugins?: string,
 ): void {
 	if (!el) return;
+	// 站点级自定义渲染器扩展点（如主站 Expressive Code 接管评论区代码块）：
+	// 设置后完全替代 Prism 流程，HIGHLIGHT_THEME / HIGHLIGHT_PLUGIN 不再生效。
+	const custom = getAppState().options.codeRenderer;
+	if (typeof custom === "function") {
+		void Promise.resolve(custom(el)).catch((e: unknown) =>
+			logger.warn("自定义代码渲染器执行失败", e),
+		);
+		return;
+	}
 	// 未配置主题/插件时仍需高亮（1.x 行为：主题只影响样式表，不影响高亮本身）
 	prismPromise =
 		prismPromise ??

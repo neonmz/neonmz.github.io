@@ -28,6 +28,15 @@
  * The rendered anchor is a plain `<a href download>`, which is what the SW
  * sealer looks for (`a[href]` + `download` → download mode), and it carries
  * `data-no-swup` so the SPA router does not try to intercept the download.
+ *
+ * Inline preview: text files (rendered through Expressive Code) and
+ * browser-native media (img/video/audio) additionally render a "view contents"
+ * button plus an empty panel. On first expand, the client
+ * (src/utils/resource-preview.ts) fetches/inserts the content with a loading
+ * animation. Local files are gated at build time by extension and (for text)
+ * size. Encrypted resources emit a hidden preview section that
+ * resource-unlock.ts reveals with the session URL after unlocking;
+ * `preview="false"` opts out entirely.
  */
 import { dirname, resolve, sep } from "node:path";
 import { h } from "hastscript";
@@ -51,6 +60,11 @@ import {
 	resourceSourcePath,
 	resourceTypeLabel,
 } from "../utils/resource-assets.ts";
+import {
+	RESOURCE_PREVIEW_MAX_BYTES,
+	resourceLanguageFor,
+	resourcePreviewKind,
+} from "../utils/resource-text.ts";
 
 const EXTERNAL_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
 const POSTS_ROOT = resolve(process.cwd(), "src/content/posts");
@@ -61,6 +75,9 @@ const ICONS = {
 		"M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z",
 	open: "M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h280v80H200v560h560v-280h80v280q0 33-23.5 56.5T760-120H200Zm188-212-56-56 372-372H560v-80h280v280h-80v-144L388-332Z",
 	lock: "M240-640h360v-80q0-75-52.5-127.5T420-900q-75 0-127.5 52.5T240-720v80Zm-80 480q-33 0-56.5-23.5T80-240v-360q0-33 23.5-56.5T160-680h40v-80q0-116 82-198t198-82q116 0 198 82t82 198v80h40q33 0 56.5 23.5T880-600v360q0 33-23.5 56.5T800-160H160Zm320-280q33 0 56.5-23.5T520-520q0-33-23.5-56.5T440-600q-33 0-56.5 23.5T360-520q0 33 23.5 56.5T440-480Z",
+	expand: "M480-313 287-506l51-51 142 142 142-142 51 51-193 193Z",
+	spinner:
+		"M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763l56 57q-44 44-68.5 102.5T160-480q0 133 93.5 226.5T480-160q133 0 226.5-93.5T800-480q0-65-24.5-123.5T707-706l57-57q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z",
 };
 
 /** Mirrors `discoverLockedPosts()`: an algorithm plus a password means encrypted. */
@@ -81,6 +98,11 @@ function readAttribute(value) {
 	return typeof value === "string" && value.trim().length > 0
 		? value.trim()
 		: null;
+}
+
+/** 本地文件的预览体积门槛（外部资源体积未知，由浏览器端拉取时兜底截断）。 */
+function isPreviewableSize(size) {
+	return size !== null && size > 0 && size <= RESOURCE_PREVIEW_MAX_BYTES;
 }
 
 function readLabel(node) {
@@ -178,6 +200,108 @@ function resolveTarget({ src, directory, locked, dev, base }) {
 	};
 }
 
+/**
+ * 构建内联预览行（展开按钮 + 加载态 + 内容面板）。
+ *
+ * 面板初始为空：文本由浏览器端 resource-preview.ts 点击时拉取，代码文件
+ * 用主站 Expressive Code 渲染（见 src/utils/ec-render.ts）。
+ */
+function buildPreviewSection({ href, kind, language, labels, mode }) {
+	// mode：
+	// - "inline"：公开/外链，href 直接写在按钮属性上，行直接可见；
+	// - "anchor"：加密整篇文章的卡片——sealer 不会重写 data-* 属性，按钮不带
+	//   href，点击时回退读卡片主 <a>（sealer 会把它重写为会话地址），行可见；
+	// - "unlock"：独立加密卡片——会话地址解锁后才存在，行隐藏，解锁后由
+	//   resource-unlock.ts 填入 href 并显示。
+	const buttonProperties = {
+		type: "button",
+		class:
+			"flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[var(--primary)] transition hover:opacity-80",
+		// 统一委托标记（resource-preview.ts 的事件委托用）；
+		// data-resource-preview / -locked 由 mode 决定，见下
+		"data-resource-preview-button": "",
+		"data-resource-kind": kind,
+		...(language ? { "data-resource-language": language } : {}),
+		"aria-expanded": "false",
+		...(mode === "inline"
+			? { "data-resource-preview": href }
+			: mode === "unlock"
+				? { "data-resource-preview-locked": "" }
+				: {}),
+	};
+	const rowHidden = mode === "unlock";
+	return [
+		h(
+			"div",
+			{
+				class: `flex items-center border-t border-black/5 px-3 py-2 dark:border-white/10${rowHidden ? " hidden" : ""}`,
+				...(rowHidden ? { "data-resource-preview-row": "" } : {}),
+			},
+			[
+				h("button", buttonProperties, [
+					h(
+						"svg",
+						{
+							class:
+								"resource-preview-chevron h-4 w-4 shrink-0 fill-current transition-transform",
+							viewBox: "0 -960 960 960",
+							"aria-hidden": "true",
+						},
+						[h("path", { d: ICONS.expand })],
+					),
+					h(
+						"span",
+						{
+							"data-resource-preview-label": "",
+							"data-i18n-key": I18nKey.resourcePreview,
+						},
+						labels.preview,
+					),
+				]),
+			],
+		),
+		h(
+			"div",
+			{
+				class: "hidden border-t border-black/5 dark:border-white/10",
+				"data-resource-panel": "",
+			},
+			[
+				h(
+					"div",
+					{
+						class:
+							"hidden items-center justify-center gap-2 px-3 py-6 text-sm text-black/50 dark:text-white/50",
+						"data-resource-loading": "",
+					},
+					[
+						h(
+							"svg",
+							{
+								class: "h-4 w-4 shrink-0 animate-spin",
+								viewBox: "0 -960 960 960",
+								"aria-hidden": "true",
+							},
+							[h("path", { d: ICONS.spinner })],
+						),
+						h("span", {}, labels.loading),
+					],
+				),
+				h("div", {
+					class:
+						"hidden px-3 py-3 text-sm text-red-500/90 dark:text-red-400/90",
+					role: "alert",
+					"data-resource-error": "",
+				}),
+				h("div", {
+					class: kind === "text" ? "px-1 pb-1" : "px-3 py-3",
+					"data-resource-content": "",
+				}),
+			],
+		),
+	];
+}
+
 function buildCard({
 	href,
 	name,
@@ -187,6 +311,7 @@ function buildCard({
 	download,
 	labels,
 	external,
+	preview,
 }) {
 	const lines = [
 		h(
@@ -215,7 +340,11 @@ function buildCard({
 
 	return h(
 		"div",
-		{ class: "card-base not-prose my-4", "data-pagefind-ignore": true },
+		{
+			class: "card-base not-prose my-4",
+			"data-pagefind-ignore": true,
+			...(preview ? { "data-resource-card": "" } : {}),
+		},
 		[
 			h(
 				"a",
@@ -259,6 +388,15 @@ function buildCard({
 					),
 				],
 			),
+			...(preview
+				? buildPreviewSection({
+						href: preview.href,
+						kind: preview.kind,
+						language: preview.language,
+						mode: preview.mode,
+						labels,
+					})
+				: []),
 		],
 	);
 }
@@ -272,6 +410,7 @@ function buildLockedCard({
 	mode,
 	hiddenMeta,
 	labels,
+	preview,
 }) {
 	const lines = [
 		h(
@@ -303,6 +442,7 @@ function buildLockedCard({
 		"data-pagefind-ignore": true,
 		"data-locked-resource": "",
 		"data-resource-id": id,
+		...(preview ? { "data-resource-card": "" } : {}),
 		...(hiddenMeta
 			? { "data-meta-hidden": "true" }
 			: { "data-file-name": fileName, "data-mode": mode }),
@@ -394,6 +534,17 @@ function buildLockedCard({
 			role: "alert",
 			"data-locked-resource-error": "",
 		}),
+		...(preview
+			? buildPreviewSection({
+					// 解锁前会话地址不存在：按钮行整体隐藏，解锁后由
+					// resource-unlock.ts 填入 href 并显示
+					href: null,
+					kind: preview.kind,
+					language: preview.language,
+					labels,
+					mode: "unlock",
+				})
+			: []),
 	]);
 }
 
@@ -417,6 +568,10 @@ export function remarkResource(options = {}) {
 			encrypted: translate(I18nKey.resourceEncrypted, lang),
 			unlock: translate(I18nKey.lockedUnlock, lang),
 			password: translate(I18nKey.lockedPassword, lang),
+			preview: translate(I18nKey.resourcePreview, lang),
+			collapse: translate(I18nKey.resourceCollapse, lang),
+			loading: translate(I18nKey.resourcePreviewLoading, lang),
+			failed: translate(I18nKey.resourcePreviewFailed, lang),
 		};
 		const directory = markdownDirectory(file);
 		const occurrences = new Map();
@@ -446,8 +601,20 @@ export function remarkResource(options = {}) {
 			// resources only inline-safe types can be opened — the SW refuses to
 			// render anything else — so the rest degrades to a download.
 			const wantsOpen = String(attributes.download ?? "true") === "false";
+			// `preview="false"` opts out of the inline text preview.
+			const wantsPreview =
+				String(attributes.preview ?? "true") !== "false" &&
+				readAttribute(attributes.preview)?.toLowerCase() !== "false";
 			const badge =
 				resourceTypeLabel(name) || resourceTypeLabel(src) || labels.file;
+
+			// 内联预览：文本（EC 渲染）或浏览器原生支持的媒体（img/video/audio）。
+			// 点击后由浏览器端 resource-preview.ts 拉取/插入。
+			const previewKind = resourcePreviewKind(sourceName);
+			const previewAllowed = (size) =>
+				wantsPreview &&
+				previewKind !== null &&
+				(previewKind !== "text" || isPreviewableSize(size));
 
 			// A resource password different from the article password (or any
 			// password on a public post) seals the file with its own envelope.
@@ -496,6 +663,13 @@ export function remarkResource(options = {}) {
 					mode: download ? "download" : "open",
 					hiddenMeta,
 					labels,
+					preview: previewAllowed(size)
+						? {
+								href: null,
+								kind: previewKind,
+								language: resourceLanguageFor(sourceName) ?? "",
+							}
+						: null,
 				});
 			} else {
 				const target = resolveTarget({
@@ -511,6 +685,10 @@ export function remarkResource(options = {}) {
 				const size =
 					target.size === null ? null : formatResourceSize(target.size);
 				const meta = [description, size].filter(Boolean).join(" · ");
+				// 加密整篇文章的资源：href 是封存路径，文章解锁后 SW 才会解密
+				// 返回内容——但解锁前页面只有密码门，卡片根本不可见，因此
+				// 解锁后预览直接可用，无需特殊处理。
+				const previewAllowedForTarget = previewAllowed(target.size);
 				card = buildCard({
 					href: target.href,
 					name,
@@ -521,6 +699,14 @@ export function remarkResource(options = {}) {
 					download,
 					labels,
 					external: target.external,
+					preview: previewAllowedForTarget
+						? {
+								href: target.href,
+								kind: previewKind,
+								language: resourceLanguageFor(sourceName) ?? "",
+								mode: locked ? "anchor" : "inline",
+							}
+						: null,
 				});
 			}
 

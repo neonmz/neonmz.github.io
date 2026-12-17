@@ -170,6 +170,10 @@ export const ko: Translation = {
 	[Key.resourceOpen]: "열기",
 	[Key.resourceFileType]: "파일",
 	[Key.resourceEncrypted]: "암호화된 리소스",
+	[Key.resourcePreview]: "내용 보기",
+	[Key.resourceCollapse]: "접기",
+	[Key.resourcePreviewLoading]: "미리보기 불러오는 중…",
+	[Key.resourcePreviewFailed]: "미리보기를 불러오지 못했습니다",
 
 	[Key.author]: "저자",
 	[Key.publishedAt]: "게시일",

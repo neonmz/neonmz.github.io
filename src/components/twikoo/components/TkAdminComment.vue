@@ -172,6 +172,7 @@ import {
 	renderLinks,
 	renderMath,
 	sanitizeHtml,
+	shouldRenderCode,
 	t,
 	timeago,
 } from "../utils";
@@ -531,7 +532,7 @@ function applyRendering(el: HTMLElement | null | undefined): void {
 	// 会改写 Vue 管理的 v-for 锚点，列表重渲染时块级 diff 取到脱离 DOM 的锚点而崩溃。
 	for (const content of el.querySelectorAll<HTMLElement>(".tk-content")) {
 		renderMath(content, getAppState().options.katex);
-		if (serverConfig.HIGHLIGHT === "true") {
+		if (shouldRenderCode(serverConfig.HIGHLIGHT)) {
 			renderCode(
 				content,
 				serverConfig.HIGHLIGHT_THEME as string,

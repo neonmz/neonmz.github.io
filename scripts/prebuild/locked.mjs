@@ -6,13 +6,13 @@
 // src/content/posts is emptied before content repos are expected to populate it.
 
 import { rmSync } from "node:fs";
-import { imageOutputsPath } from "./locked-image-outputs.mjs";
+import { imageOutputsPath } from "../locked-image-outputs.mjs";
 import {
 	clearLockedManifest,
 	discoverLockedPosts,
 	writeLockedManifest,
-} from "./locked-manifest.mjs";
-import { clearResourceManifest } from "./resource-manifest.mjs";
+} from "../locked-manifest.mjs";
+import { clearResourceManifest } from "../resource-manifest.mjs";
 
 clearLockedManifest();
 clearResourceManifest();

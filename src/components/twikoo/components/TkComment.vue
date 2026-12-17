@@ -171,6 +171,7 @@ import {
 	renderLinks,
 	renderMath,
 	sanitizeHtml,
+	shouldRenderCode,
 	t,
 	timeago,
 } from "../utils";
@@ -566,7 +567,7 @@ function applyContentRendering(): void {
 	if (!el) return;
 	renderLinks(el);
 	renderMath(el, getAppState().options.katex);
-	if (props.config.HIGHLIGHT === "true") {
+	if (shouldRenderCode(props.config.HIGHLIGHT)) {
 		renderCode(el, props.config.HIGHLIGHT_THEME, props.config.HIGHLIGHT_PLUGIN);
 	}
 }

@@ -171,6 +171,10 @@ export const vi: Translation = {
 	[Key.resourceOpen]: "Mở",
 	[Key.resourceFileType]: "Tệp",
 	[Key.resourceEncrypted]: "Tài nguyên được mã hóa",
+	[Key.resourcePreview]: "Xem nội dung",
+	[Key.resourceCollapse]: "Thu gọn",
+	[Key.resourcePreviewLoading]: "Đang tải bản xem trước…",
+	[Key.resourcePreviewFailed]: "Không thể tải bản xem trước",
 
 	[Key.author]: "Tác giả",
 	[Key.publishedAt]: "Đăng vào lúc",

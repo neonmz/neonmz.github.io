@@ -167,6 +167,10 @@ export const th: Translation = {
 	[Key.resourceOpen]: "เปิด",
 	[Key.resourceFileType]: "ไฟล์",
 	[Key.resourceEncrypted]: "ทรัพยากรที่เข้ารหัส",
+	[Key.resourcePreview]: "ดูเนื้อหา",
+	[Key.resourceCollapse]: "ย่อ",
+	[Key.resourcePreviewLoading]: "กำลังโหลดตัวอย่าง…",
+	[Key.resourcePreviewFailed]: "โหลดตัวอย่างไม่สำเร็จ",
 
 	[Key.author]: "ผู้เขียน",
 	[Key.publishedAt]: "เผยแพร่เมื่อ",

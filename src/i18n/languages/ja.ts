@@ -172,6 +172,10 @@ export const ja: Translation = {
 	[Key.resourceOpen]: "開く",
 	[Key.resourceFileType]: "ファイル",
 	[Key.resourceEncrypted]: "暗号化リソース",
+	[Key.resourcePreview]: "内容を表示",
+	[Key.resourceCollapse]: "折りたたむ",
+	[Key.resourcePreviewLoading]: "プレビューを読み込み中…",
+	[Key.resourcePreviewFailed]: "プレビューの読み込みに失敗しました",
 
 	[Key.author]: "作者",
 	[Key.publishedAt]: "公開日",

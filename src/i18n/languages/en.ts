@@ -171,6 +171,10 @@ export const en: Translation = {
 	[Key.resourceOpen]: "Open",
 	[Key.resourceFileType]: "File",
 	[Key.resourceEncrypted]: "Encrypted resource",
+	[Key.resourcePreview]: "View contents",
+	[Key.resourceCollapse]: "Collapse",
+	[Key.resourcePreviewLoading]: "Loading preview…",
+	[Key.resourcePreviewFailed]: "Failed to load preview",
 
 	[Key.author]: "Author",
 	[Key.publishedAt]: "Published at",

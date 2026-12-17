@@ -162,6 +162,10 @@ enum I18nKey {
 	resourceOpen = "resourceOpen",
 	resourceFileType = "resourceFileType",
 	resourceEncrypted = "resourceEncrypted",
+	resourcePreview = "resourcePreview",
+	resourceCollapse = "resourceCollapse",
+	resourcePreviewLoading = "resourcePreviewLoading",
+	resourcePreviewFailed = "resourcePreviewFailed",
 
 	author = "author",
 	publishedAt = "publishedAt",

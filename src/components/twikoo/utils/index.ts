@@ -28,7 +28,7 @@ export { getQQAvatar, resolveAvatarUrl } from "./avatar";
 export { vClickoutside, vLoading } from "./directives";
 export type { OwoData, OwoItem, OwoPackage } from "./emotion";
 export { initMarkedOwo, initOwoEmotions } from "./emotion";
-export { renderCode } from "./highlight";
+export { renderCode, shouldRenderCode } from "./highlight";
 export { logger } from "./logger";
 export { parseMarkdown, setOwoImages } from "./marked";
 export { sanitizeHtml } from "./sanitize";

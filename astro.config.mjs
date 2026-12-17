@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import sitemap from "@astrojs/sitemap";
 import svelte from "@astrojs/svelte";
 import vue from "@astrojs/vue";
@@ -24,6 +25,12 @@ import { discoverLockedSlugs } from "./scripts/locked-manifest.mjs";
 import { expressiveCodeConfig } from "./src/config.ts";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge.ts";
+// EC 配置的构建/客户端共用部分（客户端渲染器见 src/utils/ec-render.ts）
+import {
+	EC_DEFAULT_PROPS,
+	EC_STYLE_OVERRIDES,
+	ecThemeCssSelector,
+} from "./src/utils/ec-shared.ts";
 import { AdmonitionComponent } from "./src/plugins/rehype-component-admonition.mjs";
 import { GithubCardComponent } from "./src/plugins/rehype-component-github-card.mjs";
 import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype.js";
@@ -82,46 +89,15 @@ export default defineConfig({
 			// 否则系统配色和手动切换会打架（第二套主题的变量会错位）
 			useDarkModeMediaQuery: false,
 			// 深色主题的变量只在 html.dark 下生效；浅色主题作为默认值不需要选择器
-			themeCssSelector: (theme) => (theme.type === "dark" ? ".dark" : ""),
+			themeCssSelector: ecThemeCssSelector,
 			plugins: [
 				pluginCollapsibleSections(),
 				pluginLineNumbers(),
 				pluginLanguageBadge(),
 				pluginCustomCopyButton(),
 			],
-			defaultProps: {
-				wrap: true,
-				overridesByLang: {
-					shellsession: {
-						showLineNumbers: false,
-					},
-				},
-			},
-			styleOverrides: {
-				codeBackground: "var(--codeblock-bg)",
-				borderRadius: "0.75rem",
-				borderColor: "none",
-				codeFontSize: "0.875rem",
-				codeFontFamily:
-					"'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
-				codeLineHeight: "1.5rem",
-				frames: {
-					editorBackground: "var(--codeblock-bg)",
-					terminalBackground: "var(--codeblock-bg)",
-					terminalTitlebarBackground: "var(--codeblock-topbar-bg)",
-					editorTabBarBackground: "var(--codeblock-topbar-bg)",
-					editorActiveTabBackground: "none",
-					editorActiveTabIndicatorBottomColor: "var(--primary)",
-					editorActiveTabIndicatorTopColor: "none",
-					editorTabBarBorderBottomColor: "var(--codeblock-topbar-bg)",
-					terminalTitlebarBorderBottomColor: "none",
-				},
-				textMarkers: {
-					delHue: 0,
-					insHue: 180,
-					markHue: 250,
-				},
-			},
+			defaultProps: EC_DEFAULT_PROPS,
+			styleOverrides: EC_STYLE_OVERRIDES,
 			frames: {
 				showCopyToClipboardButton: false,
 			},
@@ -215,6 +191,18 @@ export default defineConfig({
 		],
 	},
 	vite: {
+		resolve: {
+			alias: [
+				// shiki/wasm 替换为独立 .wasm 文件加载（base64 内联版不再进入 JS 产物），
+				// 见 src/utils/onig-wasm.ts
+				{
+					find: /^shiki\/wasm$/,
+					replacement: fileURLToPath(
+						new URL("./src/utils/onig-wasm.ts", import.meta.url),
+					),
+				},
+			],
+		},
 		plugins: [
 			tailwindcss(),
 			iconifyBundlePlugin({
@@ -237,7 +225,7 @@ export default defineConfig({
 					comments: false,
 				},
 				compress: {
-					drop_console: true,
+					drop_console: process.env.EC_DEBUG ? false : true,
 					drop_debugger: true,
 					passes: 2,
 				},

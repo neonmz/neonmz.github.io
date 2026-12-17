@@ -1,3 +1,5 @@
+import { enhanceCodeBlocks } from "../../utils/ec-render";
+
 export interface TwikooOptions {
 	/** 后端地址（HTTP 形态）或云开发 envId */
 	envId?: string;
@@ -21,6 +23,12 @@ export interface TwikooOptions {
 	 * 抛出异常等同于中止发送；返回 `false` 不会拦截（避免与验证码、草稿状态纠缠）。
 	 */
 	onSubmit?: (payload: Record<string, unknown>) => void | Promise<void>;
+	/**
+	 * 自定义代码块渲染器（扩展点）：设置后接管评论区 / 预览 / 管理列表的
+	 * 全部代码高亮流程，Prism（HIGHLIGHT_THEME / HIGHLIGHT_PLUGIN）不再生效。
+	 * 主站用它接入 Expressive Code（见 src/utils/ec-render.ts）。
+	 */
+	codeRenderer?: (el: Element) => void | Promise<void>;
 	/** 其他前端配置项（管理面板透传） */
 	[key: string]: unknown;
 }
@@ -31,4 +39,6 @@ export const twikooOptions: TwikooOptions = {
 	// region: 'ap-guangzhou', // 环境地域，默认为 ap-shanghai，腾讯云环境填 ap-shanghai 或 ap-guangzhou；Vercel 环境不填
 	// path: location.pathname, // 用于区分不同文章的自定义 js 路径，如果您的文章路径不是 location.pathname，需传此参数
 	// lang: 'zh-CN', // 用于手动设定评论区语言，支持的语言列表 https://github.com/twikoojs/twikoo/blob/main/packages/client/src/i18n/index.ts
+	// 主站接管：评论区代码块用 Expressive Code 渲染（与文章内代码块外观一致）
+	codeRenderer: enhanceCodeBlocks,
 };

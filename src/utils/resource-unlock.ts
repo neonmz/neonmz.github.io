@@ -228,6 +228,19 @@ async function unlockCard(
 				.querySelector<HTMLElement>("[data-locked-resource-row]")
 				?.append(anchor);
 
+		// 解锁后开放内联预览：把会话地址填到预览按钮上并显示按钮行
+		//（构建期按钮行整体隐藏，href 也不存在——会话地址只有解锁后才有）。
+		const previewButton = card.querySelector<HTMLButtonElement>(
+			"[data-resource-preview-locked]",
+		);
+		if (previewButton) {
+			previewButton.dataset.resourcePreview = session.prefix + asset.id;
+			delete previewButton.dataset.resourcePreviewLocked;
+			card
+				.querySelector<HTMLElement>("[data-resource-preview-row]")
+				?.classList.remove("hidden");
+		}
+
 		// Unlock only reveals the download/open action; the user triggers the
 		// actual download or inline open separately by clicking the anchor.
 	} catch (error) {

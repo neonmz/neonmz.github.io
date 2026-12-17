@@ -170,6 +170,10 @@ export const tr: Translation = {
 	[Key.resourceOpen]: "Aç",
 	[Key.resourceFileType]: "Dosya",
 	[Key.resourceEncrypted]: "Şifrelenmiş kaynak",
+	[Key.resourcePreview]: "İçeriği görüntüle",
+	[Key.resourceCollapse]: "Daralt",
+	[Key.resourcePreviewLoading]: "Önizleme yükleniyor…",
+	[Key.resourcePreviewFailed]: "Önizleme yüklenemedi",
 
 	[Key.author]: "Yazar",
 	[Key.publishedAt]: "Yayınlandı",

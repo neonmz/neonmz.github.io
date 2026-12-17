@@ -167,6 +167,10 @@ export const zh_HK: Translation = {
 	[Key.resourceOpen]: "開啟",
 	[Key.resourceFileType]: "檔案",
 	[Key.resourceEncrypted]: "加密資源",
+	[Key.resourcePreview]: "查看內容",
+	[Key.resourceCollapse]: "收起內容",
+	[Key.resourcePreviewLoading]: "正在載入預覽…",
+	[Key.resourcePreviewFailed]: "預覽載入失敗",
 
 	[Key.author]: "作者",
 	[Key.publishedAt]: "發佈於",
