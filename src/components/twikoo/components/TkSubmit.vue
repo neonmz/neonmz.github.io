@@ -333,7 +333,8 @@ function loadScript(src: string): Promise<void> {
 		const scriptEl = document.createElement("script");
 		scriptEl.src = src;
 		scriptEl.onload = () => resolve();
-		scriptEl.onerror = () => reject(new Error(`脚本加载失败：${src}`));
+		scriptEl.onerror = () =>
+			reject(new Error(`${t("CAPTCHA_SCRIPT_LOAD_FAILED").value}：${src}`));
 		document.head.appendChild(scriptEl);
 	});
 }
@@ -445,11 +446,12 @@ function getTurnstileToken(): Promise<string> {
 					setTimeout(() => turnstile.remove(widgetId), 1000);
 				},
 				/** 校验失败回调 */
-				"error-callback": () => reject(new Error("验证码校验失败，请重试")),
+				"error-callback": () =>
+					reject(new Error(t("CAPTCHA_VERIFY_FAILED").value)),
 				/** 校验过期回调 */
-				"expired-callback": () => reject(new Error("验证码已过期，请重试")),
+				"expired-callback": () => reject(new Error(t("CAPTCHA_EXPIRED").value)),
 				/** 校验超时回调 */
-				"timeout-callback": () => reject(new Error("验证码超时，请重试")),
+				"timeout-callback": () => reject(new Error(t("CAPTCHA_TIMEOUT").value)),
 			});
 		});
 	});
@@ -509,10 +511,12 @@ function getGeeTestToken(): Promise<GeeTestResult> {
 						})
 						.onError((e: unknown) =>
 							reject(
-								e instanceof Error ? e : new Error("Geetest 验证失败，请重试"),
+								e instanceof Error
+									? e
+									: new Error(t("CAPTCHA_GEETEST_FAILED").value),
 							),
 						)
-						.onClose(() => reject(new Error("验证已取消")));
+						.onClose(() => reject(new Error(t("CAPTCHA_CANCELLED").value)));
 				},
 			);
 		});
@@ -626,11 +630,13 @@ function getCapToken(): Promise<string> {
 						cleanup();
 						if (result.success)
 							resolve(typeof result.token === "string" ? result.token : "");
-						else reject(new Error("Cap 验证失败"));
+						else reject(new Error(t("CAPTCHA_CAP_FAILED").value));
 					})
 					.catch((e: unknown) => {
 						cleanup();
-						reject(e instanceof Error ? e : new Error("Cap 验证失败"));
+						reject(
+							e instanceof Error ? e : new Error(t("CAPTCHA_CAP_FAILED").value),
+						);
 					});
 			})
 			.catch(reject);
@@ -754,7 +760,7 @@ async function send(): Promise<void> {
 			throw new TwikooError(
 				result.code !== undefined ? "REJECTED" : "UNKNOWN",
 				result.message ?? t("COMMENT_FAILED").value,
-				{ rawMessage: result.message ?? "" },
+				{ rawMessage: result.message ?? "", serverReason: true },
 			);
 		}
 	} catch (e) {
@@ -764,9 +770,10 @@ async function send(): Promise<void> {
 				? e
 				: new TwikooError(
 						"UNKNOWN",
-						`${t("COMMENT_FAILED")}: ${getErrorMessage(e)}`,
+						`${t("COMMENT_FAILED").value}: ${getErrorMessage(e)}`,
 						{
 							rawMessage: getErrorMessage(e),
+							serverReason: true,
 						},
 					);
 	} finally {

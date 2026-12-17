@@ -5,15 +5,19 @@
  * - accessToken：localStorage `twikoo-access-token`（BC 保留）；
  * - 0.1.x 旧函数名 fallback **已移除**；
  * - TwikooError 八分类：NETWORK/CORS/TIMEOUT/REJECTED/NOT_FOUND/
- *   CLIENT_ERROR/SERVER_ERROR/UNKNOWN，携带 httpStatus/rawMessage/requestId。
+ *   CLIENT_ERROR/SERVER_ERROR/UNKNOWN，携带 httpStatus/rawMessage/requestId；
+ *   其中 CORS 仅为兼容保留——浏览器无法区分网络失败与 CORS 拦截（两者都是
+ *   status === 0 且无响应体），httpCall 对 status === 0 统一抛 NETWORK，
+ *   跨域拦截的可能性由展示层文案（ERROR_NETWORK_DESC）说明。
  */
 
 import { twikooOptions } from "../config";
 import { fetchText, TwikooFetchTimeoutError } from "./http";
 
-/** TwikooError kind 八分类（分类表）*/
+/** TwikooError kind 八分类（分类表；CORS 仅为兼容保留，实际不再抛出）*/
 export type TwikooErrorKind =
 	| "NETWORK"
+	/** 兼容保留：浏览器无法区分网络失败与 CORS 拦截，httpCall 已统一抛 NETWORK */
 	| "CORS"
 	| "TIMEOUT"
 	| "REJECTED"
@@ -32,6 +36,11 @@ export class TwikooError extends Error {
 	rawMessage: string;
 	/** 请求 ID（后端贯穿）*/
 	requestId?: string;
+	/**
+	 * 是否为服务器给出的业务原因（如评论被拒的具体说明）。
+	 * 展示层据此决定一行说明展示服务器原文还是 i18n 文案。
+	 */
+	serverReason?: boolean;
 
 	/**
 	 * @param kind 错误分类
@@ -45,6 +54,7 @@ export class TwikooError extends Error {
 			httpStatus?: number;
 			rawMessage?: string;
 			requestId?: string;
+			serverReason?: boolean;
 		} = {},
 	) {
 		super(message);
@@ -53,6 +63,7 @@ export class TwikooError extends Error {
 		this.httpStatus = options.httpStatus;
 		this.rawMessage = options.rawMessage ?? message;
 		this.requestId = options.requestId;
+		this.serverReason = options.serverReason;
 	}
 }
 
@@ -60,7 +71,7 @@ export class TwikooError extends Error {
 export class TwikooResponseError extends TwikooError {
 	/** 将业务拒绝保留为可展示的统一错误，同时标记操作结果已经明确。 */
 	constructor(message: string) {
-		super("CLIENT_ERROR", message);
+		super("CLIENT_ERROR", message, { serverReason: true });
 		this.name = "TwikooResponseError";
 	}
 }
@@ -241,10 +252,15 @@ async function httpCall(
 		if (e instanceof TwikooFetchTimeoutError) {
 			throw new TwikooError("TIMEOUT", "请求超时", { rawMessage: e.message });
 		}
-		// 浏览器不会向脚本暴露网络失败与 CORS 拦截的可靠区别，沿用 xhr.status === 0 的提示。
-		throw new TwikooError("CORS", "请求被跨域策略拦截或网络不可达", {
-			rawMessage: getErrorMessage(e),
-		});
+		// 浏览器不会向脚本暴露网络失败与 CORS 拦截的可靠区别（两者都是无响应体），
+		// 统一按网络不可达分类，跨域拦截的可能性由展示层文案说明。
+		throw new TwikooError(
+			"NETWORK",
+			"网络请求未能完成（网络不可达或被跨域策略拦截）",
+			{
+				rawMessage: getErrorMessage(e),
+			},
+		);
 	}
 }
 

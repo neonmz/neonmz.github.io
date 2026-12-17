@@ -392,6 +392,7 @@ async function getComments(event: Record<string, unknown>): Promise<boolean> {
 		if (result?.message) {
 			error.value = new TwikooError("CLIENT_ERROR", result.message, {
 				rawMessage: result.message,
+				serverReason: true,
 			});
 			return false;
 		}

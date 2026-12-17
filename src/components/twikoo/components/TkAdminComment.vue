@@ -15,7 +15,7 @@
         链接左右各宽约一个空格，而 1.x 只有 &nbsp;。所以必须让 &nbsp; 与 <a> 紧贴。
       -->
       <!-- prettier-ignore -->
-      <span>请参考&nbsp;<a href="https://twikoo.js.org/update.html" target="_blank" rel="noopener noreferrer">版本更新</a>&nbsp;进行升级</span>
+      <span>{{ t("ADMIN_NEED_UPDATE_BEFORE") }}&nbsp;<a href="https://twikoo.js.org/update.html" target="_blank" rel="noopener noreferrer">{{ t("ADMIN_NEED_UPDATE_LINK") }}</a>&nbsp;{{ t("ADMIN_NEED_UPDATE_AFTER") }}</span>
     </div>
     <div class="tk-admin-comment-filter">
       <TkInput

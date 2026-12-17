@@ -15,7 +15,7 @@
         链接左右各宽约一个空格，而 1.x 只有 &nbsp;。所以必须让 &nbsp; 与 <a> 紧贴。
       -->
       <!-- prettier-ignore -->
-      <span>请参考&nbsp;<a href="https://twikoo.js.org/update.html" target="_blank" rel="noopener noreferrer">版本更新</a>&nbsp;进行升级</span>
+      <span>{{ t("ADMIN_NEED_UPDATE_BEFORE") }}&nbsp;<a href="https://twikoo.js.org/update.html" target="_blank" rel="noopener noreferrer">{{ t("ADMIN_NEED_UPDATE_LINK") }}</a>&nbsp;{{ t("ADMIN_NEED_UPDATE_AFTER") }}</span>
     </div>
     <form @submit.prevent="saveConfig">
       <div class="tk-admin-config-groups">
@@ -873,7 +873,7 @@ function showSetting(setting: SettingItem): boolean {
 /** 保存配置（只提交变更项；1.x saveConfig 对齐） */
 async function saveConfig(): Promise<void> {
 	loading.value = true;
-	message.value = "正在保存";
+	message.value = t("ADMIN_CONFIG_SAVING").value;
 	const config: Record<string, string> = {};
 	for (const group of settings) {
 		for (const setting of group.items) {
@@ -891,7 +891,7 @@ async function saveConfig(): Promise<void> {
 		getResponse(await call(getAppState().tcb, "SET_CONFIG", { config }));
 		if (!(await readConfig())) return;
 		busEmit(EVENT_CONFIG_UPDATED);
-		message.value = "保存成功";
+		message.value = t("ADMIN_CONFIG_SAVED").value;
 	} catch (e) {
 		message.value = getErrorMessage(e);
 	} finally {
