@@ -18,11 +18,15 @@
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
+import TkAdmin from "./components/TkAdmin.vue";
 import TkComments from "./components/TkComments.vue";
 import TkFooter from "./components/TkFooter.vue";
-import TkAdmin from "./components/TkAdmin.vue";
-import { EVENT_SHOW_ADMIN_ENTRY, off as busOff, on as busOn } from "./utils/bus";
 import { twikooOptions } from "./config.ts";
+import {
+	off as busOff,
+	on as busOn,
+	EVENT_SHOW_ADMIN_ENTRY,
+} from "./utils/bus";
 import { resetLazyLoadStatus } from "./utils/http.ts";
 
 /** 管理面板是否展开 */
@@ -35,15 +39,15 @@ const showAdminEntry = ref(false);
  * @param show 是否显示
  */
 function onShowAdminEntry(show: unknown): void {
-  showAdminEntry.value = show === true;
+	showAdminEntry.value = show === true;
 }
 
 onMounted(() => {
-  resetLazyLoadStatus(location.pathname);
-  busOn(EVENT_SHOW_ADMIN_ENTRY, onShowAdminEntry);
+	resetLazyLoadStatus(location.pathname);
+	busOn(EVENT_SHOW_ADMIN_ENTRY, onShowAdminEntry);
 });
 
 onUnmounted(() => {
-  busOff(EVENT_SHOW_ADMIN_ENTRY, onShowAdminEntry);
+	busOff(EVENT_SHOW_ADMIN_ENTRY, onShowAdminEntry);
 });
 </script>

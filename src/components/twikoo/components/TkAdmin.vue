@@ -129,31 +129,37 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
 import md5 from "blueimp-md5";
+import { computed, ref, watch } from "vue";
+import TkButton from "../components/TkButton.vue";
+import TkIcon from "../components/TkIcon.vue";
+import TkInput from "../components/TkInput.vue";
+import type { ServerConfig } from "../types";
+import { logger, t } from "../utils";
+import {
+	call,
+	getAppState,
+	getErrorMessage,
+	getResponse,
+	TwikooResponseError,
+} from "../utils/api";
+import { vLoading } from "../utils/directives";
 import TkAdminComment from "./TkAdminComment.vue";
 import TkAdminConfig from "./TkAdminConfig.vue";
-import TkAdminImport from "./TkAdminImport.vue";
 import TkAdminExport from "./TkAdminExport.vue";
-import TkButton from "../components/TkButton.vue";
-import TkInput from "../components/TkInput.vue";
-import TkIcon from "../components/TkIcon.vue";
-import { logger, t } from "../utils";
-import { call, getAppState, getResponse, getErrorMessage, TwikooResponseError } from "../utils/api";
-import { vLoading } from "../utils/directives";
-import type { ServerConfig } from "../types";
+import TkAdminImport from "./TkAdminImport.vue";
 
 /** 组件属性 */
 const props = withDefaults(
-  defineProps<{
-    /** 是否显示面板 */
-    show?: boolean;
-  }>(),
-  { show: false },
+	defineProps<{
+		/** 是否显示面板 */
+		show?: boolean;
+	}>(),
+	{ show: false },
 );
 
 /** 组件事件（1.x `$emit('close')`） */
-const emit = defineEmits<{ (e: "close"): void }>();
+const emit = defineEmits<(e: "close") => void>();
 
 /** 请求进行中 */
 const loading = ref(true);
@@ -182,44 +188,48 @@ const focusmeRef = ref<{ focus(): void }>();
 
 /** 是否可提交注册 */
 const canRegist = computed(
-  () =>
-    !isSetPassword.value &&
-    !!password.value &&
-    password.value === passwordConfirm.value &&
-    (isSetCredentials.value || !!credentials.value),
+	() =>
+		!isSetPassword.value &&
+		!!password.value &&
+		password.value === passwordConfirm.value &&
+		(isSetCredentials.value || !!credentials.value),
 );
 
 /** 登录（1.x onLogin 对齐：密码 md5 后走 LOGIN 事件） */
 async function onLogin(): Promise<void> {
-  if (!password.value) {
-    loginErrorMessage.value = t("ADMIN_PASSWORD_REQUIRED").value;
-    return;
-  }
-  loading.value = true;
-  loginErrorMessage.value = "";
-  try {
-    const passwordMd5 = md5(password.value);
-    const tcb = getAppState().tcb;
-    const res = await call(tcb, "LOGIN", { password: passwordMd5 });
-    const result = getResponse(res) as { message?: string; ticket?: string; code?: number };
-    if (result.message) {
-      loginErrorMessage.value = result.message;
-    } else if (result.ticket) {
-      await tcb?.auth?.customAuthProvider().signIn(result.ticket);
-      logger.info("登录成功");
-      password.value = "";
-      await checkAuth();
-    } else if (result.code === 0) {
-      logger.info("登录成功");
-      localStorage.setItem("twikoo-access-token", passwordMd5);
-      password.value = "";
-      await checkAuth();
-    }
-  } catch (e) {
-    loginErrorMessage.value = getErrorMessage(e);
-  } finally {
-    loading.value = false;
-  }
+	if (!password.value) {
+		loginErrorMessage.value = t("ADMIN_PASSWORD_REQUIRED").value;
+		return;
+	}
+	loading.value = true;
+	loginErrorMessage.value = "";
+	try {
+		const passwordMd5 = md5(password.value);
+		const tcb = getAppState().tcb;
+		const res = await call(tcb, "LOGIN", { password: passwordMd5 });
+		const result = getResponse(res) as {
+			message?: string;
+			ticket?: string;
+			code?: number;
+		};
+		if (result.message) {
+			loginErrorMessage.value = result.message;
+		} else if (result.ticket) {
+			await tcb?.auth?.customAuthProvider().signIn(result.ticket);
+			logger.info("登录成功");
+			password.value = "";
+			await checkAuth();
+		} else if (result.code === 0) {
+			logger.info("登录成功");
+			localStorage.setItem("twikoo-access-token", passwordMd5);
+			password.value = "";
+			await checkAuth();
+		}
+	} catch (e) {
+		loginErrorMessage.value = getErrorMessage(e);
+	} finally {
+		loading.value = false;
+	}
 }
 
 /**
@@ -227,111 +237,111 @@ async function onLogin(): Promise<void> {
  * @param evt 点击事件
  */
 async function onLogout(evt: Event): Promise<void> {
-  evt.preventDefault();
-  loading.value = true;
-  try {
-    const tcb = getAppState().tcb;
-    if (tcb?.auth) {
-      await tcb.auth.signOut();
-      isLogin.value = false;
-      await tcb.auth.anonymousAuthProvider().signIn();
-    } else {
-      localStorage.removeItem("twikoo-access-token");
-    }
-    isLogin.value = false;
-  } catch (e) {
-    alert(getErrorMessage(e));
-  } finally {
-    loading.value = false;
-  }
+	evt.preventDefault();
+	loading.value = true;
+	try {
+		const tcb = getAppState().tcb;
+		if (tcb?.auth) {
+			await tcb.auth.signOut();
+			isLogin.value = false;
+			await tcb.auth.anonymousAuthProvider().signIn();
+		} else {
+			localStorage.removeItem("twikoo-access-token");
+		}
+		isLogin.value = false;
+	} catch (e) {
+		alert(getErrorMessage(e));
+	} finally {
+		loading.value = false;
+	}
 }
 
 /** 首次设置密码并自动登录（1.x onRegist 对齐） */
 async function onRegist(): Promise<void> {
-  loading.value = true;
-  try {
-    const passwordMd5 = md5(password.value);
-    const res = await call(getAppState().tcb, "SET_PASSWORD", {
-      password: passwordMd5,
-      credentials: credentials.value,
-    });
-    getResponse(res);
-    isSetPassword.value = true;
-    await onLogin();
-  } catch (e) {
-    loginErrorMessage.value = getErrorMessage(e);
-    if (!(e instanceof TwikooResponseError)) {
-      // 设置密码可能已经成功，重新检查后切换到登录表单，避免重复初始化。
-      try {
-        await checkIfPasswordSet();
-      } catch (refreshError) {
-        logger.warn("重新检查密码状态失败", refreshError);
-      }
-    }
-  } finally {
-    loading.value = false;
-  }
+	loading.value = true;
+	try {
+		const passwordMd5 = md5(password.value);
+		const res = await call(getAppState().tcb, "SET_PASSWORD", {
+			password: passwordMd5,
+			credentials: credentials.value,
+		});
+		getResponse(res);
+		isSetPassword.value = true;
+		await onLogin();
+	} catch (e) {
+		loginErrorMessage.value = getErrorMessage(e);
+		if (!(e instanceof TwikooResponseError)) {
+			// 设置密码可能已经成功，重新检查后切换到登录表单，避免重复初始化。
+			try {
+				await checkIfPasswordSet();
+			} catch (refreshError) {
+				logger.warn("重新检查密码状态失败", refreshError);
+			}
+		}
+	} finally {
+		loading.value = false;
+	}
 }
 
 /** 面板显示时的初始化（1.x onShow 对齐） */
 async function onShow(): Promise<void> {
-  loading.value = true;
-  try {
-    await checkAuth();
-    if (!isLogin.value) {
-      await checkIfPasswordSet();
-      focusPassword();
-    }
-  } catch (e) {
-    loginErrorMessage.value = getErrorMessage(e);
-  } finally {
-    loading.value = false;
-  }
+	loading.value = true;
+	try {
+		await checkAuth();
+		if (!isLogin.value) {
+			await checkIfPasswordSet();
+			focusPassword();
+		}
+	} catch (e) {
+		loginErrorMessage.value = getErrorMessage(e);
+	} finally {
+		loading.value = false;
+	}
 }
 
 /** 聚焦密码输入框（1.x focusPassword 对齐：延迟等待面板动画） */
 function focusPassword(): void {
-  setTimeout(() => focusmeRef.value?.focus(), 500);
+	setTimeout(() => focusmeRef.value?.focus(), 500);
 }
 
 /** 检查登录态（1.x checkAuth 对齐） */
 async function checkAuth(): Promise<void> {
-  const tcb = getAppState().tcb;
-  if (tcb?.auth) {
-    const currentUser = await tcb.auth.getCurrentUser();
-    isLogin.value = currentUser.loginType === "CUSTOM";
-  } else {
-    const res = await call(tcb, "GET_CONFIG");
-    const result = getResponse(res) as { config?: ServerConfig };
-    isLogin.value = result?.config?.IS_ADMIN === true;
-  }
+	const tcb = getAppState().tcb;
+	if (tcb?.auth) {
+		const currentUser = await tcb.auth.getCurrentUser();
+		isLogin.value = currentUser.loginType === "CUSTOM";
+	} else {
+		const res = await call(tcb, "GET_CONFIG");
+		const result = getResponse(res) as { config?: ServerConfig };
+		isLogin.value = result?.config?.IS_ADMIN === true;
+	}
 }
 
 /** 检查服务端是否已设置密码（1.x checkIfPasswordSet 对齐） */
 async function checkIfPasswordSet(): Promise<void> {
-  try {
-    const res = await call(getAppState().tcb, "GET_PASSWORD_STATUS");
-    const result = getResponse(res) as { version?: string; status?: boolean };
-    version.value = result.version ?? "";
-    isSetPassword.value = result.status === true;
-    isSetCredentials.value = !getAppState().tcb;
-  } catch (e) {
-    // 老版本服务端无此事件：提示更新（1.x 行为）
-    needUpdate.value = true;
-    loading.value = false;
-    throw e;
-  }
+	try {
+		const res = await call(getAppState().tcb, "GET_PASSWORD_STATUS");
+		const result = getResponse(res) as { version?: string; status?: boolean };
+		version.value = result.version ?? "";
+		isSetPassword.value = result.status === true;
+		isSetCredentials.value = !getAppState().tcb;
+	} catch (e) {
+		// 老版本服务端无此事件：提示更新（1.x 行为）
+		needUpdate.value = true;
+		loading.value = false;
+		throw e;
+	}
 }
 
 /** 关闭面板（1.x onClose 对齐） */
 function onClose(): void {
-  emit("close");
+	emit("close");
 }
 
 watch(
-  () => props.show,
-  (value) => {
-    if (value) void onShow();
-  },
+	() => props.show,
+	(value) => {
+		if (value) void onShow();
+	},
 );
 </script>

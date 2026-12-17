@@ -111,32 +111,37 @@
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
+import TkButton from "../components/TkButton.vue";
+import TkError from "../components/TkError.vue";
+import TkIcon from "../components/TkIcon.vue";
+import TkInput from "../components/TkInput.vue";
+import type { CommentDto, ServerConfig } from "../types";
+import { call, getUrl, logger, t } from "../utils";
+import {
+	getAppState,
+	getErrorMessage,
+	getResponse,
+	TwikooError,
+} from "../utils/api";
+import { off as busOff, on as busOn, EVENT_CONFIG_UPDATED } from "../utils/bus";
+import { vLoading } from "../utils/directives";
+import { setServerConfig } from "../utils/state";
 import TkComment from "./TkComment.vue";
 import TkSubmit from "./TkSubmit.vue";
-import TkButton from "../components/TkButton.vue";
-import TkInput from "../components/TkInput.vue";
-import TkIcon from "../components/TkIcon.vue";
-import TkError from "../components/TkError.vue";
-import { call, getUrl, logger, t } from "../utils";
-import { TwikooError, getAppState, getResponse, getErrorMessage } from "../utils/api";
-import { setServerConfig } from "../utils/state";
-import { EVENT_CONFIG_UPDATED, off as busOff, on as busOn } from "../utils/bus";
-import { vLoading } from "../utils/directives";
-import type { CommentDto, ServerConfig } from "../types";
 
 // props 仅在模板中使用（showAdminEntry），故不绑定局部变量
 withDefaults(
-  defineProps<{
-    /** 是否显示管理入口齿轮（`HIDE_ADMIN_CRYPT` 命中时） */
-    showAdminEntry?: boolean;
-  }>(),
-  { showAdminEntry: false },
+	defineProps<{
+		/** 是否显示管理入口齿轮（`HIDE_ADMIN_CRYPT` 命中时） */
+		showAdminEntry?: boolean;
+	}>(),
+	{ showAdminEntry: false },
 );
 
 /** 组件事件（1.x `$emit` 同名保留） */
 const emit = defineEmits<{
-  (e: "admin"): void;
-  (e: "refreshed"): void;
+	(e: "admin"): void;
+	(e: "refreshed"): void;
 }>();
 
 /** 列表加载中 */
@@ -180,16 +185,16 @@ const searchInputRef = ref<{ focus(): void }>();
 
 /** 拉取公开配置并写入共享 serverConfig（1.x initConfig 对齐；失败仅告警不阻断列表加载） */
 async function initConfig(): Promise<void> {
-  try {
-    const res = await call(getAppState().tcb, "GET_CONFIG");
-    const result = getResponse(res) as { config?: ServerConfig };
-    if (result.config) {
-      config.value = result.config;
-      setServerConfig(result.config);
-    }
-  } catch (e) {
-    logger.warn("加载公开配置失败", e);
-  }
+	try {
+		const res = await call(getAppState().tcb, "GET_CONFIG");
+		const result = getResponse(res) as { config?: ServerConfig };
+		if (result.config) {
+			config.value = result.config;
+			setServerConfig(result.config);
+		}
+	} catch (e) {
+		logger.warn("加载公开配置失败", e);
+	}
 }
 
 /**
@@ -198,101 +203,103 @@ async function initConfig(): Promise<void> {
  * 只自增当前 URL 计数（scope:'url'），不碰站点总量，结果广播给 MoeCounter。
  */
 async function initViewCount(): Promise<void> {
-  try {
-    const url = getUrl(getAppState().options.path);
-    const res = await call(getAppState().tcb, "COUNTER_GET", {
-      scope: "url",
-      url,
-      title: document.title,
-    });
-    const result = getResponse(res) as { time?: unknown };
-    const time = Number(result?.time);
-    if (!Number.isFinite(time)) return;
-    document.dispatchEvent(new CustomEvent("moecounter:view", { detail: { time, url } }));
-  } catch (e) {
-    logger.warn("加载页面阅读量失败", e);
-  }
+	try {
+		const url = getUrl(getAppState().options.path);
+		const res = await call(getAppState().tcb, "COUNTER_GET", {
+			scope: "url",
+			url,
+			title: document.title,
+		});
+		const result = getResponse(res) as { time?: unknown };
+		const time = Number(result?.time);
+		if (!Number.isFinite(time)) return;
+		document.dispatchEvent(
+			new CustomEvent("moecounter:view", { detail: { time, url } }),
+		);
+	} catch (e) {
+		logger.warn("加载页面阅读量失败", e);
+	}
 }
 
 /** 首次加载评论（重置到第一页；1.x initComments 对齐） */
 async function initComments(): Promise<void> {
-  const version = ++requestVersion.value;
-  loading.value = true;
-  error.value = null;
-  const url = getUrl(getAppState().options.path);
-  const event: Record<string, unknown> = {
-    url,
-    sort: currentSort.value,
-    keyword: searchKeyword.value,
-  };
-  if (searchKeyword.value) event.page = 1;
-  await getComments(event);
-  if (version === requestVersion.value) loading.value = false;
+	const version = ++requestVersion.value;
+	loading.value = true;
+	error.value = null;
+	const url = getUrl(getAppState().options.path);
+	const event: Record<string, unknown> = {
+		url,
+		sort: currentSort.value,
+		keyword: searchKeyword.value,
+	};
+	if (searchKeyword.value) event.page = 1;
+	await getComments(event);
+	if (version === requestVersion.value) loading.value = false;
 }
 
 /** 重置列表与页数（1.x resetComments 对齐） */
 function resetComments(): void {
-  comments.value = [];
-  loadedPages.value = 1;
+	comments.value = [];
+	loadedPages.value = 1;
 }
 
 /** 执行搜索（1.x search 对齐） */
 function search(): void {
-  const keyword = searchInput.value.trim();
-  searchInput.value = keyword;
-  if (searchKeyword.value === keyword) return;
-  searchKeyword.value = keyword;
-  resetComments();
-  void initComments();
+	const keyword = searchInput.value.trim();
+	searchInput.value = keyword;
+	if (searchKeyword.value === keyword) return;
+	searchKeyword.value = keyword;
+	resetComments();
+	void initComments();
 }
 
 /** 清空搜索（1.x clearSearch 对齐） */
 function clearSearch(): void {
-  if (!searchKeyword.value) return;
-  searchKeyword.value = "";
-  resetComments();
-  void initComments();
+	if (!searchKeyword.value) return;
+	searchKeyword.value = "";
+	resetComments();
+	void initComments();
 }
 
 /** 展开/收起搜索行（1.x toggleSearch 对齐） */
 function toggleSearch(): void {
-  showSearch.value = !showSearch.value;
-  if (showSearch.value) {
-    setTimeout(() => searchInputRef.value?.focus(), 0);
-  } else {
-    searchInput.value = "";
-    clearSearch();
-  }
+	showSearch.value = !showSearch.value;
+	if (showSearch.value) {
+		setTimeout(() => searchInputRef.value?.focus(), 0);
+	} else {
+		searchInput.value = "";
+		clearSearch();
+	}
 }
 
 /** 刷新列表（1.x refresh 对齐） */
 function refresh(): void {
-  resetComments();
-  void initComments();
+	resetComments();
+	void initComments();
 }
 
 /** 刷新但保持已加载页数与排序/搜索状态（1.x refreshPreservingState 对齐） */
 async function refreshPreservingState(): Promise<void> {
-  const version = ++requestVersion.value;
-  loading.value = true;
-  error.value = null;
-  try {
-    const url = getUrl(getAppState().options.path);
-    const pages = loadedPages.value;
-    const event: Record<string, unknown> = {
-      url,
-      sort: currentSort.value,
-      keyword: searchKeyword.value,
-    };
-    if (searchKeyword.value) event.page = 1;
-    if (!(await getComments(event))) return;
-    for (let page = 2; page <= pages; page++) {
-      if (!(await loadNextPage(url, page))) break;
-    }
-  } finally {
-    if (version === requestVersion.value) loading.value = false;
-  }
-  if (version === requestVersion.value) emit("refreshed");
+	const version = ++requestVersion.value;
+	loading.value = true;
+	error.value = null;
+	try {
+		const url = getUrl(getAppState().options.path);
+		const pages = loadedPages.value;
+		const event: Record<string, unknown> = {
+			url,
+			sort: currentSort.value,
+			keyword: searchKeyword.value,
+		};
+		if (searchKeyword.value) event.page = 1;
+		if (!(await getComments(event))) return;
+		for (let page = 2; page <= pages; page++) {
+			if (!(await loadNextPage(url, page))) break;
+		}
+	} finally {
+		if (version === requestVersion.value) loading.value = false;
+	}
+	if (version === requestVersion.value) emit("refreshed");
 }
 
 /**
@@ -300,23 +307,23 @@ async function refreshPreservingState(): Promise<void> {
  * @param sort 目标排序
  */
 function setSort(sort: string): void {
-  if (currentSort.value === sort) return;
-  currentSort.value = sort;
-  resetComments();
-  void initComments();
+	if (currentSort.value === sort) return;
+	currentSort.value = sort;
+	resetComments();
+	void initComments();
 }
 
 /** 加载更多（1.x onExpand 对齐） */
 async function onExpand(): Promise<void> {
-  if (loadingMore.value) return;
-  loadingMore.value = true;
-  loadedPages.value++;
-  try {
-    const url = getUrl(getAppState().options.path);
-    await loadNextPage(url, loadedPages.value);
-  } finally {
-    loadingMore.value = false;
-  }
+	if (loadingMore.value) return;
+	loadingMore.value = true;
+	loadedPages.value++;
+	try {
+		const url = getUrl(getAppState().options.path);
+		await loadNextPage(url, loadedPages.value);
+	} finally {
+		loadingMore.value = false;
+	}
 }
 
 /**
@@ -324,11 +331,12 @@ async function onExpand(): Promise<void> {
  * @returns 最旧时间戳；无可参考项时返回 undefined
  */
 function getOldestCreated(): number | undefined {
-  let min = Number.POSITIVE_INFINITY;
-  for (const item of comments.value) {
-    if (!item.top && (item.created ?? Number.POSITIVE_INFINITY) < min) min = item.created ?? Number.POSITIVE_INFINITY;
-  }
-  return min === Number.POSITIVE_INFINITY ? undefined : min;
+	let min = Number.POSITIVE_INFINITY;
+	for (const item of comments.value) {
+		if (!item.top && (item.created ?? Number.POSITIVE_INFINITY) < min)
+			min = item.created ?? Number.POSITIVE_INFINITY;
+	}
+	return min === Number.POSITIVE_INFINITY ? undefined : min;
 }
 
 /**
@@ -337,19 +345,32 @@ function getOldestCreated(): number | undefined {
  * @param page 页码
  * @returns 是否加载成功
  */
-async function loadNextPage(url: string, page = loadedPages.value): Promise<boolean> {
-  if (searchKeyword.value) {
-    return getComments({ url, page, sort: currentSort.value, keyword: searchKeyword.value });
-  }
-  const before = getOldestCreated();
-  if (before === undefined) return false;
-  return getComments({ url, before, sort: currentSort.value, keyword: searchKeyword.value });
+async function loadNextPage(
+	url: string,
+	page = loadedPages.value,
+): Promise<boolean> {
+	if (searchKeyword.value) {
+		return getComments({
+			url,
+			page,
+			sort: currentSort.value,
+			keyword: searchKeyword.value,
+		});
+	}
+	const before = getOldestCreated();
+	if (before === undefined) return false;
+	return getComments({
+		url,
+		before,
+		sort: currentSort.value,
+		keyword: searchKeyword.value,
+	});
 }
 
 /** 列表渲染完成后回调使用方钩子（1.x onCommentLoaded 对齐） */
 function onCommentLoaded(): void {
-  const hook = getAppState().options.onCommentLoaded;
-  if (typeof hook === "function") hook();
+	const hook = getAppState().options.onCommentLoaded;
+	if (typeof hook === "function") hook();
 }
 
 /**
@@ -358,44 +379,44 @@ function onCommentLoaded(): void {
  * @returns 是否成功
  */
 async function getComments(event: Record<string, unknown>): Promise<boolean> {
-  const version = requestVersion.value;
-  try {
-    const res = await call(getAppState().tcb, "COMMENT_GET", event);
-    if (version !== requestVersion.value) return false;
-    const result = getResponse(res) as {
-      message?: string;
-      data?: CommentDto[];
-      more?: boolean;
-      count?: number;
-    };
-    if (result?.message) {
-      error.value = new TwikooError("CLIENT_ERROR", result.message, {
-        rawMessage: result.message,
-      });
-      return false;
-    }
-    if (result?.data) {
-      comments.value =
-        event.before || (typeof event.page === "number" && event.page > 1)
-          ? comments.value.concat(result.data)
-          : result.data;
-      showExpand.value = result.more === true;
-      count.value = result.count ?? comments.value.length;
-      setTimeout(onCommentLoaded, 0);
-      return true;
-    }
-  } catch (e) {
-    // api 层抛出的已是分类好的 TwikooError（NETWORK / CORS / TIMEOUT / …），保留其 kind
-    if (version === requestVersion.value) {
-      error.value =
-        e instanceof TwikooError
-          ? e
-          : new TwikooError("UNKNOWN", getErrorMessage(e), {
-              rawMessage: getErrorMessage(e),
-            });
-    }
-  }
-  return false;
+	const version = requestVersion.value;
+	try {
+		const res = await call(getAppState().tcb, "COMMENT_GET", event);
+		if (version !== requestVersion.value) return false;
+		const result = getResponse(res) as {
+			message?: string;
+			data?: CommentDto[];
+			more?: boolean;
+			count?: number;
+		};
+		if (result?.message) {
+			error.value = new TwikooError("CLIENT_ERROR", result.message, {
+				rawMessage: result.message,
+			});
+			return false;
+		}
+		if (result?.data) {
+			comments.value =
+				event.before || (typeof event.page === "number" && event.page > 1)
+					? comments.value.concat(result.data)
+					: result.data;
+			showExpand.value = result.more === true;
+			count.value = result.count ?? comments.value.length;
+			setTimeout(onCommentLoaded, 0);
+			return true;
+		}
+	} catch (e) {
+		// api 层抛出的已是分类好的 TwikooError（NETWORK / CORS / TIMEOUT / …），保留其 kind
+		if (version === requestVersion.value) {
+			error.value =
+				e instanceof TwikooError
+					? e
+					: new TwikooError("UNKNOWN", getErrorMessage(e), {
+							rawMessage: getErrorMessage(e),
+						});
+		}
+	}
+	return false;
 }
 
 /**
@@ -406,7 +427,7 @@ async function getComments(event: Record<string, unknown>): Promise<boolean> {
  * @param err 子组件上报的错误
  */
 function onError(err: TwikooError): void {
-  error.value = err;
+	error.value = err;
 }
 
 /**
@@ -414,35 +435,35 @@ function onError(err: TwikooError): void {
  * @param id 主楼评论 ID（空串表示取消）
  */
 function onReply(id: string): void {
-  replyId.value = id;
+	replyId.value = id;
 }
 
 /** 打开管理面板（1.x openAdmin 对齐） */
 function openAdmin(): void {
-  emit("admin");
+	emit("admin");
 }
 
 /** 配置更新后重新拉取公开配置（总线事件处理器必须是同步签名，故包一层） */
 function onConfigUpdated(): void {
-  void initConfig();
+	void initConfig();
 }
 
 /** 配置更新后保持状态刷新评论列表 */
 function onConfigRefresh(): void {
-  void refreshPreservingState();
+	void refreshPreservingState();
 }
 
 onMounted(() => {
-  void initConfig();
-  void initViewCount();
-  void initComments();
-  // 保存配置后同步刷新配置和评论可见性（1.x app.$on('configUpdated') 等价物）
-  busOn(EVENT_CONFIG_UPDATED, onConfigUpdated);
-  busOn(EVENT_CONFIG_UPDATED, onConfigRefresh);
+	void initConfig();
+	void initViewCount();
+	void initComments();
+	// 保存配置后同步刷新配置和评论可见性（1.x app.$on('configUpdated') 等价物）
+	busOn(EVENT_CONFIG_UPDATED, onConfigUpdated);
+	busOn(EVENT_CONFIG_UPDATED, onConfigRefresh);
 });
 
 onUnmounted(() => {
-  busOff(EVENT_CONFIG_UPDATED, onConfigUpdated);
-  busOff(EVENT_CONFIG_UPDATED, onConfigRefresh);
+	busOff(EVENT_CONFIG_UPDATED, onConfigUpdated);
+	busOff(EVENT_CONFIG_UPDATED, onConfigRefresh);
 });
 </script>

@@ -14,10 +14,10 @@ import type { ServerConfig } from "../types";
 
 /** 共享状态容器 */
 const state = reactive<{
-  /** 管理端全量配置（`GET_CONFIG_FOR_ADMIN` 下发） */
-  serverConfig: ServerConfig;
+	/** 管理端全量配置（`GET_CONFIG_FOR_ADMIN` 下发） */
+	serverConfig: ServerConfig;
 }>({
-  serverConfig: {},
+	serverConfig: {},
 });
 
 /**
@@ -25,7 +25,7 @@ const state = reactive<{
  * @param config 配置对象
  */
 export function setServerConfig(config: ServerConfig): void {
-  state.serverConfig = config;
+	state.serverConfig = config;
 }
 
 /**
@@ -33,5 +33,5 @@ export function setServerConfig(config: ServerConfig): void {
  * @returns 管理端全量配置
  */
 export function getServerConfig(): ServerConfig {
-  return state.serverConfig;
+	return state.serverConfig;
 }

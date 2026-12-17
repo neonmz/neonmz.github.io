@@ -24,12 +24,12 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import TkIcon from "./TkIcon.vue";
 import type { TwikooError } from "../utils/api";
+import TkIcon from "./TkIcon.vue";
 
 const props = defineProps<{
-  /** 统一错误对象（TwikooError） */
-  error: TwikooError;
+	/** 统一错误对象（TwikooError） */
+	error: TwikooError;
 }>();
 
 /** 详情展开态（缺省收起） */
@@ -37,14 +37,14 @@ const expanded = ref(false);
 
 /** 标题（按 kind 映射，场景表）*/
 const KIND_TITLES: Record<string, string> = {
-  NETWORK: "无法连接到后端",
-  CORS: "请求被跨域策略拦截",
-  TIMEOUT: "请求超时",
-  REJECTED: "请求过于频繁",
-  NOT_FOUND: "接口地址不存在",
-  CLIENT_ERROR: "请求失败",
-  SERVER_ERROR: "后端异常",
-  UNKNOWN: "出现未知错误",
+	NETWORK: "无法连接到后端",
+	CORS: "请求被跨域策略拦截",
+	TIMEOUT: "请求超时",
+	REJECTED: "请求过于频繁",
+	NOT_FOUND: "接口地址不存在",
+	CLIENT_ERROR: "请求失败",
+	SERVER_ERROR: "后端异常",
+	UNKNOWN: "出现未知错误",
 };
 
 /** 卡片标题 */
@@ -52,8 +52,8 @@ const title = computed(() => KIND_TITLES[props.error.kind] ?? "出现错误");
 
 /** 一行说明（rawMessage 截断） */
 const message = computed(() => {
-  const raw = props.error.rawMessage || props.error.message;
-  return raw.length > 120 ? `${raw.slice(0, 120)}...` : raw;
+	const raw = props.error.rawMessage || props.error.message;
+	return raw.length > 120 ? `${raw.slice(0, 120)}...` : raw;
 });
 
 /** 详情（原始响应片段） */

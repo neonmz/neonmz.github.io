@@ -15,20 +15,23 @@
  * - 主题 `<link>` 的宿主元素从「写死 `#twikoo`」改为「`#twikoo` → `.twikoo` → body」
  *   逐级回退，避免自定义挂载点（如 demo 的 `#tcomment`）时抛 TypeError。
  */
-import { logger } from "./logger";
+
 import { getAppState } from "./api";
+import { logger } from "./logger";
 
 /** Prism 默认 CDN 前缀（1.x 同值） */
 const PRISM_CDN = "https://cdn.jsdelivr.net/npm/prismjs@1.28.0";
 
 /** Prism 命名空间最小结构面（仅本模块用到的成员） */
 interface PrismApi {
-  plugins: Record<string, Record<string, unknown>>;
-  highlightAllUnder: (element: Element) => void;
+	plugins: Record<string, Record<string, unknown>>;
+	highlightAllUnder: (element: Element) => void;
 }
 
 /** 全局 window 上的 Prism（Core 加载前先放一个 `{ manual: true }` 占位） */
-type WindowWithPrism = Window & { Prism?: { manual?: boolean } & Partial<PrismApi> };
+type WindowWithPrism = Window & {
+	Prism?: { manual?: boolean } & Partial<PrismApi>;
+};
 
 /** Prism core 加载 Promise（进程内只加载一次；失败缓存为 null 避免反复重试） */
 let prismPromise: Promise<PrismApi | null> | null = null;
@@ -44,8 +47,8 @@ let cssEl: HTMLLinkElement | null = null;
  * @returns CDN 前缀
  */
 function resolvePrismCdn(): string {
-  const custom = getAppState().options.prismCdn;
-  return typeof custom === "string" && custom ? custom : PRISM_CDN;
+	const custom = getAppState().options.prismCdn;
+	return typeof custom === "string" && custom ? custom : PRISM_CDN;
 }
 
 /**
@@ -53,11 +56,11 @@ function resolvePrismCdn(): string {
  * @returns 宿主元素（`#twikoo` → `.twikoo` → `document.body`）
  */
 function getRootEl(): HTMLElement {
-  return (
-    document.getElementById("twikoo") ??
-    document.querySelector<HTMLElement>(".twikoo") ??
-    document.body
-  );
+	return (
+		document.getElementById("twikoo") ??
+		document.querySelector<HTMLElement>(".twikoo") ??
+		document.body
+	);
 }
 
 /**
@@ -65,23 +68,26 @@ function getRootEl(): HTMLElement {
  * @returns Prism 命名空间；加载失败返回 null
  */
 async function loadPrism(): Promise<PrismApi | null> {
-  const win = window as WindowWithPrism;
-  // 必须在 Prism core 求值前写好 manual 标记：core 会读 `window.Prism.manual`
-  // 决定是否在 DOMContentLoaded 时自动高亮（1.x 同序）
-  win.Prism = win.Prism ?? {};
-  win.Prism.manual = true;
+	const win = window as WindowWithPrism;
+	// 必须在 Prism core 求值前写好 manual 标记：core 会读 `window.Prism.manual`
+	// 决定是否在 DOMContentLoaded 时自动高亮（1.x 同序）
+	win.Prism = win.Prism ?? {};
+	win.Prism.manual = true;
 
-  const mod = (await import("prismjs")) as unknown as { default?: PrismApi } & PrismApi;
-  const Prism = mod.default ?? mod;
-  // Rollup/Vite 下 prismjs 只写 module.exports，不会挂到 window；插件靠全局探测，
-  // 因此这里显式桥接一次（webpack 5 由 `global` → `globalThis` 自动完成）
-  win.Prism = Prism;
+	const mod = (await import("prismjs")) as unknown as {
+		default?: PrismApi;
+	} & PrismApi;
+	const Prism = mod.default ?? mod;
+	// Rollup/Vite 下 prismjs 只写 module.exports，不会挂到 window；插件靠全局探测，
+	// 因此这里显式桥接一次（webpack 5 由 `global` → `globalThis` 自动完成）
+	win.Prism = Prism;
 
-  await import("prismjs/plugins/autoloader/prism-autoloader.js");
-  const autoloader = Prism.plugins.autoloader;
-  if (autoloader) autoloader.languages_path = `${resolvePrismCdn()}/components/`;
-  loadedPlugins.add("autoloader");
-  return Prism;
+	await import("prismjs/plugins/autoloader/prism-autoloader.js");
+	const autoloader = Prism.plugins.autoloader;
+	if (autoloader)
+		autoloader.languages_path = `${resolvePrismCdn()}/components/`;
+	loadedPlugins.add("autoloader");
+	return Prism;
 }
 
 /**
@@ -93,21 +99,23 @@ async function loadPrism(): Promise<PrismApi | null> {
  * @param plugins `HIGHLIGHT_PLUGIN` 原始值（逗号分隔；`none`/空表示不装载）
  */
 async function ensurePlugins(plugins: string): Promise<void> {
-  if (!plugins || plugins === "none") return;
-  const wanted = plugins
-    .split(",")
-    .map((p) => p.trim())
-    .filter((p) => p === "showLanguage" || p === "copyButton");
-  if (wanted.length === 0 || wanted.every((p) => loadedPlugins.has(p))) return;
-  await import("prismjs/plugins/toolbar/prism-toolbar.js");
-  for (const plugin of wanted) {
-    if (plugin === "showLanguage") {
-      await import("prismjs/plugins/show-language/prism-show-language.js");
-    } else {
-      await import("prismjs/plugins/copy-to-clipboard/prism-copy-to-clipboard.js");
-    }
-    loadedPlugins.add(plugin);
-  }
+	if (!plugins || plugins === "none") return;
+	const wanted = plugins
+		.split(",")
+		.map((p) => p.trim())
+		.filter((p) => p === "showLanguage" || p === "copyButton");
+	if (wanted.length === 0 || wanted.every((p) => loadedPlugins.has(p))) return;
+	await import("prismjs/plugins/toolbar/prism-toolbar.js");
+	for (const plugin of wanted) {
+		if (plugin === "showLanguage") {
+			await import("prismjs/plugins/show-language/prism-show-language.js");
+		} else {
+			await import(
+				"prismjs/plugins/copy-to-clipboard/prism-copy-to-clipboard.js"
+			);
+		}
+		loadedPlugins.add(plugin);
+	}
 }
 
 /**
@@ -116,18 +124,18 @@ async function ensurePlugins(plugins: string): Promise<void> {
  * @param prismCdn CDN 前缀
  */
 function loadCss(theme: string, prismCdn: string): void {
-  if (!theme || theme === "none") return;
-  const root = getRootEl();
-  if (cssEl && root.contains(cssEl)) return;
-  const link = document.createElement("link");
-  link.href =
-    theme === "default"
-      ? `${prismCdn}/themes/prism.min.css`
-      : `${prismCdn}/themes/prism-${theme}.min.css`;
-  link.rel = "stylesheet";
-  link.type = "text/css";
-  root.appendChild(link);
-  cssEl = link;
+	if (!theme || theme === "none") return;
+	const root = getRootEl();
+	if (cssEl && root.contains(cssEl)) return;
+	const link = document.createElement("link");
+	link.href =
+		theme === "default"
+			? `${prismCdn}/themes/prism.min.css`
+			: `${prismCdn}/themes/prism-${theme}.min.css`;
+	link.rel = "stylesheet";
+	link.type = "text/css";
+	root.appendChild(link);
+	cssEl = link;
 }
 
 /**
@@ -139,22 +147,26 @@ function loadCss(theme: string, prismCdn: string): void {
  * @param theme `HIGHLIGHT_THEME` 取值
  * @param plugins `HIGHLIGHT_PLUGIN` 取值（逗号分隔）
  */
-export function renderCode(el: Element | null, theme?: string, plugins?: string): void {
-  if (!el) return;
-  // 未配置主题/插件时仍需高亮（1.x 行为：主题只影响样式表，不影响高亮本身）
-  prismPromise =
-    prismPromise ??
-    loadPrism().catch((e: unknown) => {
-      logger.warn("Prism 代码高亮加载失败", e);
-      return null;
-    });
-  void prismPromise
-    .then(async (Prism) => {
-      if (!Prism) return;
-      await ensurePlugins(plugins ?? "");
-      loadCss(theme ?? "", resolvePrismCdn());
-      Prism.highlightAllUnder(el);
-    })
-    // 高亮属增强能力：任何异常只告警，绝不影响评论渲染（1.x 同类兜底）
-    .catch((e: unknown) => logger.warn("代码高亮执行失败", e));
+export function renderCode(
+	el: Element | null,
+	theme?: string,
+	plugins?: string,
+): void {
+	if (!el) return;
+	// 未配置主题/插件时仍需高亮（1.x 行为：主题只影响样式表，不影响高亮本身）
+	prismPromise =
+		prismPromise ??
+		loadPrism().catch((e: unknown) => {
+			logger.warn("Prism 代码高亮加载失败", e);
+			return null;
+		});
+	void prismPromise
+		.then(async (Prism) => {
+			if (!Prism) return;
+			await ensurePlugins(plugins ?? "");
+			loadCss(theme ?? "", resolvePrismCdn());
+			Prism.highlightAllUnder(el);
+		})
+		// 高亮属增强能力：任何异常只告警，绝不影响评论渲染（1.x 同类兜底）
+		.catch((e: unknown) => logger.warn("代码高亮执行失败", e));
 }

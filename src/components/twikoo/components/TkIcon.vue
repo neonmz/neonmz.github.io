@@ -13,17 +13,19 @@ import { computed } from "vue";
 import { ICONS } from "./icons";
 
 const props = defineProps<{
-  /** 图标名（icons.ts 注册表键名，如 "paper-plane"） */
-  name: string;
+	/** 图标名（icons.ts 注册表键名，如 "paper-plane"） */
+	name: string;
 }>();
 
 /** 当前图标的 SVG 内容（未注册的图标为空串并告警） */
 const svg = computed<string>(() => {
-  const content = ICONS[props.name];
-  if (!content) {
-    console.warn(`[twikoo] 未注册的图标: ${props.name}（请在 components/icons.ts 登记）`);
-    return "";
-  }
-  return content;
+	const content = ICONS[props.name];
+	if (!content) {
+		console.warn(
+			`[twikoo] 未注册的图标: ${props.name}（请在 components/icons.ts 登记）`,
+		);
+		return "";
+	}
+	return content;
 });
 </script>

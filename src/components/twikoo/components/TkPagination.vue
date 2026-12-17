@@ -57,19 +57,19 @@ import { t } from "../utils";
 
 /** 组件属性 */
 const props = withDefaults(
-  defineProps<{
-    /** 每页条数 */
-    pageSize?: number;
-    /** 总条数 */
-    total?: number;
-  }>(),
-  { pageSize: 10, total: 0 },
+	defineProps<{
+		/** 每页条数 */
+		pageSize?: number;
+		/** 总条数 */
+		total?: number;
+	}>(),
+	{ pageSize: 10, total: 0 },
 );
 
 /** 组件事件 */
 const emit = defineEmits<{
-  (e: "current-change", page: number): void;
-  (e: "page-size-change", pageSize: number): void;
+	(e: "current-change", page: number): void;
+	(e: "page-size-change", pageSize: number): void;
 }>();
 
 /** 当前页 */
@@ -86,15 +86,19 @@ const pageCount = computed(() => Math.ceil(props.total / props.pageSize));
 
 /** 按 1.x 规则重新生成页码列表 */
 function generatePager(): void {
-  const list: Array<{ title: string; page: number }> = [];
-  for (let page = 1; page <= pageCount.value; page++) {
-    if (Math.abs(currentPage.value - page) < 3 || page === 1 || page === pageCount.value) {
-      list.push({ title: `${page}`, page });
-    } else if (Math.abs(currentPage.value - page) < 4) {
-      list.push({ title: "...", page });
-    }
-  }
-  pagers.value = list;
+	const list: Array<{ title: string; page: number }> = [];
+	for (let page = 1; page <= pageCount.value; page++) {
+		if (
+			Math.abs(currentPage.value - page) < 3 ||
+			page === 1 ||
+			page === pageCount.value
+		) {
+			list.push({ title: `${page}`, page });
+		} else if (Math.abs(currentPage.value - page) < 4) {
+			list.push({ title: "...", page });
+		}
+	}
+	pagers.value = list;
 }
 
 /**
@@ -102,12 +106,12 @@ function generatePager(): void {
  * @param pageNum 目标页码（字符串或数字）
  */
 function currentChange(pageNum: number | string): void {
-  currentPage.value = Number.parseInt(String(pageNum), 10) || 1;
-  if (currentPage.value > pageCount.value) currentPage.value = pageCount.value;
-  if (currentPage.value < 1) currentPage.value = 1;
-  userInput.value = 0;
-  emit("current-change", currentPage.value);
-  generatePager();
+	currentPage.value = Number.parseInt(String(pageNum), 10) || 1;
+	if (currentPage.value > pageCount.value) currentPage.value = pageCount.value;
+	if (currentPage.value < 1) currentPage.value = 1;
+	userInput.value = 0;
+	emit("current-change", currentPage.value);
+	generatePager();
 }
 
 /**
@@ -115,8 +119,8 @@ function currentChange(pageNum: number | string): void {
  * @param size 新的每页条数
  */
 function onPageSizeChange(size: number | string): void {
-  userPageSize.value = 0;
-  emit("page-size-change", Number.parseInt(String(size), 10));
+	userPageSize.value = 0;
+	emit("page-size-change", Number.parseInt(String(size), 10));
 }
 
 /**
@@ -124,7 +128,7 @@ function onPageSizeChange(size: number | string): void {
  * @param pageNum 输入值
  */
 function handleInput(pageNum: number | string): void {
-  userInput.value = Number.parseInt(String(pageNum), 10);
+	userInput.value = Number.parseInt(String(pageNum), 10);
 }
 
 /**
@@ -132,14 +136,14 @@ function handleInput(pageNum: number | string): void {
  * @param size 输入值
  */
 function handleInputPageSize(size: number | string): void {
-  userPageSize.value = Number.parseInt(String(size), 10);
+	userPageSize.value = Number.parseInt(String(size), 10);
 }
 
 /**
  * 总数变化后重算页码。
  */
 function onTotalChange(): void {
-  generatePager();
+	generatePager();
 }
 
 watch(() => props.total, onTotalChange, { immediate: true });

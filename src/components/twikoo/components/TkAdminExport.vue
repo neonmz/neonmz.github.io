@@ -23,9 +23,9 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import TkButton from "../components/TkButton.vue";
-import { call, t } from "../utils";
-import { getAppState, getResponse, getErrorMessage } from "../utils/api";
 import type { ServerAdminConfig } from "../types";
+import { call, t } from "../utils";
+import { getAppState, getErrorMessage, getResponse } from "../utils/api";
 
 /** 导出进行中 */
 const loading = ref(false);
@@ -35,16 +35,18 @@ const loading = ref(false);
  * @param collection 集合名
  */
 async function doExport(collection: string): Promise<void> {
-  loading.value = true;
-  try {
-    const res = await call(getAppState().tcb, "COMMENT_EXPORT_FOR_ADMIN", { collection });
-    const result = getResponse(res) as { data?: unknown };
-    if (result.data) downloadJson(`twikoo-${collection}.json`, result.data);
-  } catch (e) {
-    alert(getErrorMessage(e));
-  } finally {
-    loading.value = false;
-  }
+	loading.value = true;
+	try {
+		const res = await call(getAppState().tcb, "COMMENT_EXPORT_FOR_ADMIN", {
+			collection,
+		});
+		const result = getResponse(res) as { data?: unknown };
+		if (result.data) downloadJson(`twikoo-${collection}.json`, result.data);
+	} catch (e) {
+		alert(getErrorMessage(e));
+	} finally {
+		loading.value = false;
+	}
 }
 
 /**
@@ -54,19 +56,22 @@ async function doExport(collection: string): Promise<void> {
  * 否则回灌时会被当作配置项写进库。
  */
 async function exportConfig(): Promise<void> {
-  loading.value = true;
-  try {
-    const res = await call(getAppState().tcb, "GET_CONFIG_FOR_ADMIN", {});
-    const result = getResponse(res) as { config?: ServerAdminConfig };
-    if (!result.config) return;
-    const config = { ...result.config };
-    delete config.VERSION;
-    downloadJson(`twikoo-config-${new Date().toISOString().slice(0, 10)}.json`, config);
-  } catch (e) {
-    alert(getErrorMessage(e));
-  } finally {
-    loading.value = false;
-  }
+	loading.value = true;
+	try {
+		const res = await call(getAppState().tcb, "GET_CONFIG_FOR_ADMIN", {});
+		const result = getResponse(res) as { config?: ServerAdminConfig };
+		if (!result.config) return;
+		const config = { ...result.config };
+		delete config.VERSION;
+		downloadJson(
+			`twikoo-config-${new Date().toISOString().slice(0, 10)}.json`,
+			config,
+		);
+	} catch (e) {
+		alert(getErrorMessage(e));
+	} finally {
+		loading.value = false;
+	}
 }
 
 /**
@@ -75,11 +80,15 @@ async function exportConfig(): Promise<void> {
  * @param json 数据
  */
 function downloadJson(fileName: string, json: unknown): void {
-  const jsonStr = json instanceof Object ? JSON.stringify(json, null, 2) : String(json);
-  const blob = new Blob([jsonStr]);
-  const saveLink = document.createElementNS("http://www.w3.org/1999/xhtml", "a") as HTMLAnchorElement;
-  saveLink.href = URL.createObjectURL(blob);
-  saveLink.download = fileName;
-  saveLink.click();
+	const jsonStr =
+		json instanceof Object ? JSON.stringify(json, null, 2) : String(json);
+	const blob = new Blob([jsonStr]);
+	const saveLink = document.createElementNS(
+		"http://www.w3.org/1999/xhtml",
+		"a",
+	) as HTMLAnchorElement;
+	saveLink.href = URL.createObjectURL(blob);
+	saveLink.download = fileName;
+	saveLink.click();
 }
 </script>

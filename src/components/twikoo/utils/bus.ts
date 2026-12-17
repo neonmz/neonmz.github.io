@@ -31,9 +31,9 @@ export const EVENT_SHOW_ADMIN_ENTRY = "showAdminEntry";
  * @param handler 处理器
  */
 export function on(event: string, handler: Handler): void {
-  const set = handlers.get(event) ?? new Set<Handler>();
-  set.add(handler);
-  handlers.set(event, set);
+	const set = handlers.get(event) ?? new Set<Handler>();
+	set.add(handler);
+	handlers.set(event, set);
 }
 
 /**
@@ -42,7 +42,7 @@ export function on(event: string, handler: Handler): void {
  * @param handler 处理器
  */
 export function off(event: string, handler: Handler): void {
-  handlers.get(event)?.delete(handler);
+	handlers.get(event)?.delete(handler);
 }
 
 /**
@@ -51,10 +51,10 @@ export function off(event: string, handler: Handler): void {
  * @param args 事件参数
  */
 export function emit(event: string, ...args: unknown[]): void {
-  for (const handler of handlers.get(event) ?? []) handler(...args);
+	for (const handler of handlers.get(event) ?? []) handler(...args);
 }
 
 /** 清空全部订阅（组件整体卸载/测试隔离用） */
 export function clearAll(): void {
-  handlers.clear();
+	handlers.clear();
 }

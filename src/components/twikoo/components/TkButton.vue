@@ -30,28 +30,34 @@ import TkIcon from "./TkIcon.vue";
 
 /** 按钮视觉类型 */
 const props = withDefaults(
-  defineProps<{
-    /** 视觉类型（`text` 为无边框文字按钮，`info` 为中性色按钮） */
-    type?: "primary" | "default" | "info" | "text";
-    /** 尺寸（mini 与 small 有可见差异）*/
-    size?: "large" | "mini" | "small" | "default" | "";
-    disabled?: boolean;
-    loading?: boolean;
-    /** 原生 type */
-    nativeType?: "button" | "submit" | "reset";
-  }>(),
-  { type: "default", size: "", disabled: false, loading: false, nativeType: "button" },
+	defineProps<{
+		/** 视觉类型（`text` 为无边框文字按钮，`info` 为中性色按钮） */
+		type?: "primary" | "default" | "info" | "text";
+		/** 尺寸（mini 与 small 有可见差异）*/
+		size?: "large" | "mini" | "small" | "default" | "";
+		disabled?: boolean;
+		loading?: boolean;
+		/** 原生 type */
+		nativeType?: "button" | "submit" | "reset";
+	}>(),
+	{
+		type: "default",
+		size: "",
+		disabled: false,
+		loading: false,
+		nativeType: "button",
+	},
 );
 
 /** 点击事件（禁用/加载中不触发） */
-const emit = defineEmits<{ (e: "click", evt: MouseEvent): void }>();
+const emit = defineEmits<(e: "click", evt: MouseEvent) => void>();
 
 /**
  * 点击转发（禁用/加载中不触发）。
  * @param evt 点击事件
  */
 function handleClick(evt: MouseEvent): void {
-  if (props.disabled || props.loading) return;
-  emit("click", evt);
+	if (props.disabled || props.loading) return;
+	emit("click", evt);
 }
 </script>

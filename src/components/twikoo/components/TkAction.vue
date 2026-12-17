@@ -40,45 +40,51 @@ import TkIcon from "../components/TkIcon.vue";
 
 /** 组件属性 */
 const props = withDefaults(
-  defineProps<{
-    /** 当前访问者是否已点赞 */
-    liked?: boolean;
-    /** 当前访问者是否已点踩 */
-    disliked?: boolean;
-    /** 点赞数 */
-    likeCount?: number;
-    /** 点踩数 */
-    dislikeCount?: number;
-    /** 回复数 */
-    repliesCount?: number;
-    /** 是否显示点踩按钮（`SHOW_DISLIKE` 配置） */
-    showDislike?: boolean;
-    /** 是否显示删除按钮（仅评论作者） */
-    showDelete?: boolean;
-  }>(),
-  {
-    liked: false,
-    disliked: false,
-    likeCount: 0,
-    dislikeCount: 0,
-    repliesCount: 0,
-    showDislike: true,
-    showDelete: false,
-  },
+	defineProps<{
+		/** 当前访问者是否已点赞 */
+		liked?: boolean;
+		/** 当前访问者是否已点踩 */
+		disliked?: boolean;
+		/** 点赞数 */
+		likeCount?: number;
+		/** 点踩数 */
+		dislikeCount?: number;
+		/** 回复数 */
+		repliesCount?: number;
+		/** 是否显示点踩按钮（`SHOW_DISLIKE` 配置） */
+		showDislike?: boolean;
+		/** 是否显示删除按钮（仅评论作者） */
+		showDelete?: boolean;
+	}>(),
+	{
+		liked: false,
+		disliked: false,
+		likeCount: 0,
+		dislikeCount: 0,
+		repliesCount: 0,
+		showDislike: true,
+		showDelete: false,
+	},
 );
 
 /** 组件事件（1.x `$emit` 同名保留） */
 const emit = defineEmits<{
-  (e: "like"): void;
-  (e: "dislike"): void;
-  (e: "reply"): void;
-  (e: "delete"): void;
+	(e: "like"): void;
+	(e: "dislike"): void;
+	(e: "reply"): void;
+	(e: "delete"): void;
 }>();
 
 /** 计数文案（0 时不显示数字，1.x 行为） */
-const likeCountStr = computed(() => (props.likeCount > 0 ? `${props.likeCount}` : ""));
+const likeCountStr = computed(() =>
+	props.likeCount > 0 ? `${props.likeCount}` : "",
+);
 /** 点踩计数文案 */
-const dislikeCountStr = computed(() => (props.dislikeCount > 0 ? `${props.dislikeCount}` : ""));
+const dislikeCountStr = computed(() =>
+	props.dislikeCount > 0 ? `${props.dislikeCount}` : "",
+);
 /** 回复计数文案 */
-const repliesCountStr = computed(() => (props.repliesCount > 0 ? `${props.repliesCount}` : ""));
+const repliesCountStr = computed(() =>
+	props.repliesCount > 0 ? `${props.repliesCount}` : "",
+);
 </script>

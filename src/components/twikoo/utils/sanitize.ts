@@ -9,8 +9,8 @@ import DOMPurify from "dompurify";
  * @returns 消毒后 HTML
  */
 export function sanitizeHtml(html: unknown): string {
-  return DOMPurify.sanitize(typeof html === "string" ? html : "", {
-    FORBID_TAGS: ["style"],
-    FORBID_ATTR: ["style"],
-  });
+	return DOMPurify.sanitize(typeof html === "string" ? html : "", {
+		FORBID_TAGS: ["style"],
+		FORBID_ATTR: ["style"],
+	});
 }

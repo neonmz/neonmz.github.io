@@ -24,28 +24,28 @@
  * 2.0 新代码不得使用，派生实际渠道见 {@link ActiveChannelType}。
  */
 export type ChannelType =
-  | "webhook"
-  | "qmsg"
-  | "serverchan"
-  | "serverchain"
-  | "pushplus"
-  | "dingtalk"
-  | "wecom"
-  | "bark"
-  | "gocqhttp"
-  | "onebot"
-  | "atri"
-  | "pushdeer"
-  | "igot"
-  | "telegram"
-  | "feishu"
-  | "lark"
-  | "ifttt"
-  | "wecombot"
-  | "discord"
-  | "wxpusher"
-  | "ntfy"
-  | "join";
+	| "webhook"
+	| "qmsg"
+	| "serverchan"
+	| "serverchain"
+	| "pushplus"
+	| "dingtalk"
+	| "wecom"
+	| "bark"
+	| "gocqhttp"
+	| "onebot"
+	| "atri"
+	| "pushdeer"
+	| "igot"
+	| "telegram"
+	| "feishu"
+	| "lark"
+	| "ifttt"
+	| "wecombot"
+	| "discord"
+	| "wxpusher"
+	| "ntfy"
+	| "join";
 
 /**
  * 2.0 实际支持的推送渠道类型。
@@ -62,27 +62,27 @@ export type ActiveChannelType = Exclude<ChannelType, "serverchain">;
  * {@link PushooChannelValidity} 编译期守卫保证。
  */
 export const PUSHOO_CHANNELS = [
-  "webhook",
-  "qmsg",
-  "serverchan",
-  "pushplus",
-  "dingtalk",
-  "wecom",
-  "bark",
-  "gocqhttp",
-  "onebot",
-  "atri",
-  "pushdeer",
-  "igot",
-  "telegram",
-  "feishu",
-  "lark",
-  "ifttt",
-  "wecombot",
-  "discord",
-  "wxpusher",
-  "ntfy",
-  "join",
+	"webhook",
+	"qmsg",
+	"serverchan",
+	"pushplus",
+	"dingtalk",
+	"wecom",
+	"bark",
+	"gocqhttp",
+	"onebot",
+	"atri",
+	"pushdeer",
+	"igot",
+	"telegram",
+	"feishu",
+	"lark",
+	"ifttt",
+	"wecombot",
+	"discord",
+	"wxpusher",
+	"ntfy",
+	"join",
 ] as const;
 
 /** 编译期完备性守卫：约束为 `never`，一旦有渠道漏列即触发约束错误 */
@@ -98,7 +98,7 @@ type EnsureAllChannelsValid<T extends true> = T;
  * 被排除出的缺失成员类型不满足 `never` 约束，编译立即失败，从而强制清单与类型同步。
  */
 export type PushooChannelCoverage = EnsureAllChannelsListed<
-  Exclude<ActiveChannelType, (typeof PUSHOO_CHANNELS)[number]>
+	Exclude<ActiveChannelType, (typeof PUSHOO_CHANNELS)[number]>
 >;
 
 /**
@@ -109,7 +109,7 @@ export type PushooChannelCoverage = EnsureAllChannelsListed<
  * （原先由 `as const satisfies` 承担的校验，isolatedDeclarations 下改由此处承担。）
  */
 export type PushooChannelValidity = EnsureAllChannelsValid<
-  (typeof PUSHOO_CHANNELS)[number] extends ActiveChannelType ? true : false
+	(typeof PUSHOO_CHANNELS)[number] extends ActiveChannelType ? true : false
 >;
 
 /**
@@ -123,74 +123,77 @@ export const pushooChannels: readonly string[] = [...PUSHOO_CHANNELS];
 
 /** nodemailer 内置 SMTP 服务商名（`SMTP_SERVICE` 取值，1.x 基线全量保留） */
 export const smtpServices: readonly string[] = [
-  "126",
-  "163",
-  "1und1",
-  "AOL",
-  "DebugMail",
-  "DynectEmail",
-  "FastMail",
-  "GandiMail",
-  "Gmail",
-  "Godaddy",
-  "GodaddyAsia",
-  "GodaddyEurope",
-  "Hotmail",
-  "Mail.ru",
-  "Maildev",
-  "Mailgun",
-  "Mailjet",
-  "Mailosaur",
-  "Mandrill",
-  "Naver",
-  "OpenMailBox",
-  "Outlook365",
-  "Postmark",
-  "QQ",
-  "QQex",
-  "SES",
-  "SES-EU-WEST-1",
-  "SES-US-EAST-1",
-  "SES-US-WEST-2",
-  "SendCloud",
-  "SendGrid",
-  "SendPulse",
-  "SendinBlue",
-  "Sparkpost",
-  "Yahoo",
-  "Yandex",
-  "Zoho",
-  "hot.ee",
-  "iCloud",
-  "mail.ee",
-  "qiye.aliyun",
+	"126",
+	"163",
+	"1und1",
+	"AOL",
+	"DebugMail",
+	"DynectEmail",
+	"FastMail",
+	"GandiMail",
+	"Gmail",
+	"Godaddy",
+	"GodaddyAsia",
+	"GodaddyEurope",
+	"Hotmail",
+	"Mail.ru",
+	"Maildev",
+	"Mailgun",
+	"Mailjet",
+	"Mailosaur",
+	"Mandrill",
+	"Naver",
+	"OpenMailBox",
+	"Outlook365",
+	"Postmark",
+	"QQ",
+	"QQex",
+	"SES",
+	"SES-EU-WEST-1",
+	"SES-US-EAST-1",
+	"SES-US-WEST-2",
+	"SendCloud",
+	"SendGrid",
+	"SendPulse",
+	"SendinBlue",
+	"Sparkpost",
+	"Yahoo",
+	"Yandex",
+	"Zoho",
+	"hot.ee",
+	"iCloud",
+	"mail.ee",
+	"qiye.aliyun",
 ];
 
 /** Prism 代码高亮主题（`HIGHLIGHT_THEME` 取值；`none` 表示仅关闭主题样式表） */
 export const highlightThemes: readonly string[] = [
-  "default",
-  "coy",
-  "dark",
-  "funky",
-  "okaidia",
-  "solarizedlight",
-  "tomorrow",
-  "twilight",
+	"default",
+	"coy",
+	"dark",
+	"funky",
+	"okaidia",
+	"solarizedlight",
+	"tomorrow",
+	"twilight",
 ];
 
 /** Prism 代码高亮插件（`HIGHLIGHT_PLUGIN` 取值，逗号分隔可多选） */
-export const highlightPlugins: readonly string[] = ["showLanguage", "copyButton"];
+export const highlightPlugins: readonly string[] = [
+	"showLanguage",
+	"copyButton",
+];
 
 /** 图床服务（`IMAGE_CDN` 取值；与 TkAdminConfig 的下拉项一一对应） */
 export const imageBedServices: readonly string[] = [
-  "qcloud",
-  "7bu (https://7bu.top)",
-  "see (https://s.ee)",
-  "lskypro",
-  "piclist",
-  "easyimage",
-  "chevereto",
-  "S3 / R2 / MinIO",
+	"qcloud",
+	"7bu (https://7bu.top)",
+	"see (https://s.ee)",
+	"lskypro",
+	"piclist",
+	"easyimage",
+	"chevereto",
+	"S3 / R2 / MinIO",
 ];
 
 /**
@@ -199,22 +202,22 @@ export const imageBedServices: readonly string[] = [
  * TkAdminConfig 用它决定 `IMAGE_CDN_URL` 输入框的显示条件；S3 走 `S3_ENDPOINT` / `S3_CDN_URL`。
  */
 export const customImageBedServices: readonly string[] = [
-  "lskypro",
-  "piclist",
-  "easyimage",
-  "chevereto",
+	"lskypro",
+	"piclist",
+	"easyimage",
+	"chevereto",
 ];
 
 /** 默认头像占位图（`DEFAULT_GRAVATAR` 取值；留空等价于 `initials`） */
 export const defaultGravatar: readonly string[] = [
-  "404",
-  "mp",
-  "identicon",
-  "monsterid",
-  "wavatar",
-  "retro",
-  "robohash",
-  "blank",
+	"404",
+	"mp",
+	"identicon",
+	"monsterid",
+	"wavatar",
+	"retro",
+	"robohash",
+	"blank",
 ];
 
 /** 默认 Gravatar CDN（`GRAVATAR_CDN` 留空时的取值，1.x 基线） */

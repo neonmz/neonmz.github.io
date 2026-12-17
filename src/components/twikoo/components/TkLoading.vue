@@ -14,12 +14,12 @@
 import TkIcon from "./TkIcon.vue";
 
 withDefaults(
-  defineProps<{
-    /** 是否显示遮罩 */
-    visible?: boolean;
-    /** 加载文案 */
-    text?: string;
-  }>(),
-  { visible: false, text: "" },
+	defineProps<{
+		/** 是否显示遮罩 */
+		visible?: boolean;
+		/** 加载文案 */
+		text?: string;
+	}>(),
+	{ visible: false, text: "" },
 );
 </script>

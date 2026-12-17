@@ -12,10 +12,8 @@
 			"!**/src/**/*.css",
 			"!**/src/public/**/*",
 			"!**/src/sw/register.js",
-			"!**/src/sw/register.d.ts",
-			"!**/src/components/twikoo/**/*",
-			"**/src/components/twikoo/twikoo.scss",
-			"!**/src/data/**/*",
+		"!**/src/sw/register.d.ts",
+		"!**/src/data/**/*",
 			"!**/src/content/**/*",
 			"!**/dist/**/*",
 			"!**/node_modules/**/*"

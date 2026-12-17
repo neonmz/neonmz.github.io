@@ -161,76 +161,76 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
-import TkAction from "./TkAction.vue";
-import TkAvatar from "./TkAvatar.vue";
-import TkSubmit from "./TkSubmit.vue";
 import TkIcon from "../components/TkIcon.vue";
+import type { CommentDto, ServerConfig } from "../types";
 import {
-  call,
-  convertLink,
-  popupLightbox,
-  renderCode,
-  renderLinks,
-  renderMath,
-  sanitizeHtml,
-  t,
-  timeago,
+	call,
+	convertLink,
+	popupLightbox,
+	renderCode,
+	renderLinks,
+	renderMath,
+	sanitizeHtml,
+	t,
+	timeago,
 } from "../utils";
 import {
-  getAppState,
-  getResponse,
-  getErrorMessage,
-  TwikooResponseError,
-  type TwikooError,
+	getAppState,
+	getErrorMessage,
+	getResponse,
+	type TwikooError,
+	TwikooResponseError,
 } from "../utils/api";
 import { getServerConfig } from "../utils/state";
 import { EMPTY_CONFIG } from "./defaults";
-import type { CommentDto, ServerConfig } from "../types";
+import TkAction from "./TkAction.vue";
+import TkAvatar from "./TkAvatar.vue";
+import TkSubmit from "./TkSubmit.vue";
 
 /** 组件属性（1.x props 同名保留） */
 const props = withDefaults(
-  defineProps<{
-    /** 评论 DTO */
-    comment: CommentDto;
-    /** 所属根评论 ID（楼中楼回复用） */
-    replyId?: string;
-    /** 是否处于「回复本楼」状态 */
-    replying?: boolean;
-    /** 服务端配置 */
-    config?: ServerConfig;
-  }>(),
-  { replyId: "", replying: false, config: EMPTY_CONFIG },
+	defineProps<{
+		/** 评论 DTO */
+		comment: CommentDto;
+		/** 所属根评论 ID（楼中楼回复用） */
+		replyId?: string;
+		/** 是否处于「回复本楼」状态 */
+		replying?: boolean;
+		/** 服务端配置 */
+		config?: ServerConfig;
+	}>(),
+	{ replyId: "", replying: false, config: EMPTY_CONFIG },
 );
 
 /** 组件事件（1.x `$emit` 同名保留） */
 const emit = defineEmits<{
-  (e: "reply", id: string): void;
-  (e: "load"): void;
-  (e: "expand"): void;
-  (e: "refreshed"): void;
-  (e: "error", error: TwikooError): void;
+	(e: "reply", id: string): void;
+	(e: "load"): void;
+	(e: "expand"): void;
+	(e: "refreshed"): void;
+	(e: "error", error: TwikooError): void;
 }>();
 
 /** 操作系统图标表（1.x 同表） */
 const osList: Record<string, string> = {
-  win: "windows",
-  mac: "apple",
-  ipad: "apple",
-  iphone: "apple",
-  ios: "apple",
-  android: "android",
-  ubuntu: "ubuntu",
-  linux: "linux",
+	win: "windows",
+	mac: "apple",
+	ipad: "apple",
+	iphone: "apple",
+	ios: "apple",
+	android: "android",
+	ubuntu: "ubuntu",
+	linux: "linux",
 };
 
 /** 浏览器图标表（1.x 同表） */
 const browserList: Record<string, string> = {
-  edge: "edge",
-  chrome: "chrome",
-  firefox: "firefox-browser",
-  safari: "safari",
-  explorer: "internet-explorer",
-  ie: "internet-explorer",
+	edge: "edge",
+	chrome: "chrome",
+	firefox: "firefox-browser",
+	safari: "safari",
+	explorer: "internet-explorer",
+	ie: "internet-explorer",
 };
 
 /** 被回复的目标评论 ID（空串表示未处于回复态） */
@@ -263,11 +263,11 @@ const tcbLoggedIn = ref(false);
  * 管理按钮要刷新才出现（#994）。`computed` 会在 `setServerConfig` 写入后自动重算。
  */
 const isLogin = computed(() => {
-  const { tcb } = getAppState();
-  if (tcb?.auth) {
-    return tcbLoggedIn.value;
-  }
-  return getServerConfig().IS_ADMIN === true;
+	const { tcb } = getAppState();
+	if (tcb?.auth) {
+		return tcbLoggedIn.value;
+	}
+	return getServerConfig().IS_ADMIN === true;
 });
 /** 是否被标记为垃圾评论（本地态，替代 1.x 改 props） */
 const localSpam = ref(props.comment.isSpam === true);
@@ -290,21 +290,31 @@ const sanitizedComment = computed(() => sanitizeHtml(props.comment.comment));
 /** 相对时间文案 */
 const displayCreated = computed(() => timeago(props.comment.created));
 /** `<time datetime>` 值 */
-const jsonTimestamp = computed(() => new Date(props.comment.created ?? 0).toJSON());
+const jsonTimestamp = computed(() =>
+	new Date(props.comment.created ?? 0).toJSON(),
+);
 /** `<time title>` 值（本地时间串） */
-const localeTime = computed(() => new Date(props.comment.created ?? 0).toLocaleString());
+const localeTime = computed(() =>
+	new Date(props.comment.created ?? 0).toLocaleString(),
+);
 /** 操作系统图标（未知时回退通用窗口图标） */
 const iconOs = computed(() => getIconBy(props.comment.os ?? "", osList));
 /** 浏览器图标 */
-const iconBrowser = computed(() => getIconBy(props.comment.browser ?? "", browserList));
+const iconBrowser = computed(() =>
+	getIconBy(props.comment.browser ?? "", browserList),
+);
 /** 是否显示「展开」按钮 */
 const showExpand = computed(() => hasExpand.value && !isExpanded.value);
 /** 是否显示「收起」按钮 */
 const showCollapse = computed(() => hasExpand.value && isExpanded.value);
 /** 是否显示正文「展开」 */
-const showContentExpand = computed(() => hasContentExpand.value && !isContentExpanded.value);
+const showContentExpand = computed(
+	() => hasContentExpand.value && !isContentExpanded.value,
+);
 /** 是否显示正文「收起」 */
-const showContentCollapse = computed(() => hasContentExpand.value && isContentExpanded.value);
+const showContentCollapse = computed(
+	() => hasContentExpand.value && isContentExpanded.value,
+);
 /** 个人站点链接（补全协议） */
 const convertedLink = computed(() => convertLink(props.comment.link));
 
@@ -315,39 +325,40 @@ const convertedLink = computed(() => convertLink(props.comment.link));
  * @returns 图标名
  */
 function getIconBy(name: string, list: Record<string, string>): string {
-  const lowerCaseName = name.toLowerCase();
-  for (const key of Object.keys(list)) {
-    if (lowerCaseName.indexOf(key) !== -1) return list[key];
-  }
-  return "window-maximize-regular";
+	const lowerCaseName = name.toLowerCase();
+	for (const key of Object.keys(list)) {
+		if (lowerCaseName.indexOf(key) !== -1) return list[key];
+	}
+	return "window-maximize-regular";
 }
 
 /** 按实际高度判断回复列表是否需要折叠（1.x：200 为最大高度、36 为按钮高度） */
 function showExpandIfNeed(): void {
-  const el = tkRepliesRef.value;
-  if (props.comment.replies.length > 0 && el) hasExpand.value = el.scrollHeight > 200 + 36;
+	const el = tkRepliesRef.value;
+	if (props.comment.replies.length > 0 && el)
+		hasExpand.value = el.scrollHeight > 200 + 36;
 }
 
 /** 按实际高度判断正文是否需要折叠（1.x：500 为最大高度） */
 function showContentExpandIfNeed(): void {
-  const el = tkContentRef.value;
-  if (!el) return;
-  // 已经展开过就不再回收：防止图片 onload 晚于折叠判定导致展开态被取消（1.x 同类防护）
-  hasContentExpand.value = hasContentExpand.value || el.scrollHeight > 500;
+	const el = tkContentRef.value;
+	if (!el) return;
+	// 已经展开过就不再回收：防止图片 onload 晚于折叠判定导致展开态被取消（1.x 同类防护）
+	hasContentExpand.value = hasContentExpand.value || el.scrollHeight > 500;
 }
 
 /** 为正文内图片挂 onload，图片撑高后重新判定是否需要折叠 */
 function showContentExpandIfNeedAfterImagesLoaded(): void {
-  tkContentRef.value?.querySelectorAll("img").forEach((imgEl) => {
-    imgEl.onload = showContentExpandIfNeed;
-  });
+	tkContentRef.value?.querySelectorAll("img").forEach((imgEl) => {
+		imgEl.onload = showContentExpandIfNeed;
+	});
 }
 
 /** 若 URL hash 指向本评论则平滑滚动到本楼并展开回复 */
 function scrollToComment(): void {
-  if (window.location.hash.indexOf(props.comment.id) === -1) return;
-  tkCommentRef.value?.scrollIntoView({ behavior: "smooth" });
-  emit("expand");
+	if (window.location.hash.indexOf(props.comment.id) === -1) return;
+	tkCommentRef.value?.scrollIntoView({ behavior: "smooth" });
+	emit("expand");
 }
 
 /**
@@ -355,84 +366,98 @@ function scrollToComment(): void {
  * @param targetPid 目标评论 ID
  */
 function scrollToPid(targetPid: string): void {
-  document.getElementById(targetPid)?.scrollIntoView({ behavior: "smooth", block: "center" });
+	document
+		.getElementById(targetPid)
+		?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 /** 点赞（本地乐观更新 + COMMENT_LIKE；1.x onLike 对齐） */
 async function onLike(): Promise<void> {
-  if (likeLoading.value) return;
-  likeLoading.value = true;
-  try {
-    getResponse(
-      await call(getAppState().tcb, "COMMENT_LIKE", { id: props.comment.id, type: "up" }),
-    );
-    if (liked.value) {
-      ups.value--;
-    } else {
-      ups.value++;
-      if (disliked.value) downs.value--;
-    }
-    liked.value = !liked.value;
-    disliked.value = false;
-  } catch (e) {
-    alert(getErrorMessage(e));
-    if (!(e instanceof TwikooResponseError)) emit("load");
-  } finally {
-    likeLoading.value = false;
-  }
+	if (likeLoading.value) return;
+	likeLoading.value = true;
+	try {
+		getResponse(
+			await call(getAppState().tcb, "COMMENT_LIKE", {
+				id: props.comment.id,
+				type: "up",
+			}),
+		);
+		if (liked.value) {
+			ups.value--;
+		} else {
+			ups.value++;
+			if (disliked.value) downs.value--;
+		}
+		liked.value = !liked.value;
+		disliked.value = false;
+	} catch (e) {
+		alert(getErrorMessage(e));
+		if (!(e instanceof TwikooResponseError)) emit("load");
+	} finally {
+		likeLoading.value = false;
+	}
 }
 
 /** 点踩（本地乐观更新 + COMMENT_LIKE；1.x onDislike 对齐） */
 async function onDislike(): Promise<void> {
-  if (likeLoading.value) return;
-  likeLoading.value = true;
-  try {
-    getResponse(
-      await call(getAppState().tcb, "COMMENT_LIKE", { id: props.comment.id, type: "down" }),
-    );
-    if (disliked.value) {
-      downs.value--;
-    } else {
-      downs.value++;
-      if (liked.value) ups.value--;
-    }
-    disliked.value = !disliked.value;
-    liked.value = false;
-  } catch (e) {
-    alert(getErrorMessage(e));
-    if (!(e instanceof TwikooResponseError)) emit("load");
-  } finally {
-    likeLoading.value = false;
-  }
+	if (likeLoading.value) return;
+	likeLoading.value = true;
+	try {
+		getResponse(
+			await call(getAppState().tcb, "COMMENT_LIKE", {
+				id: props.comment.id,
+				type: "down",
+			}),
+		);
+		if (disliked.value) {
+			downs.value--;
+		} else {
+			downs.value++;
+			if (liked.value) ups.value--;
+		}
+		disliked.value = !disliked.value;
+		liked.value = false;
+	} catch (e) {
+		alert(getErrorMessage(e));
+		if (!(e instanceof TwikooResponseError)) emit("load");
+	} finally {
+		likeLoading.value = false;
+	}
 }
 
 /** 点击本评论的回复按钮：清空子评论回复目标，通知父级展开本楼回复框。 */
 function onReply(): void {
-  pid.value = "";
-  emit("reply", props.comment.id);
+	pid.value = "";
+	emit("reply", props.comment.id);
 }
 
 /** 删除评论：按操作入口选择本人或管理员接口，成功后刷新列表。 */
 async function onDelete(isAdmin: boolean): Promise<void> {
-  if (adminLoading.value) return;
-  if (!confirm(t(isAdmin ? "ADMIN_COMMENT_DELETE_CONFIRM" : "COMMENT_DELETE_CONFIRM").value)) return;
-  adminLoading.value = true;
-  try {
-    getResponse(
-      await call(
-        getAppState().tcb,
-        isAdmin ? "COMMENT_DELETE_FOR_ADMIN" : "COMMENT_DELETE_FOR_USER",
-        { id: props.comment.id },
-      ),
-    );
-    emit("load");
-  } catch (e) {
-    alert(getErrorMessage(e));
-    // 通信失败并不代表删除未执行，重新读取服务端状态，避免重复提交。
-    if (!(e instanceof TwikooResponseError)) emit("load");
-  } finally {
-    adminLoading.value = false;
-  }
+	if (adminLoading.value) return;
+	if (
+		!confirm(
+			t(isAdmin ? "ADMIN_COMMENT_DELETE_CONFIRM" : "COMMENT_DELETE_CONFIRM")
+				.value,
+		)
+	)
+		return;
+	adminLoading.value = true;
+	try {
+		getResponse(
+			await call(
+				getAppState().tcb,
+				isAdmin ? "COMMENT_DELETE_FOR_ADMIN" : "COMMENT_DELETE_FOR_USER",
+				{ id: props.comment.id },
+			),
+		);
+		emit("load");
+	} catch (e) {
+		alert(getErrorMessage(e));
+		// 通信失败并不代表删除未执行，重新读取服务端状态，避免重复提交。
+		if (!(e instanceof TwikooResponseError)) emit("load");
+	} finally {
+		adminLoading.value = false;
+	}
 }
 
 /**
@@ -440,47 +465,47 @@ async function onDelete(isAdmin: boolean): Promise<void> {
  * @param id 目标子评论 ID（空串表示取消）
  */
 function onReplyReply(id: string): void {
-  pid.value = id;
-  emit("reply", id ? props.comment.id : "");
+	pid.value = id;
+	emit("reply", id ? props.comment.id : "");
 }
 
 /** 取消回复（1.x onCancel 对齐） */
 function onCancel(): void {
-  pid.value = "";
-  emit("reply", "");
+	pid.value = "";
+	emit("reply", "");
 }
 
 /** 回复成功后：清空回复态、通知父级刷新并展开本楼回复列表（1.x onLoad 对齐） */
 function onLoad(): void {
-  pid.value = "";
-  emit("reply", "");
-  emit("load");
-  isExpanded.value = true;
+	pid.value = "";
+	emit("reply", "");
+	emit("load");
+	isExpanded.value = true;
 }
 
 /** 子组件刷新完成后：向上冒泡并滚动到最新回复（1.x onRefreshed 对齐） */
 function onRefreshed(): void {
-  emit("refreshed");
-  void nextTick(() => {
-    const last = tkRepliesRef.value?.lastElementChild;
-    if (props.comment.replies.length > 0 && last) {
-      last.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  });
+	emit("refreshed");
+	void nextTick(() => {
+		const last = tkRepliesRef.value?.lastElementChild;
+		if (props.comment.replies.length > 0 && last) {
+			last.scrollIntoView({ behavior: "smooth", block: "center" });
+		}
+	});
 }
 
 /** 检查当前访问者身份（1.x checkAuth 对齐：仅 tcb 通道需异步判定，非 tcb 路径由 `isLogin` computed 响应式读取） */
 async function checkAuth(): Promise<void> {
-  try {
-    const { tcb } = getAppState();
-    if (tcb?.auth) {
-      const currentUser = await tcb.auth.getCurrentUser();
-      tcbLoggedIn.value = currentUser.loginType === "CUSTOM";
-    }
-  } catch (e) {
-    tcbLoggedIn.value = false;
-    alert(getErrorMessage(e));
-  }
+	try {
+		const { tcb } = getAppState();
+		if (tcb?.auth) {
+			const currentUser = await tcb.auth.getCurrentUser();
+			tcbLoggedIn.value = currentUser.loginType === "CUSTOM";
+		}
+	} catch (e) {
+		tcbLoggedIn.value = false;
+		alert(getErrorMessage(e));
+	}
 }
 
 /**
@@ -488,7 +513,7 @@ async function checkAuth(): Promise<void> {
  * @param isSpam 目标状态
  */
 function handleSpam(isSpam: boolean): void {
-  void setComment({ isSpam });
+	void setComment({ isSpam });
 }
 
 /**
@@ -496,7 +521,7 @@ function handleSpam(isSpam: boolean): void {
  * @param top 目标状态
  */
 function handleTop(top: boolean): void {
-  void setComment({ top });
+	void setComment({ top });
 }
 
 /**
@@ -504,86 +529,89 @@ function handleTop(top: boolean): void {
  * @param event 点击事件
  */
 function onContentClick(event: MouseEvent): void {
-  if (getServerConfig().LIGHTBOX === "true") {
-    popupLightbox(event);
-  }
+	if (getServerConfig().LIGHTBOX === "true") {
+		popupLightbox(event);
+	}
 }
 
 /**
  * 调用 COMMENT_SET_FOR_ADMIN 并同步本地状态（1.x setComment 对齐）。
  * @param set 要设置的字段
  */
-async function setComment(set: { isSpam?: boolean; top?: boolean }): Promise<void> {
-  if (adminLoading.value) return;
-  adminLoading.value = true;
-  try {
-    const res = await call(getAppState().tcb, "COMMENT_SET_FOR_ADMIN", {
-      id: props.comment.id,
-      set,
-    });
-    getResponse(res);
-    if (set.isSpam !== undefined) localSpam.value = set.isSpam;
-    if (set.top !== undefined) localTop.value = set.top;
-  } catch (e) {
-    alert(getErrorMessage(e));
-    if (!(e instanceof TwikooResponseError)) emit("load");
-  } finally {
-    adminLoading.value = false;
-  }
+async function setComment(set: {
+	isSpam?: boolean;
+	top?: boolean;
+}): Promise<void> {
+	if (adminLoading.value) return;
+	adminLoading.value = true;
+	try {
+		const res = await call(getAppState().tcb, "COMMENT_SET_FOR_ADMIN", {
+			id: props.comment.id,
+			set,
+		});
+		getResponse(res);
+		if (set.isSpam !== undefined) localSpam.value = set.isSpam;
+		if (set.top !== undefined) localTop.value = set.top;
+	} catch (e) {
+		alert(getErrorMessage(e));
+		if (!(e instanceof TwikooResponseError)) emit("load");
+	} finally {
+		adminLoading.value = false;
+	}
 }
 
 /** 正文渲染后处理（外链安全化 + 公式 + 代码高亮；1.x mounted 与 HIGHLIGHT watcher 的合并入口） */
 function applyContentRendering(): void {
-  const el = commentRef.value;
-  if (!el) return;
-  renderLinks(el);
-  renderMath(el, getAppState().options.katex);
-  if (props.config.HIGHLIGHT === "true") {
-    renderCode(el, props.config.HIGHLIGHT_THEME, props.config.HIGHLIGHT_PLUGIN);
-  }
+	const el = commentRef.value;
+	if (!el) return;
+	renderLinks(el);
+	renderMath(el, getAppState().options.katex);
+	if (props.config.HIGHLIGHT === "true") {
+		renderCode(el, props.config.HIGHLIGHT_THEME, props.config.HIGHLIGHT_PLUGIN);
+	}
 }
 
 watch(
-  () => [props.comment, props.comment.isSpam],
-  () => {
-    localSpam.value = props.comment.isSpam === true;
-  },
+	() => [props.comment, props.comment.isSpam],
+	() => {
+		localSpam.value = props.comment.isSpam === true;
+	},
 );
 watch(
-  () => [props.comment, props.comment.top],
-  () => {
-    localTop.value = props.comment.top === true;
-  },
+	() => [props.comment, props.comment.top],
+	() => {
+		localTop.value = props.comment.top === true;
+	},
 );
 watch(
-  () => [props.comment, props.comment.ups, props.comment.liked],
-  () => {
-    ups.value = props.comment.ups ?? 0;
-    liked.value = props.comment.liked === true;
-  },
+	() => [props.comment, props.comment.ups, props.comment.liked],
+	() => {
+		ups.value = props.comment.ups ?? 0;
+		liked.value = props.comment.liked === true;
+	},
 );
 watch(
-  () => [props.comment, props.comment.downs, props.comment.disliked],
-  () => {
-    downs.value = props.comment.downs ?? 0;
-    disliked.value = props.comment.disliked === true;
-  },
+	() => [props.comment, props.comment.downs, props.comment.disliked],
+	() => {
+		downs.value = props.comment.downs ?? 0;
+		disliked.value = props.comment.disliked === true;
+	},
 );
 watch(
-  () => props.config.HIGHLIGHT,
-  (highlight) => {
-    if (highlight !== "true") return;
-    void nextTick(applyContentRendering);
-  },
-  { immediate: true },
+	() => props.config.HIGHLIGHT,
+	(highlight) => {
+		if (highlight !== "true") return;
+		void nextTick(applyContentRendering);
+	},
+	{ immediate: true },
 );
 
 onMounted(() => {
-  void nextTick(showContentExpandIfNeed);
-  void nextTick(showContentExpandIfNeedAfterImagesLoaded);
-  void nextTick(showExpandIfNeed);
-  void nextTick(scrollToComment);
-  void nextTick(applyContentRendering);
-  void checkAuth();
+	void nextTick(showContentExpandIfNeed);
+	void nextTick(showContentExpandIfNeedAfterImagesLoaded);
+	void nextTick(showExpandIfNeed);
+	void nextTick(scrollToComment);
+	void nextTick(applyContentRendering);
+	void checkAuth();
 });
 </script>

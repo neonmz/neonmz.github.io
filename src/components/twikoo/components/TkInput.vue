@@ -78,66 +78,74 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useSlots, watch } from "vue";
+import {
+	type ComputedRef,
+	computed,
+	nextTick,
+	onMounted,
+	ref,
+	unref,
+	useSlots,
+	watch,
+} from "vue";
 import TkIcon from "./TkIcon.vue";
-import { unref, type ComputedRef } from "vue";
 
 /** 组件属性 */
 const props = withDefaults(
-  defineProps<{
-    /** v-model 值 */
-    modelValue?: string | number;
-    /** 输入形态（`textarea` 走多行） */
-    type?: string;
-    placeholder?: ComputedRef<string> | string;
-    /** textarea 行数（autosize 时作为最小行数） */
-    rows?: number;
-    /** 自适应高度（true 或用 `{ minRows }` 指定最小行数） */
-    autosize?: boolean | { minRows?: number };
-    disabled?: boolean;
-    readonly?: boolean;
-    /** 最大长度（showWordLimit 时用于字数统计） */
-    maxlength?: number;
-    /** 显示字数统计 */
-    showWordLimit?: boolean;
-    /** 可一键清空 */
-    clearable?: boolean;
-    /** 尺寸（mini/small 有可见差异）*/
-    size?: "" | "default" | "small" | "mini";
-    /** 原生 name */
-    name?: string;
-    /** number 形态的最小值 */
-    min?: number;
-    /** number 形态的最大值 */
-    max?: number;
-  }>(),
-  {
-    modelValue: "",
-    type: "text",
-    placeholder: "",
-    rows: 2,
-    autosize: false,
-    disabled: false,
-    readonly: false,
-    // 显式 undefined：语义不变（未传即不限长），仅为满足 vue/require-default-prop
-    maxlength: undefined,
-    showWordLimit: false,
-    clearable: false,
-    size: "",
-    name: "",
-    min: undefined,
-    max: undefined,
-  },
+	defineProps<{
+		/** v-model 值 */
+		modelValue?: string | number;
+		/** 输入形态（`textarea` 走多行） */
+		type?: string;
+		placeholder?: ComputedRef<string> | string;
+		/** textarea 行数（autosize 时作为最小行数） */
+		rows?: number;
+		/** 自适应高度（true 或用 `{ minRows }` 指定最小行数） */
+		autosize?: boolean | { minRows?: number };
+		disabled?: boolean;
+		readonly?: boolean;
+		/** 最大长度（showWordLimit 时用于字数统计） */
+		maxlength?: number;
+		/** 显示字数统计 */
+		showWordLimit?: boolean;
+		/** 可一键清空 */
+		clearable?: boolean;
+		/** 尺寸（mini/small 有可见差异）*/
+		size?: "" | "default" | "small" | "mini";
+		/** 原生 name */
+		name?: string;
+		/** number 形态的最小值 */
+		min?: number;
+		/** number 形态的最大值 */
+		max?: number;
+	}>(),
+	{
+		modelValue: "",
+		type: "text",
+		placeholder: "",
+		rows: 2,
+		autosize: false,
+		disabled: false,
+		readonly: false,
+		// 显式 undefined：语义不变（未传即不限长），仅为满足 vue/require-default-prop
+		maxlength: undefined,
+		showWordLimit: false,
+		clearable: false,
+		size: "",
+		name: "",
+		min: undefined,
+		max: undefined,
+	},
 );
 
 /** 组件事件 */
 const emit = defineEmits<{
-  (e: "update:modelValue", value: string): void;
-  (e: "input", value: string, evt: Event): void;
-  (e: "change", value: string): void;
-  (e: "blur", evt: FocusEvent): void;
-  (e: "focus", evt: FocusEvent): void;
-  (e: "clear"): void;
+	(e: "update:modelValue", value: string): void;
+	(e: "input", value: string, evt: Event): void;
+	(e: "change", value: string): void;
+	(e: "blur", evt: FocusEvent): void;
+	(e: "focus", evt: FocusEvent): void;
+	(e: "clear"): void;
 }>();
 
 const slots = useSlots();
@@ -151,11 +159,14 @@ const hasPrepend = computed(() => Boolean(slots.prepend));
 const hasAppend = computed(() => Boolean(slots.append));
 /** 是否渲染后缀图标容器 */
 const showSuffix = computed(
-  () => props.clearable && !props.disabled && !props.readonly && hasValue.value,
+	() => props.clearable && !props.disabled && !props.readonly && hasValue.value,
 );
 /** 当前值是否非空 */
 const hasValue = computed(
-  () => props.modelValue !== "" && props.modelValue !== undefined && props.modelValue !== null,
+	() =>
+		props.modelValue !== "" &&
+		props.modelValue !== undefined &&
+		props.modelValue !== null,
 );
 /** 字数统计的当前长度 */
 const currentLength = computed(() => String(props.modelValue ?? "").length);
@@ -165,9 +176,9 @@ const currentLength = computed(() => String(props.modelValue ?? "").length);
  * @param evt 输入事件
  */
 function handleInput(evt: Event): void {
-  const value = (evt.target as HTMLInputElement).value;
-  emit("update:modelValue", value);
-  emit("input", value, evt);
+	const value = (evt.target as HTMLInputElement).value;
+	emit("update:modelValue", value);
+	emit("input", value, evt);
 }
 
 /**
@@ -175,7 +186,7 @@ function handleInput(evt: Event): void {
  * @param evt 变更事件
  */
 function handleChange(evt: Event): void {
-  emit("change", (evt.target as HTMLInputElement).value);
+	emit("change", (evt.target as HTMLInputElement).value);
 }
 
 /**
@@ -183,7 +194,7 @@ function handleChange(evt: Event): void {
  * @param evt 失焦事件
  */
 function handleBlur(evt: FocusEvent): void {
-  emit("blur", evt);
+	emit("blur", evt);
 }
 
 /**
@@ -191,57 +202,68 @@ function handleBlur(evt: FocusEvent): void {
  * @param evt 聚焦事件
  */
 function handleFocus(evt: FocusEvent): void {
-  emit("focus", evt);
+	emit("focus", evt);
 }
 
 /** 点击清空：值置空并派发 clear */
 function handleClear(): void {
-  emit("update:modelValue", "");
-  emit("clear");
-  inputRef.value?.focus();
+	emit("update:modelValue", "");
+	emit("clear");
+	inputRef.value?.focus();
 }
 
 /**
  * 聚焦（1.x `focus()` 方法对齐，供父组件经 ref 调用）。
  */
 function focus(): void {
-  inputRef.value?.focus();
+	inputRef.value?.focus();
 }
 
 /**
  * 失焦（供父组件经 ref 调用）。
  */
 function blur(): void {
-  inputRef.value?.blur();
+	inputRef.value?.blur();
 }
 
 /**
  * 自适应高度（Element UI autosize 等价实现：先归零再按 scrollHeight 撑开）。
  */
 function resizeTextarea(): void {
-  const el = inputRef.value;
-  if (props.type !== "textarea" || !props.autosize || !(el instanceof HTMLTextAreaElement)) return;
-  const minRows =
-    typeof props.autosize === "object" ? (props.autosize.minRows ?? props.rows) : props.rows;
-  const styles = getComputedStyle(el);
-  const lineHeight = Number.parseFloat(styles.lineHeight) || 20;
-  const padding = Number.parseFloat(styles.paddingTop) + Number.parseFloat(styles.paddingBottom);
-  const border = Number.parseFloat(styles.borderTopWidth) + Number.parseFloat(styles.borderBottomWidth);
-  const minHeight = minRows * lineHeight + padding + border;
-  el.style.overflow = "hidden";
-  el.style.height = "auto";
-  el.style.height = `${Math.max(el.scrollHeight, minHeight)}px`;
+	const el = inputRef.value;
+	if (
+		props.type !== "textarea" ||
+		!props.autosize ||
+		!(el instanceof HTMLTextAreaElement)
+	)
+		return;
+	const minRows =
+		typeof props.autosize === "object"
+			? (props.autosize.minRows ?? props.rows)
+			: props.rows;
+	const styles = getComputedStyle(el);
+	const lineHeight = Number.parseFloat(styles.lineHeight) || 20;
+	const padding =
+		Number.parseFloat(styles.paddingTop) +
+		Number.parseFloat(styles.paddingBottom);
+	const border =
+		Number.parseFloat(styles.borderTopWidth) +
+		Number.parseFloat(styles.borderBottomWidth);
+	const minHeight = minRows * lineHeight + padding + border;
+	el.style.overflow = "hidden";
+	el.style.height = "auto";
+	el.style.height = `${Math.max(el.scrollHeight, minHeight)}px`;
 }
 
 watch(
-  () => props.modelValue,
-  () => {
-    void nextTick(resizeTextarea);
-  },
+	() => props.modelValue,
+	() => {
+		void nextTick(resizeTextarea);
+	},
 );
 
 onMounted(() => {
-  void nextTick(resizeTextarea);
+	void nextTick(resizeTextarea);
 });
 
 defineExpose({ focus, blur, inputEl: inputRef });

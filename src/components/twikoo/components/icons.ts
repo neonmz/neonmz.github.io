@@ -17,6 +17,25 @@
  * - 图标文件与 1.x 完全同源（1.x 直接 `import ... from '@fortawesome/.../x.svg'`），
  *   因此视觉表现与 1.x 一致。
  */
+
+import android from "@fortawesome/fontawesome-free/svgs/brands/android.svg?raw";
+import apple from "@fortawesome/fontawesome-free/svgs/brands/apple.svg?raw";
+import chrome from "@fortawesome/fontawesome-free/svgs/brands/chrome.svg?raw";
+import edge from "@fortawesome/fontawesome-free/svgs/brands/edge.svg?raw";
+import firefoxBrowser from "@fortawesome/fontawesome-free/svgs/brands/firefox-browser.svg?raw";
+import internetExplorer from "@fortawesome/fontawesome-free/svgs/brands/internet-explorer.svg?raw";
+import linux from "@fortawesome/fontawesome-free/svgs/brands/linux.svg?raw";
+import markdown from "@fortawesome/fontawesome-free/svgs/brands/markdown.svg?raw";
+import safari from "@fortawesome/fontawesome-free/svgs/brands/safari.svg?raw";
+import ubuntu from "@fortawesome/fontawesome-free/svgs/brands/ubuntu.svg?raw";
+import windows from "@fortawesome/fontawesome-free/svgs/brands/windows.svg?raw";
+import commentRegular from "@fortawesome/fontawesome-free/svgs/regular/comment.svg?raw";
+import imageRegular from "@fortawesome/fontawesome-free/svgs/regular/image.svg?raw";
+import laughRegular from "@fortawesome/fontawesome-free/svgs/regular/laugh.svg?raw";
+import thumbsDownRegular from "@fortawesome/fontawesome-free/svgs/regular/thumbs-down.svg?raw";
+import thumbsUpRegular from "@fortawesome/fontawesome-free/svgs/regular/thumbs-up.svg?raw";
+import trashAltRegular from "@fortawesome/fontawesome-free/svgs/regular/trash-alt.svg?raw";
+import windowMaximizeRegular from "@fortawesome/fontawesome-free/svgs/regular/window-maximize.svg?raw";
 import circleCheck from "@fortawesome/fontawesome-free/svgs/solid/circle-check.svg?raw";
 import circleExclamation from "@fortawesome/fontawesome-free/svgs/solid/circle-exclamation.svg?raw";
 import circleXmark from "@fortawesome/fontawesome-free/svgs/solid/circle-xmark.svg?raw";
@@ -39,65 +58,45 @@ import trashAlt from "@fortawesome/fontawesome-free/svgs/solid/trash-alt.svg?raw
 import userCircle from "@fortawesome/fontawesome-free/svgs/solid/user-circle.svg?raw";
 import windowMaximize from "@fortawesome/fontawesome-free/svgs/solid/window-maximize.svg?raw";
 
-import commentRegular from "@fortawesome/fontawesome-free/svgs/regular/comment.svg?raw";
-import imageRegular from "@fortawesome/fontawesome-free/svgs/regular/image.svg?raw";
-import laughRegular from "@fortawesome/fontawesome-free/svgs/regular/laugh.svg?raw";
-import thumbsDownRegular from "@fortawesome/fontawesome-free/svgs/regular/thumbs-down.svg?raw";
-import thumbsUpRegular from "@fortawesome/fontawesome-free/svgs/regular/thumbs-up.svg?raw";
-import trashAltRegular from "@fortawesome/fontawesome-free/svgs/regular/trash-alt.svg?raw";
-import windowMaximizeRegular from "@fortawesome/fontawesome-free/svgs/regular/window-maximize.svg?raw";
-
-import android from "@fortawesome/fontawesome-free/svgs/brands/android.svg?raw";
-import apple from "@fortawesome/fontawesome-free/svgs/brands/apple.svg?raw";
-import chrome from "@fortawesome/fontawesome-free/svgs/brands/chrome.svg?raw";
-import edge from "@fortawesome/fontawesome-free/svgs/brands/edge.svg?raw";
-import firefoxBrowser from "@fortawesome/fontawesome-free/svgs/brands/firefox-browser.svg?raw";
-import internetExplorer from "@fortawesome/fontawesome-free/svgs/brands/internet-explorer.svg?raw";
-import linux from "@fortawesome/fontawesome-free/svgs/brands/linux.svg?raw";
-import markdown from "@fortawesome/fontawesome-free/svgs/brands/markdown.svg?raw";
-import safari from "@fortawesome/fontawesome-free/svgs/brands/safari.svg?raw";
-import ubuntu from "@fortawesome/fontawesome-free/svgs/brands/ubuntu.svg?raw";
-import windows from "@fortawesome/fontawesome-free/svgs/brands/windows.svg?raw";
-
 /** 图标名 → SVG 内容（fontawesome 官方文件的原始字符串） */
 export const ICONS: Record<string, string> = {
-  "circle-check": circleCheck,
-  "circle-exclamation": circleExclamation,
-  "circle-xmark": circleXmark,
-  cog,
-  comment,
-  "comment-regular": commentRegular,
-  "face-smile": faceSmile,
-  heart,
-  image,
-  "image-regular": imageRegular,
-  laugh,
-  "laugh-regular": laughRegular,
-  "location-arrow": locationArrow,
-  "magnifying-glass": magnifyingGlass,
-  "paper-plane": paperPlane,
-  reply,
-  spinner,
-  sync,
-  "thumbs-down": thumbsDown,
-  "thumbs-down-regular": thumbsDownRegular,
-  "thumbs-up": thumbsUp,
-  "thumbs-up-regular": thumbsUpRegular,
-  times,
-  trash: trashAlt,
-  "trash-regular": trashAltRegular,
-  "user-circle": userCircle,
-  "window-maximize": windowMaximize,
-  "window-maximize-regular": windowMaximizeRegular,
-  android,
-  apple,
-  chrome,
-  edge,
-  "firefox-browser": firefoxBrowser,
-  "internet-explorer": internetExplorer,
-  linux,
-  markdown,
-  safari,
-  ubuntu,
-  windows,
+	"circle-check": circleCheck,
+	"circle-exclamation": circleExclamation,
+	"circle-xmark": circleXmark,
+	cog,
+	comment,
+	"comment-regular": commentRegular,
+	"face-smile": faceSmile,
+	heart,
+	image,
+	"image-regular": imageRegular,
+	laugh,
+	"laugh-regular": laughRegular,
+	"location-arrow": locationArrow,
+	"magnifying-glass": magnifyingGlass,
+	"paper-plane": paperPlane,
+	reply,
+	spinner,
+	sync,
+	"thumbs-down": thumbsDown,
+	"thumbs-down-regular": thumbsDownRegular,
+	"thumbs-up": thumbsUp,
+	"thumbs-up-regular": thumbsUpRegular,
+	times,
+	trash: trashAlt,
+	"trash-regular": trashAltRegular,
+	"user-circle": userCircle,
+	"window-maximize": windowMaximize,
+	"window-maximize-regular": windowMaximizeRegular,
+	android,
+	apple,
+	chrome,
+	edge,
+	"firefox-browser": firefoxBrowser,
+	"internet-explorer": internetExplorer,
+	linux,
+	markdown,
+	safari,
+	ubuntu,
+	windows,
 };

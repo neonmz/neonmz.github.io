@@ -13,18 +13,19 @@
  * **用法**：`init()` 内先 `await loadLanguage(options)` 再挂载，因此组件渲染时语言已就位，
  * 不需要「加载完成后重新渲染」。运行中切换语言可再次调用 `loadLanguage`。
  */
-import zh_CN from "./locales/zh-CN.json";
+
+import { type ComputedRef, computed, type Ref, ref } from "vue";
+import keys from "./locales/_keys.json";
 import en from "./locales/en.json";
-import zh_HK from "./locales/zh-HK.json";
-import zh_TW from "./locales/zh-TW.json";
-import uz_UZ from "./locales/uz-UZ.json";
-import uz_Cyrl from "./locales/uz-Cyrl.json";
+import id_ID from "./locales/id-ID.json";
 import ja_JP from "./locales/ja-JP.json";
 import ko_KR from "./locales/ko-KR.json";
+import uz_Cyrl from "./locales/uz-Cyrl.json";
+import uz_UZ from "./locales/uz-UZ.json";
 import vi_VN from "./locales/vi-VN.json";
-import id_ID from "./locales/id-ID.json";
-import keys from "./locales/_keys.json";
-import { computed, ref, type ComputedRef, type Ref } from 'vue';
+import zh_CN from "./locales/zh-CN.json";
+import zh_HK from "./locales/zh-HK.json";
+import zh_TW from "./locales/zh-TW.json";
 
 /** 单个语言的词表 */
 type Locale = Record<string, string>;
@@ -69,16 +70,16 @@ const FALLBACK = "en";
 
 /** 内置语言（打进主产物，无需网络） */
 const BUILTIN: Record<string, Locale> = {
-  "zh-CN": zh_CN,
-  "en": en,
-  "zh-HK": zh_HK,
-  "zh-TW": zh_TW,
-  "uz-UZ": uz_UZ,
-  "uz-Cyrl": uz_Cyrl,
-  "ja-JP": ja_JP,
-  "ko-KR": ko_KR,
-  "vi-VN": vi_VN,
-  "id-ID": id_ID,
+	"zh-CN": zh_CN,
+	en: en,
+	"zh-HK": zh_HK,
+	"zh-TW": zh_TW,
+	"uz-UZ": uz_UZ,
+	"uz-Cyrl": uz_Cyrl,
+	"ja-JP": ja_JP,
+	"ko-KR": ko_KR,
+	"vi-VN": vi_VN,
+	"id-ID": id_ID,
 };
 
 /** 需要按需加载的语言（分片文件名与语言标识同名） */
@@ -89,25 +90,25 @@ const loadedLocales: Record<string, Locale> = {};
 
 /** 语言表（键为 ISO 小写，值为 locale 键；1.x langs 表对齐） */
 const LANG_ALIASES: Record<string, string> = {
-  zh: "zh-CN",
-  "zh-cn": "zh-CN",
-  "zh-hk": "zh-HK",
-  "zh-tw": "zh-TW",
-  en: "en",
-  "en-us": "en",
-  "en-gb": "en",
-  uz: "uz-UZ",
-  "uz-uz": "uz-UZ",
-  "uz-cyrl": "uz-Cyrl",
-  "uz-cyrl-uz": "uz-Cyrl",
-  ja: "ja-JP",
-  "ja-jp": "ja-JP",
-  ko: "ko-KR",
-  "ko-kr": "ko-KR",
-  vi: "vi-VN",
-  "vi-vn": "vi-VN",
-  id: "id-ID",
-  "id-id": "id-ID",
+	zh: "zh-CN",
+	"zh-cn": "zh-CN",
+	"zh-hk": "zh-HK",
+	"zh-tw": "zh-TW",
+	en: "en",
+	"en-us": "en",
+	"en-gb": "en",
+	uz: "uz-UZ",
+	"uz-uz": "uz-UZ",
+	"uz-cyrl": "uz-Cyrl",
+	"uz-cyrl-uz": "uz-Cyrl",
+	ja: "ja-JP",
+	"ja-jp": "ja-JP",
+	ko: "ko-KR",
+	"ko-kr": "ko-KR",
+	vi: "vi-VN",
+	"vi-vn": "vi-VN",
+	id: "id-ID",
+	"id-id": "id-ID",
 };
 
 /** 当前语言（初始化后生效） */
@@ -121,7 +122,7 @@ let localeBaseUrl = "";
  * @param url 分片所在目录的绝对地址（末尾斜杠可有可无）
  */
 export function setLocaleBaseUrl(url: string): void {
-  localeBaseUrl = url.replace(/\/+$/, "");
+	localeBaseUrl = url.replace(/\/+$/, "");
 }
 
 /**
@@ -132,20 +133,20 @@ export function setLocaleBaseUrl(url: string): void {
  * @returns 分片所在目录（推导失败为空串）
  */
 function detectLocaleBaseUrl(): string {
-  if (typeof document === "undefined") return "";
-  const current = document.currentScript as HTMLScriptElement | null;
-  let src = current?.src ?? "";
-  if (!src) {
-    const scripts = document.querySelectorAll("script[src]");
-    for (let i = scripts.length - 1; i >= 0; i -= 1) {
-      const candidate = (scripts[i] as HTMLScriptElement).src;
-      if (/twikoo/i.test(candidate)) {
-        src = candidate;
-        break;
-      }
-    }
-  }
-  return src ? src.slice(0, src.lastIndexOf("/")) : "";
+	if (typeof document === "undefined") return "";
+	const current = document.currentScript as HTMLScriptElement | null;
+	let src = current?.src ?? "";
+	if (!src) {
+		const scripts = document.querySelectorAll("script[src]");
+		for (let i = scripts.length - 1; i >= 0; i -= 1) {
+			const candidate = (scripts[i] as HTMLScriptElement).src;
+			if (/twikoo/i.test(candidate)) {
+				src = candidate;
+				break;
+			}
+		}
+	}
+	return src ? src.slice(0, src.lastIndexOf("/")) : "";
 }
 
 /**
@@ -154,9 +155,16 @@ function detectLocaleBaseUrl(): string {
  * @returns 归并后的语言标识
  */
 function resolveLanguage(options: { lang?: string } = {}): string {
-  const option = options.lang?.toLowerCase();
-  const browser = typeof navigator === "undefined" ? undefined : navigator.language?.toLowerCase();
-  return (option && LANG_ALIASES[option]) || (browser && LANG_ALIASES[browser]) || FALLBACK;
+	const option = options.lang?.toLowerCase();
+	const browser =
+		typeof navigator === "undefined"
+			? undefined
+			: navigator.language?.toLowerCase();
+	return (
+		(option && LANG_ALIASES[option]) ||
+		(browser && LANG_ALIASES[browser]) ||
+		FALLBACK
+	);
 }
 
 /**
@@ -167,8 +175,8 @@ function resolveLanguage(options: { lang?: string } = {}): string {
  * @param options 前端选项（lang）
  */
 export function setLanguage(options: { lang?: string } = {}): void {
-  currentLang.value = resolveLanguage(options);
-  loadLanguage({ lang: currentLang.value });
+	currentLang.value = resolveLanguage(options);
+	loadLanguage({ lang: currentLang.value });
 }
 
 /**
@@ -176,7 +184,7 @@ export function setLanguage(options: { lang?: string } = {}): void {
  * @returns 语言标识（如 `zh-CN`）
  */
 export function getLanguage(): string {
-  return currentLang.value;
+	return currentLang.value;
 }
 
 /**
@@ -187,39 +195,42 @@ export function getLanguage(): string {
  * @returns 加载完成的 Promise（无论成败都 resolve）
  */
 export async function loadLanguage(
-  options: { lang?: string; localeBaseUrl?: string } = {},
+	options: { lang?: string; localeBaseUrl?: string } = {},
 ): Promise<void> {
-  const target = resolveLanguage(options);
-  currentLang.value = target;
-  if (BUILTIN[target] || loadedLocales[target]) return;
-  // 必须用 `||` 而非 `??`：localeBaseUrl 的初值是空串（语义为「未设置」），
-  // 而 `??` 只对 null / undefined 回退 —— 空串会直接短路，detectLocaleBaseUrl()
-  // 永远不会被调用，于是任何非内置语言都恒报「无法推导基址」。
-  const base = (options.localeBaseUrl || localeBaseUrl || detectLocaleBaseUrl()).replace(
-    /\/+$/,
-    "",
-  );
-  if (!base) {
-    console.warn(`[twikoo] 无法推导语言分片基址，${target} 回退英文`);
-    return;
-  }
-  const specifier = `${base}/locales/${target}.js`;
-  try {
-    // 变量 specifier：打包器不解析，保持运行时原生动态导入（分片不参与主产物打包）
-    const mod = (await import(/* @vite-ignore */ specifier)) as { default?: Locale } & Locale;
-    const table = mod.default ?? mod;
-    if (table && typeof table === "object") {
-      loadedLocales[target] = table;
-    } else {
-      console.warn(`[twikoo] 语言分片 ${target} 形态异常，回退英文`);
-    }
-  } catch (e) {
-    // 带上请求的完整地址：基址是从主脚本推导出来的，只报语言名无法定位请求了哪里
-    console.warn(
-      `[twikoo] 语言分片 ${specifier} 加载失败，回退英文：`,
-      e instanceof Error ? e.message : String(e),
-    );
-  }
+	const target = resolveLanguage(options);
+	currentLang.value = target;
+	if (BUILTIN[target] || loadedLocales[target]) return;
+	// 必须用 `||` 而非 `??`：localeBaseUrl 的初值是空串（语义为「未设置」），
+	// 而 `??` 只对 null / undefined 回退 —— 空串会直接短路，detectLocaleBaseUrl()
+	// 永远不会被调用，于是任何非内置语言都恒报「无法推导基址」。
+	const base = (
+		options.localeBaseUrl ||
+		localeBaseUrl ||
+		detectLocaleBaseUrl()
+	).replace(/\/+$/, "");
+	if (!base) {
+		console.warn(`[twikoo] 无法推导语言分片基址，${target} 回退英文`);
+		return;
+	}
+	const specifier = `${base}/locales/${target}.js`;
+	try {
+		// 变量 specifier：打包器不解析，保持运行时原生动态导入（分片不参与主产物打包）
+		const mod = (await import(/* @vite-ignore */ specifier)) as {
+			default?: Locale;
+		} & Locale;
+		const table = mod.default ?? mod;
+		if (table && typeof table === "object") {
+			loadedLocales[target] = table;
+		} else {
+			console.warn(`[twikoo] 语言分片 ${target} 形态异常，回退英文`);
+		}
+	} catch (e) {
+		// 带上请求的完整地址：基址是从主脚本推导出来的，只报语言名无法定位请求了哪里
+		console.warn(
+			`[twikoo] 语言分片 ${specifier} 加载失败，回退英文：`,
+			e instanceof Error ? e.message : String(e),
+		);
+	}
 }
 
 /**
@@ -231,11 +242,12 @@ export async function loadLanguage(
  * @returns 翻译文案
  */
 export function translate(key: TranslationKey, lang?: string): string {
-  const target = (lang && LANG_ALIASES[lang.toLowerCase()]) || currentLang.value;
-  const table = loadedLocales[target] ?? BUILTIN[target];
-  return table?.[key] ?? BUILTIN[FALLBACK]?.[key] ?? "";
+	const target =
+		(lang && LANG_ALIASES[lang.toLowerCase()]) || currentLang.value;
+	const table = loadedLocales[target] ?? BUILTIN[target];
+	return table?.[key] ?? BUILTIN[FALLBACK]?.[key] ?? "";
 }
 
 export function t(key: TranslationKey, lang?: string): ComputedRef<string> {
-  return computed(() => translate(key, lang));
+	return computed(() => translate(key, lang));
 }

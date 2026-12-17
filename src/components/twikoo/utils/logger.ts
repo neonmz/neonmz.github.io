@@ -7,33 +7,38 @@
  */
 
 /** 日志级别数值表（越大越严重） */
-const LOG_LEVEL: Record<string, number> = { verbose: 1, info: 2, warn: 3, error: 4 };
+const LOG_LEVEL: Record<string, number> = {
+	verbose: 1,
+	info: 2,
+	warn: 3,
+	error: 4,
+};
 
 /** 日志级别读取（浏览器产物由 Vite define 注入；Node 测试环境走 process） */
 const envLogLevel: string =
-  typeof process !== "undefined" && process.env
-    ? String(process.env.TWIKOO_LOG_LEVEL || "info")
-    : "info";
+	typeof process !== "undefined" && process.env
+		? String(process.env.TWIKOO_LOG_LEVEL || "info")
+		: "info";
 
 /** 当前生效级别 */
 const currentLevel = LOG_LEVEL[envLogLevel.toLowerCase()] || 2;
 
 /** 客户端日志器（console 输出，级别过滤） */
 export const logger = {
-  /** verbose 级 */
-  verbose: (...m: unknown[]): void => {
-    if (currentLevel <= 1) console.log(...m);
-  },
-  /** info 级 */
-  info: (...m: unknown[]): void => {
-    if (currentLevel <= 2) console.info(...m);
-  },
-  /** warn 级 */
-  warn: (...m: unknown[]): void => {
-    if (currentLevel <= 3) console.warn(...m);
-  },
-  /** error 级 */
-  error: (...m: unknown[]): void => {
-    if (currentLevel <= 4) console.error(...m);
-  },
+	/** verbose 级 */
+	verbose: (...m: unknown[]): void => {
+		if (currentLevel <= 1) console.log(...m);
+	},
+	/** info 级 */
+	info: (...m: unknown[]): void => {
+		if (currentLevel <= 2) console.info(...m);
+	},
+	/** warn 级 */
+	warn: (...m: unknown[]): void => {
+		if (currentLevel <= 3) console.warn(...m);
+	},
+	/** error 级 */
+	error: (...m: unknown[]): void => {
+		if (currentLevel <= 4) console.error(...m);
+	},
 };

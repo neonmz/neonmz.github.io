@@ -12,8 +12,8 @@
  */
 import md5 from "blueimp-md5";
 import { sha256 } from "js-sha256";
-import { isQQ, normalizeMail } from ".";
 import { DEFAULT_GRAVATAR_CDN } from "../i18n/constants";
+import { isQQ, normalizeMail } from ".";
 
 /**
  * 生成 QQ 头像地址（1.x 基线地址不变）。
@@ -21,28 +21,28 @@ import { DEFAULT_GRAVATAR_CDN } from "../i18n/constants";
  * @returns 头像地址
  */
 export function getQQAvatar(qq: string): string {
-  const qqNum = qq.replace(/@qq\.com/gi, "");
-  return `https://thirdqq.qlogo.cn/g?b=sdk&nk=${qqNum}&s=140`;
+	const qqNum = qq.replace(/@qq\.com/gi, "");
+	return `https://thirdqq.qlogo.cn/g?b=sdk&nk=${qqNum}&s=140`;
 }
 
 /** 头像推导入参（对应服务端 DTO 字段与前端选项） */
 export interface AvatarSource {
-  /** 服务端下发的头像地址（优先） */
-  avatar?: string;
-  /** 服务端下发的邮箱 hash */
-  mailMd5?: string;
-  /** 本地填写的邮箱（meta 输入框） */
-  mail?: string;
-  /** 昵称（用于 `DEFAULT_GRAVATAR=initials` 占位） */
-  nick?: string;
+	/** 服务端下发的头像地址（优先） */
+	avatar?: string;
+	/** 服务端下发的邮箱 hash */
+	mailMd5?: string;
+	/** 本地填写的邮箱（meta 输入框） */
+	mail?: string;
+	/** 昵称（用于 `DEFAULT_GRAVATAR=initials` 占位） */
+	nick?: string;
 }
 
 /** 头像推导所需的配置项（均为服务端 `GET_CONFIG` 下发值） */
 export interface AvatarConfig {
-  /** 头像 CDN 域名，留空取 {@link DEFAULT_GRAVATAR_CDN} */
-  GRAVATAR_CDN?: string;
-  /** 默认头像占位，留空取 `initials&name=<nick>` */
-  DEFAULT_GRAVATAR?: string;
+	/** 头像 CDN 域名，留空取 {@link DEFAULT_GRAVATAR_CDN} */
+	GRAVATAR_CDN?: string;
+	/** 默认头像占位，留空取 `initials&name=<nick>` */
+	DEFAULT_GRAVATAR?: string;
 }
 
 /**
@@ -51,17 +51,21 @@ export interface AvatarConfig {
  * @param config 配置项
  * @returns 头像地址；无法推导时返回空串（组件回退到默认图标）
  */
-export function resolveAvatarUrl(source: AvatarSource, config: AvatarConfig = {}): string {
-  if (source.avatar) return source.avatar;
-  const gravatarCdn = config.GRAVATAR_CDN || DEFAULT_GRAVATAR_CDN;
-  const defaultGravatar = config.DEFAULT_GRAVATAR || `initials&name=${source.nick ?? ""}`;
-  if (source.mailMd5) {
-    return `https://${gravatarCdn}/avatar/${source.mailMd5}?d=${defaultGravatar}`;
-  }
-  if (source.mail && isQQ(source.mail)) return getQQAvatar(source.mail);
-  if (source.mail) {
-    const hash = gravatarCdn === "cravatar.cn" ? md5 : sha256;
-    return `https://${gravatarCdn}/avatar/${hash(normalizeMail(source.mail))}?d=${defaultGravatar}`;
-  }
-  return "";
+export function resolveAvatarUrl(
+	source: AvatarSource,
+	config: AvatarConfig = {},
+): string {
+	if (source.avatar) return source.avatar;
+	const gravatarCdn = config.GRAVATAR_CDN || DEFAULT_GRAVATAR_CDN;
+	const defaultGravatar =
+		config.DEFAULT_GRAVATAR || `initials&name=${source.nick ?? ""}`;
+	if (source.mailMd5) {
+		return `https://${gravatarCdn}/avatar/${source.mailMd5}?d=${defaultGravatar}`;
+	}
+	if (source.mail && isQQ(source.mail)) return getQQAvatar(source.mail);
+	if (source.mail) {
+		const hash = gravatarCdn === "cravatar.cn" ? md5 : sha256;
+		return `https://${gravatarCdn}/avatar/${hash(normalizeMail(source.mail))}?d=${defaultGravatar}`;
+	}
+	return "";
 }

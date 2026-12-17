@@ -26,10 +26,10 @@ const CLICKOUTSIDE_FLAG = "data-tk-clickoutside";
  * @returns 遮罩元素（不存在时为 undefined）
  */
 function findMask(el: HTMLElement): Element | null {
-  for (const child of Array.from(el.children)) {
-    if (child.hasAttribute(MASK_FLAG)) return child;
-  }
-  return null;
+	for (const child of Array.from(el.children)) {
+		if (child.hasAttribute(MASK_FLAG)) return child;
+	}
+	return null;
 }
 
 /**
@@ -37,17 +37,17 @@ function findMask(el: HTMLElement): Element | null {
  * @param el 宿主元素
  */
 function insertMask(el: HTMLElement): void {
-  if (findMask(el)) return;
-  const mask = document.createElement("div");
-  mask.setAttribute(MASK_FLAG, "1");
-  mask.className = "tk-loading-mask";
-  const spinner = document.createElement("div");
-  spinner.className = "tk-loading-spinner";
-  spinner.innerHTML =
-    '<svg class="circular" viewBox="25 25 50 50">' +
-    '<circle class="path" cx="50" cy="50" r="20" fill="none"></circle></svg>';
-  mask.appendChild(spinner);
-  el.appendChild(mask);
+	if (findMask(el)) return;
+	const mask = document.createElement("div");
+	mask.setAttribute(MASK_FLAG, "1");
+	mask.className = "tk-loading-mask";
+	const spinner = document.createElement("div");
+	spinner.className = "tk-loading-spinner";
+	spinner.innerHTML =
+		'<svg class="circular" viewBox="25 25 50 50">' +
+		'<circle class="path" cx="50" cy="50" r="20" fill="none"></circle></svg>';
+	mask.appendChild(spinner);
+	el.appendChild(mask);
 }
 
 /**
@@ -55,8 +55,8 @@ function insertMask(el: HTMLElement): void {
  * @param el 宿主元素
  */
 function removeMask(el: HTMLElement): void {
-  findMask(el)?.remove();
-  el.classList.remove("tk-loading-parent--relative");
+	findMask(el)?.remove();
+	el.classList.remove("tk-loading-parent--relative");
 }
 
 /**
@@ -64,22 +64,26 @@ function removeMask(el: HTMLElement): void {
  * @param el 宿主元素
  * @param binding 指令绑定（值为真时显示遮罩）
  */
-function updateLoading(el: HTMLElement, binding: DirectiveBinding<boolean>): void {
-  if (binding.value) {
-    // 空串表示「未显式设置」（部分 DOM 实现返回空串而非 static），同样需要补 relative
-    const position = getComputedStyle(el).position;
-    if (!position || position === "static") el.classList.add("tk-loading-parent--relative");
-    insertMask(el);
-  } else {
-    removeMask(el);
-  }
+function updateLoading(
+	el: HTMLElement,
+	binding: DirectiveBinding<boolean>,
+): void {
+	if (binding.value) {
+		// 空串表示「未显式设置」（部分 DOM 实现返回空串而非 static），同样需要补 relative
+		const position = getComputedStyle(el).position;
+		if (!position || position === "static")
+			el.classList.add("tk-loading-parent--relative");
+		insertMask(el);
+	} else {
+		removeMask(el);
+	}
 }
 
 /** `v-loading` 指令（遮罩 + 旋转指示器；宿主定位不足时自动补 relative） */
 export const vLoading: ObjectDirective<HTMLElement, boolean> = {
-  mounted: updateLoading,
-  updated: updateLoading,
-  unmounted: removeMask,
+	mounted: updateLoading,
+	updated: updateLoading,
+	unmounted: removeMask,
 };
 
 /**
@@ -87,19 +91,24 @@ export const vLoading: ObjectDirective<HTMLElement, boolean> = {
  * @param el 宿主元素
  * @param binding 指令绑定（值为「点击外部」回调）
  */
-function mountClickoutside(el: HTMLElement, binding: DirectiveBinding<() => void>): void {
-  removeClickoutside(el);
-  /**
-   * 捕获阶段点击处理：目标不在宿主内则回调。
-   * @param event 点击事件
-   */
-  const handler = (event: Event): void => {
-    const target = event.target as Node | null;
-    if (!target || el === target || el.contains(target)) return;
-    binding.value?.();
-  };
-  (el as HTMLElement & { __tkClickoutside?: (event: Event) => void }).__tkClickoutside = handler;
-  document.addEventListener("click", handler, true);
+function mountClickoutside(
+	el: HTMLElement,
+	binding: DirectiveBinding<() => void>,
+): void {
+	removeClickoutside(el);
+	/**
+	 * 捕获阶段点击处理：目标不在宿主内则回调。
+	 * @param event 点击事件
+	 */
+	const handler = (event: Event): void => {
+		const target = event.target as Node | null;
+		if (!target || el === target || el.contains(target)) return;
+		binding.value?.();
+	};
+	(
+		el as HTMLElement & { __tkClickoutside?: (event: Event) => void }
+	).__tkClickoutside = handler;
+	document.addEventListener("click", handler, true);
 }
 
 /**
@@ -107,21 +116,23 @@ function mountClickoutside(el: HTMLElement, binding: DirectiveBinding<() => void
  * @param el 宿主元素
  */
 function removeClickoutside(el: HTMLElement): void {
-  const host = el as HTMLElement & { __tkClickoutside?: (event: Event) => void };
-  if (!host.__tkClickoutside) return;
-  document.removeEventListener("click", host.__tkClickoutside, true);
-  delete host.__tkClickoutside;
+	const host = el as HTMLElement & {
+		__tkClickoutside?: (event: Event) => void;
+	};
+	if (!host.__tkClickoutside) return;
+	document.removeEventListener("click", host.__tkClickoutside, true);
+	delete host.__tkClickoutside;
 }
 
 /** `v-clickoutside` 指令（点击元素外部时回调；值为回调函数） */
 export const vClickoutside: ObjectDirective<HTMLElement, () => void> = {
-  mounted: mountClickoutside,
-  updated: mountClickoutside,
-  unmounted: removeClickoutside,
+	mounted: mountClickoutside,
+	updated: mountClickoutside,
+	unmounted: removeClickoutside,
 };
 
 /** 供测试与调试使用的标记名（避免魔法字符串散落） */
 export const DIRECTIVE_MARKS: {
-  readonly MASK_FLAG: typeof MASK_FLAG;
-  readonly CLICKOUTSIDE_FLAG: typeof CLICKOUTSIDE_FLAG;
+	readonly MASK_FLAG: typeof MASK_FLAG;
+	readonly CLICKOUTSIDE_FLAG: typeof CLICKOUTSIDE_FLAG;
 } = { MASK_FLAG, CLICKOUTSIDE_FLAG } as const;

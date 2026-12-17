@@ -15,22 +15,22 @@
 import DOMPurify from "dompurify";
 import { fetchText, TwikooFetchTimeoutError } from "./http";
 import { logger } from "./logger";
-import { setOwoImages, type OwoImage } from "./marked";
+import { type OwoImage, setOwoImages } from "./marked";
 
 /** OwO 单个表情项（图片或纯文字） */
 export interface OwoItem {
-  /** 表情名（`:` 包裹的名字；缺失时由图片文件名推导） */
-  text?: string;
-  /** 表情 HTML（`<img ...>`）或纯文本 */
-  icon: string;
+	/** 表情名（`:` 包裹的名字；缺失时由图片文件名推导） */
+	text?: string;
+	/** 表情 HTML（`<img ...>`）或纯文本 */
+	icon: string;
 }
 
 /** OwO 一个「包」（面板底部的一个分类页签） */
 export interface OwoPackage {
-  /** 面板样式类型（`image` / `emoji`），影响面板内边距 */
-  type?: string;
-  /** 该包内的表情列表 */
-  container: OwoItem[];
+	/** 面板样式类型（`image` / `emoji`），影响面板内边距 */
+	type?: string;
+	/** 该包内的表情列表 */
+	container: OwoItem[];
 }
 
 /** OwO 全量数据（包名 → 包内容） */
@@ -45,13 +45,13 @@ const template = document.createElement("template");
  * @returns 图片元素；解析失败返回 null
  */
 function getImg(html: string): HTMLImageElement | null {
-  try {
-    template.innerHTML = DOMPurify.sanitize(html);
-    return template.content.querySelector("img");
-  } catch (e) {
-    logger.warn("OwO 表情解析失败", e);
-    return null;
-  }
+	try {
+		template.innerHTML = DOMPurify.sanitize(html);
+		return template.content.querySelector("img");
+	} catch (e) {
+		logger.warn("OwO 表情解析失败", e);
+		return null;
+	}
 }
 
 /**
@@ -60,7 +60,7 @@ function getImg(html: string): HTMLImageElement | null {
  * @returns 文件名
  */
 function getFilename(url: string): string {
-  return url.split("#").shift()?.split("?")?.shift()?.split("/").pop() ?? "";
+	return url.split("#").shift()?.split("?")?.shift()?.split("/").pop() ?? "";
 }
 
 /**
@@ -69,18 +69,19 @@ function getFilename(url: string): string {
  * @returns 补齐后的数据；结构异常时返回 undefined（1.x 行为）
  */
 function formatOdata(odata: OwoData): OwoData | undefined {
-  try {
-    for (const item of Object.values(odata)) {
-      if (item.type !== "image") continue;
-      for (const image of item.container) {
-        if (!image.text) image.text = getFilename(getImg(image.icon)?.src ?? "");
-      }
-    }
-    return odata;
-  } catch (e) {
-    logger.warn("OwO 数据格式异常", e);
-    return undefined;
-  }
+	try {
+		for (const item of Object.values(odata)) {
+			if (item.type !== "image") continue;
+			for (const image of item.container) {
+				if (!image.text)
+					image.text = getFilename(getImg(image.icon)?.src ?? "");
+			}
+		}
+		return odata;
+	} catch (e) {
+		logger.warn("OwO 数据格式异常", e);
+		return undefined;
+	}
 }
 
 /**
@@ -89,22 +90,27 @@ function formatOdata(odata: OwoData): OwoData | undefined {
  * @returns OwO 数据（失败时为 `{}`，不抛错）
  */
 async function initOwoEmotion(api: string): Promise<OwoData> {
-  try {
-    const { response, text } = await fetchText(api);
-    if (!response.ok && response.status !== 304) {
-      logger.warn(`OwO 数据请求失败：${response.status}`);
-      return {};
-    }
-    try {
-      return formatOdata(JSON.parse(text) as OwoData) ?? {};
-    } catch (e) {
-      logger.warn("OwO 数据解析失败", e);
-      return {};
-    }
-  } catch (e) {
-    logger.warn(e instanceof TwikooFetchTimeoutError ? "OwO 数据请求超时" : "OwO 数据请求异常", e);
-    return {};
-  }
+	try {
+		const { response, text } = await fetchText(api);
+		if (!response.ok && response.status !== 304) {
+			logger.warn(`OwO 数据请求失败：${response.status}`);
+			return {};
+		}
+		try {
+			return formatOdata(JSON.parse(text) as OwoData) ?? {};
+		} catch (e) {
+			logger.warn("OwO 数据解析失败", e);
+			return {};
+		}
+	} catch (e) {
+		logger.warn(
+			e instanceof TwikooFetchTimeoutError
+				? "OwO 数据请求超时"
+				: "OwO 数据请求异常",
+			e,
+		);
+		return {};
+	}
 }
 
 /**
@@ -113,10 +119,12 @@ async function initOwoEmotion(api: string): Promise<OwoData> {
  * @returns 合并后的 OwO 数据
  */
 export async function initOwoEmotions(apis: string): Promise<OwoData> {
-  const odata: OwoData = {};
-  const odatas = await Promise.all(apis.split(",").map((api) => initOwoEmotion(api.trim())));
-  Object.assign(odata, ...odatas);
-  return odata;
+	const odata: OwoData = {};
+	const odatas = await Promise.all(
+		apis.split(",").map((api) => initOwoEmotion(api.trim())),
+	);
+	Object.assign(odata, ...odatas);
+	return odata;
 }
 
 /**
@@ -128,15 +136,15 @@ export async function initOwoEmotions(apis: string): Promise<OwoData> {
  * @returns `表情名 → 图片元数据` 映射
  */
 export function initMarkedOwo(odata: OwoData): Record<string, OwoImage> {
-  const imgs = Object.create(null) as Record<string, OwoImage>;
-  for (const item of Object.values(odata ?? {})) {
-    for (const img of item.container ?? []) {
-      const image = getImg(img.icon);
-      if (image?.src && img.text) {
-        imgs[img.text] = { src: image.src, className: image.className };
-      }
-    }
-  }
-  setOwoImages(imgs);
-  return imgs;
+	const imgs = Object.create(null) as Record<string, OwoImage>;
+	for (const item of Object.values(odata ?? {})) {
+		for (const img of item.container ?? []) {
+			const image = getImg(img.icon);
+			if (image?.src && img.text) {
+				imgs[img.text] = { src: image.src, className: image.className };
+			}
+		}
+	}
+	setOwoImages(imgs);
+	return imgs;
 }

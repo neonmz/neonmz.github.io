@@ -1,4 +1,4 @@
->This component is based on [twikoo@2.0.17/packages/client](https://github.com/twikoojs/twikoo/tree/2.0.17/packages/client)
+> This component is based on [twikoo@2.0.17/packages/client](https://github.com/twikoojs/twikoo/tree/2.0.17/packages/client)
 
 # twikoo
 
@@ -36,4 +36,3 @@
 
 > 浏览器基线 ES2022（Chrome/Edge 94+、Firefox 93+、Safari 15.4+）。想锁版本就把 CDN 地址里的
 > `latest` 换成具体版本号。
-

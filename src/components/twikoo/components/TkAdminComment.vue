@@ -154,30 +154,37 @@
 
 <script setup lang="ts">
 import { nextTick, onMounted, reactive, ref } from "vue";
+
 // import { VERSION } from "@twikoojs/shared";
 const VERSION = "2.0.17";
+
+import { computed } from "vue";
+import TkButton from "../components/TkButton.vue";
+import TkIcon from "../components/TkIcon.vue";
+import TkInput from "../components/TkInput.vue";
+import type { CommentDto, ServerAdminConfig } from "../types";
+import {
+	call,
+	convertLink,
+	parseMarkdown,
+	popupLightbox,
+	renderCode,
+	renderLinks,
+	renderMath,
+	sanitizeHtml,
+	t,
+	timeago,
+} from "../utils";
+import {
+	getAppState,
+	getErrorMessage,
+	getResponse,
+	TwikooResponseError,
+} from "../utils/api";
+import { vLoading } from "../utils/directives";
+import { getServerConfig } from "../utils/state";
 import TkAvatar from "./TkAvatar.vue";
 import TkPagination from "./TkPagination.vue";
-import TkButton from "../components/TkButton.vue";
-import TkInput from "../components/TkInput.vue";
-import TkIcon from "../components/TkIcon.vue";
-import {
-  call,
-  convertLink,
-  parseMarkdown,
-  popupLightbox,
-  renderCode,
-  renderLinks,
-  renderMath,
-  sanitizeHtml,
-  t,
-  timeago,
-} from "../utils";
-import { getAppState, getResponse, getErrorMessage, TwikooResponseError } from "../utils/api";
-import { getServerConfig } from "../utils/state";
-import { vLoading } from "../utils/directives";
-import type { CommentDto, ServerAdminConfig } from "../types";
-import { computed } from "vue";
 
 /**
  * 管理端评论记录。
@@ -191,8 +198,8 @@ import { computed } from "vue";
  * 拦下后**静默失败**（客户端不检查返回码）——即 #1140。
  */
 interface AdminCommentDto extends Omit<CommentDto, "id" | "replies"> {
-  /** 评论文档 ID（原始文档主键） */
-  _id: string;
+	/** 评论文档 ID（原始文档主键） */
+	_id: string;
 }
 
 /** 管理列表默认每页条数（1.x defaultPageSize） */
@@ -208,7 +215,9 @@ const comments = ref<AdminCommentDto[]>([]);
 /** 管理端配置（`GET_CONFIG_FOR_ADMIN` 下发） */
 const serverConfig = reactive<ServerAdminConfig>({});
 /** 服务端版本 */
-const serverVersion = ref(typeof initialServerVersion === "string" ? initialServerVersion : "");
+const serverVersion = ref(
+	typeof initialServerVersion === "string" ? initialServerVersion : "",
+);
 /** 客户端版本（构建期注入） */
 const clientVersion = VERSION;
 /** 总条数 */
@@ -220,7 +229,11 @@ const currentPage = ref(1);
 /** 筛选条件 */
 const filter = reactive({ keyword: "", type: "" });
 /** 域名安全提示 */
-const securityAlert = ref<{ commentId: string; message: string; url?: string } | null>(null);
+const securityAlert = ref<{
+	commentId: string;
+	message: string;
+	url?: string;
+} | null>(null);
 /** 评论列表容器引用（渲染后处理目标） */
 const commentListRef = ref<HTMLElement>();
 /** 正在编辑的评论 id（null 表示当前没有展开的编辑框） */
@@ -240,81 +253,90 @@ const savingEdit = ref(false);
  * @returns 相对时间
  */
 function displayCreated(comment: AdminCommentDto): string {
-  return timeago(comment.created);
+	return timeago(comment.created);
 }
 
 /** 管理面板正文沿用 LIGHTBOX 配置，支持点击普通图片放大。 */
 function onContentClick(event: MouseEvent): void {
-  if (serverConfig.LIGHTBOX === "true") {
-    popupLightbox(event);
-  }
+	if (serverConfig.LIGHTBOX === "true") {
+		popupLightbox(event);
+	}
 }
 
 /** 拉取当前页评论（1.x getComments 对齐） */
 async function getComments(): Promise<void> {
-  loading.value = true;
-  try {
-    const res = await call(getAppState().tcb, "COMMENT_GET_FOR_ADMIN", {
-      per: pageSize.value,
-      page: currentPage.value,
-      keyword: filter.keyword,
-      type: filter.type,
-    });
-    const result = getResponse(res) as { code?: number; count?: number; data?: AdminCommentDto[] };
-    if (result && !result.code) {
-      count.value = result.count ?? 0;
-      comments.value = (result.data ?? []).map((comment) => ({
-        ...comment,
-        comment: sanitizeHtml(comment.comment),
-      }));
-    }
-    setTimeout(() => {
-      applyRendering(commentListRef.value);
-    }, 0);
-  } catch (e) {
-    alert(getErrorMessage(e));
-  } finally {
-    loading.value = false;
-  }
+	loading.value = true;
+	try {
+		const res = await call(getAppState().tcb, "COMMENT_GET_FOR_ADMIN", {
+			per: pageSize.value,
+			page: currentPage.value,
+			keyword: filter.keyword,
+			type: filter.type,
+		});
+		const result = getResponse(res) as {
+			code?: number;
+			count?: number;
+			data?: AdminCommentDto[];
+		};
+		if (result && !result.code) {
+			count.value = result.count ?? 0;
+			comments.value = (result.data ?? []).map((comment) => ({
+				...comment,
+				comment: sanitizeHtml(comment.comment),
+			}));
+		}
+		setTimeout(() => {
+			applyRendering(commentListRef.value);
+		}, 0);
+	} catch (e) {
+		alert(getErrorMessage(e));
+	} finally {
+		loading.value = false;
+	}
 }
 
 /** 拉取管理端配置（1.x getConfig 对齐） */
 async function getConfig(): Promise<void> {
-  try {
-    const res = await call(getAppState().tcb, "GET_CONFIG_FOR_ADMIN");
-    const result = getResponse(res) as { code?: number; config?: ServerAdminConfig };
-    if (result && !result.code && result.config) {
-      Object.assign(serverConfig, result.config);
-      serverVersion.value = typeof result.config.VERSION === "string" ? result.config.VERSION : "";
-      checkConfig();
-    }
-  } catch (e) {
-    alert(getErrorMessage(e));
-  }
+	try {
+		const res = await call(getAppState().tcb, "GET_CONFIG_FOR_ADMIN");
+		const result = getResponse(res) as {
+			code?: number;
+			config?: ServerAdminConfig;
+		};
+		if (result && !result.code && result.config) {
+			Object.assign(serverConfig, result.config);
+			serverVersion.value =
+				typeof result.config.VERSION === "string" ? result.config.VERSION : "";
+			checkConfig();
+		}
+	} catch (e) {
+		alert(getErrorMessage(e));
+	}
 }
 
 /** 配置兜底与 meta 回填（1.x checkConfig 对齐） */
 function checkConfig(): void {
-  if (!serverConfig.HIGHLIGHT) serverConfig.HIGHLIGHT = "true";
-  // 已登录状态下用本地 meta 回填，减少重复输入
-  let metaData: Record<string, string> = {};
-  const raw = localStorage.getItem("twikoo");
-  if (raw) {
-    try {
-      metaData = JSON.parse(raw) as Record<string, string>;
-    } catch {
-      metaData = {};
-    }
-  }
-  for (const key of ["nick", "mail", "avatar"]) {
-    serverConfig[key] = metaData[key] ?? "";
-  }
-  if (!metaData.nick && serverConfig.BLOGGER_NICK)
-    metaData.nick = String(serverConfig.BLOGGER_NICK);
-  if (!metaData.mail && serverConfig.BLOGGER_EMAIL)
-    metaData.mail = String(serverConfig.BLOGGER_EMAIL);
-  if (!metaData.link && serverConfig.SITE_URL) metaData.link = String(serverConfig.SITE_URL);
-  localStorage.setItem("twikoo", JSON.stringify(metaData));
+	if (!serverConfig.HIGHLIGHT) serverConfig.HIGHLIGHT = "true";
+	// 已登录状态下用本地 meta 回填，减少重复输入
+	let metaData: Record<string, string> = {};
+	const raw = localStorage.getItem("twikoo");
+	if (raw) {
+		try {
+			metaData = JSON.parse(raw) as Record<string, string>;
+		} catch {
+			metaData = {};
+		}
+	}
+	for (const key of ["nick", "mail", "avatar"]) {
+		serverConfig[key] = metaData[key] ?? "";
+	}
+	if (!metaData.nick && serverConfig.BLOGGER_NICK)
+		metaData.nick = String(serverConfig.BLOGGER_NICK);
+	if (!metaData.mail && serverConfig.BLOGGER_EMAIL)
+		metaData.mail = String(serverConfig.BLOGGER_EMAIL);
+	if (!metaData.link && serverConfig.SITE_URL)
+		metaData.link = String(serverConfig.SITE_URL);
+	localStorage.setItem("twikoo", JSON.stringify(metaData));
 }
 
 /**
@@ -322,8 +344,8 @@ function checkConfig(): void {
  * @param newPageSize 新的每页条数
  */
 function onPageSizeChange(newPageSize: number): void {
-  pageSize.value = newPageSize;
-  void getComments();
+	pageSize.value = newPageSize;
+	void getComments();
 }
 
 /**
@@ -331,8 +353,8 @@ function onPageSizeChange(newPageSize: number): void {
  * @param page 目标页码
  */
 function switchPage(page: number): void {
-  currentPage.value = page;
-  void getComments();
+	currentPage.value = page;
+	void getComments();
 }
 
 /**
@@ -340,41 +362,41 @@ function switchPage(page: number): void {
  * @param comment 评论
  */
 function handleView(comment: AdminCommentDto): void {
-  const targetUrl = `${comment.url ?? ""}#${comment._id}`;
-  try {
-    const url = new URL(targetUrl);
-    if (url.hostname !== window.location.hostname) {
-      securityAlert.value = {
-        commentId: comment._id,
-        message: t("ADMIN_COMMENT_SECURITY_ALERT").value,
-        url: targetUrl,
-      };
-      return;
-    }
-    window.open(targetUrl);
-  } catch {
-    try {
-      // 相对路径可解析时允许打开
-      void new URL(targetUrl, window.location.origin);
-      window.open(targetUrl);
-    } catch {
-      securityAlert.value = {
-        commentId: comment._id,
-        message: t("ADMIN_COMMENT_PARSE_ERROR").value,
-        url: comment.url,
-      };
-    }
-  }
+	const targetUrl = `${comment.url ?? ""}#${comment._id}`;
+	try {
+		const url = new URL(targetUrl);
+		if (url.hostname !== window.location.hostname) {
+			securityAlert.value = {
+				commentId: comment._id,
+				message: t("ADMIN_COMMENT_SECURITY_ALERT").value,
+				url: targetUrl,
+			};
+			return;
+		}
+		window.open(targetUrl);
+	} catch {
+		try {
+			// 相对路径可解析时允许打开
+			void new URL(targetUrl, window.location.origin);
+			window.open(targetUrl);
+		} catch {
+			securityAlert.value = {
+				commentId: comment._id,
+				message: t("ADMIN_COMMENT_PARSE_ERROR").value,
+				url: comment.url,
+			};
+		}
+	}
 }
 
 /**
  * 聚焦当前展开的编辑框（兼容 v-for 下模板 ref 的数组形态）。
  */
 function focusEditor(): void {
-  const instance = Array.isArray(editorInputRef.value)
-    ? editorInputRef.value[0]
-    : editorInputRef.value;
-  instance?.focus();
+	const instance = Array.isArray(editorInputRef.value)
+		? editorInputRef.value[0]
+		: editorInputRef.value;
+	instance?.focus();
 }
 
 /**
@@ -383,33 +405,33 @@ function focusEditor(): void {
  * @param comment 评论
  */
 function startEdit(comment: AdminCommentDto): void {
-  const text = comment.markdown ?? comment.comment ?? "";
-  editingId.value = comment._id;
-  editingText.value = text;
-  editingOriginal.value = text;
-  void nextTick(focusEditor);
+	const text = comment.markdown ?? comment.comment ?? "";
+	editingId.value = comment._id;
+	editingText.value = text;
+	editingOriginal.value = text;
+	void nextTick(focusEditor);
 }
 
 /**
  * 关闭编辑态并清空内容（不询问）。
  */
 function closeEditor(): void {
-  editingId.value = null;
-  editingText.value = "";
-  editingOriginal.value = "";
+	editingId.value = null;
+	editingText.value = "";
+	editingOriginal.value = "";
 }
 
 /**
  * 取消编辑：内容有改动时先确认是否放弃（内容未改动直接收起）。
  */
 function cancelEdit(): void {
-  if (
-    editingText.value !== editingOriginal.value &&
-    !confirm(t("ADMIN_COMMENT_EDIT_DISCARD_CONFIRM").value)
-  ) {
-    return;
-  }
-  closeEditor();
+	if (
+		editingText.value !== editingOriginal.value &&
+		!confirm(t("ADMIN_COMMENT_EDIT_DISCARD_CONFIRM").value)
+	) {
+		return;
+	}
+	closeEditor();
 }
 
 /**
@@ -418,11 +440,11 @@ function cancelEdit(): void {
  * @param comment 评论
  */
 function onEditorKeyup(evt: KeyboardEvent, comment: AdminCommentDto): void {
-  if ((evt.ctrlKey || evt.metaKey) && evt.key === "Enter") {
-    void saveEdit(comment);
-  } else if (evt.key === "Escape") {
-    cancelEdit();
-  }
+	if ((evt.ctrlKey || evt.metaKey) && evt.key === "Enter") {
+		void saveEdit(comment);
+	} else if (evt.key === "Escape") {
+		cancelEdit();
+	}
 }
 
 /**
@@ -430,19 +452,19 @@ function onEditorKeyup(evt: KeyboardEvent, comment: AdminCommentDto): void {
  * @param comment 评论
  */
 async function saveEdit(comment: AdminCommentDto): Promise<void> {
-  if (savingEdit.value) return;
-  savingEdit.value = true;
-  try {
-    const markdown = editingText.value;
-    const html = sanitizeHtml(parseMarkdown(markdown));
-    const saved = await updateComment("COMMENT_SET_FOR_ADMIN", {
-      id: comment._id,
-      set: { comment: html, markdown },
-    });
-    if (saved) closeEditor();
-  } finally {
-    savingEdit.value = false;
-  }
+	if (savingEdit.value) return;
+	savingEdit.value = true;
+	try {
+		const markdown = editingText.value;
+		const html = sanitizeHtml(parseMarkdown(markdown));
+		const saved = await updateComment("COMMENT_SET_FOR_ADMIN", {
+			id: comment._id,
+			set: { comment: html, markdown },
+		});
+		if (saved) closeEditor();
+	} finally {
+		savingEdit.value = false;
+	}
 }
 
 /**
@@ -450,8 +472,8 @@ async function saveEdit(comment: AdminCommentDto): Promise<void> {
  * @param comment 评论
  */
 async function handleDelete(comment: AdminCommentDto): Promise<void> {
-  if (!confirm(t("ADMIN_COMMENT_DELETE_CONFIRM").value)) return;
-  await updateComment("COMMENT_DELETE_FOR_ADMIN", { id: comment._id });
+	if (!confirm(t("ADMIN_COMMENT_DELETE_CONFIRM").value)) return;
+	await updateComment("COMMENT_DELETE_FOR_ADMIN", { id: comment._id });
 }
 
 /**
@@ -460,7 +482,10 @@ async function handleDelete(comment: AdminCommentDto): Promise<void> {
  * @param isSpam 目标状态
  */
 function handleSpam(comment: AdminCommentDto, isSpam: boolean): void {
-  void updateComment("COMMENT_SET_FOR_ADMIN", { id: comment._id, set: { isSpam } });
+	void updateComment("COMMENT_SET_FOR_ADMIN", {
+		id: comment._id,
+		set: { isSpam },
+	});
 }
 
 /**
@@ -469,24 +494,30 @@ function handleSpam(comment: AdminCommentDto, isSpam: boolean): void {
  * @param top 目标状态
  */
 function handleTop(comment: AdminCommentDto, top: boolean): void {
-  void updateComment("COMMENT_SET_FOR_ADMIN", { id: comment._id, set: { top } });
+	void updateComment("COMMENT_SET_FOR_ADMIN", {
+		id: comment._id,
+		set: { top },
+	});
 }
 
 /** 执行管理操作；通信失败时仍尝试重载，确认服务端是否已提交操作。 */
-async function updateComment(event: string, data: Record<string, unknown>): Promise<boolean> {
-  if (loading.value) return false;
-  loading.value = true;
-  try {
-    getResponse(await call(getAppState().tcb, event, data));
-    await getComments();
-    return true;
-  } catch (e) {
-    alert(getErrorMessage(e));
-    if (!(e instanceof TwikooResponseError)) await getComments();
-    return false;
-  } finally {
-    loading.value = false;
-  }
+async function updateComment(
+	event: string,
+	data: Record<string, unknown>,
+): Promise<boolean> {
+	if (loading.value) return false;
+	loading.value = true;
+	try {
+		getResponse(await call(getAppState().tcb, event, data));
+		await getComments();
+		return true;
+	} catch (e) {
+		alert(getErrorMessage(e));
+		if (!(e instanceof TwikooResponseError)) await getComments();
+		return false;
+	} finally {
+		loading.value = false;
+	}
 }
 
 /**
@@ -494,24 +525,24 @@ async function updateComment(event: string, data: Record<string, unknown>): Prom
  * @param el 列表容器
  */
 function applyRendering(el: HTMLElement | null | undefined): void {
-  if (!el) return;
-  renderLinks(el);
-  // 只处理各条评论的正文容器（.tk-content，v-html 区域）：整张列表交给 KaTeX
-  // 会改写 Vue 管理的 v-for 锚点，列表重渲染时块级 diff 取到脱离 DOM 的锚点而崩溃。
-  for (const content of el.querySelectorAll<HTMLElement>(".tk-content")) {
-    renderMath(content, getAppState().options.katex);
-    if (serverConfig.HIGHLIGHT === "true") {
-      renderCode(
-        content,
-        serverConfig.HIGHLIGHT_THEME as string,
-        serverConfig.HIGHLIGHT_PLUGIN as string,
-      );
-    }
-  }
+	if (!el) return;
+	renderLinks(el);
+	// 只处理各条评论的正文容器（.tk-content，v-html 区域）：整张列表交给 KaTeX
+	// 会改写 Vue 管理的 v-for 锚点，列表重渲染时块级 diff 取到脱离 DOM 的锚点而崩溃。
+	for (const content of el.querySelectorAll<HTMLElement>(".tk-content")) {
+		renderMath(content, getAppState().options.katex);
+		if (serverConfig.HIGHLIGHT === "true") {
+			renderCode(
+				content,
+				serverConfig.HIGHLIGHT_THEME as string,
+				serverConfig.HIGHLIGHT_PLUGIN as string,
+			);
+		}
+	}
 }
 
 onMounted(async () => {
-  await Promise.all([getConfig(), getComments()]);
-  applyRendering(commentListRef.value);
+	await Promise.all([getConfig(), getComments()]);
+	applyRendering(commentListRef.value);
 });
 </script>
