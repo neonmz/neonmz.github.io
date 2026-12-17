@@ -14,10 +14,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const PNPM_STORE = resolve(ROOT, "node_modules/.pnpm");
 
 // shiki 是 pnpm 间接依赖（无顶层链接），从 .pnpm store 里找
-const shikiDir = readdirSync(PNPM_STORE).find((name) =>
-	/^shiki@/.test(name),
-);
-if (!shikiDir) throw new Error("[copy-shiki-wasm] 找不到 node_modules/.pnpm/shiki@*");
+const shikiDir = readdirSync(PNPM_STORE).find((name) => /^shiki@/.test(name));
+if (!shikiDir)
+	throw new Error("[copy-shiki-wasm] 找不到 node_modules/.pnpm/shiki@*");
 const SOURCE = resolve(
 	PNPM_STORE,
 	shikiDir,
@@ -27,4 +26,6 @@ const DEST = resolve(ROOT, ".build-cache/onig.wasm");
 
 mkdirSync(dirname(DEST), { recursive: true });
 copyFileSync(SOURCE, DEST);
-console.log(`[copy-shiki-wasm] shiki@${shikiDir.split("@")[1]} -> .build-cache/onig.wasm`);
+console.log(
+	`[copy-shiki-wasm] shiki@${shikiDir.split("@")[1]} -> .build-cache/onig.wasm`,
+);
