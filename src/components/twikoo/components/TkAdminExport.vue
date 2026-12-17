@@ -25,6 +25,7 @@ import { ref } from "vue";
 import TkButton from "../components/TkButton.vue";
 import { call, t } from "../utils";
 import { getAppState, getResponse, getErrorMessage } from "../utils/api";
+import type { ServerAdminConfig } from "../types";
 
 /** 导出进行中 */
 const loading = ref(false);
@@ -56,7 +57,7 @@ async function exportConfig(): Promise<void> {
   loading.value = true;
   try {
     const res = await call(getAppState().tcb, "GET_CONFIG_FOR_ADMIN", {});
-    const result = getResponse(res) as { config?: Record<string, unknown> };
+    const result = getResponse(res) as { config?: ServerAdminConfig };
     if (!result.config) return;
     const config = { ...result.config };
     delete config.VERSION;

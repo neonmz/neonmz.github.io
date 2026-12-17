@@ -10,11 +10,12 @@
  * （全量配置的最后一次下发值即全局值）。
  */
 import { reactive } from "vue";
+import type { ServerConfig } from "../types";
 
 /** 共享状态容器 */
 const state = reactive<{
   /** 管理端全量配置（`GET_CONFIG_FOR_ADMIN` 下发） */
-  serverConfig: Record<string, unknown>;
+  serverConfig: ServerConfig;
 }>({
   serverConfig: {},
 });
@@ -23,7 +24,7 @@ const state = reactive<{
  * 写入管理端全量配置。
  * @param config 配置对象
  */
-export function setServerConfig(config: Record<string, unknown>): void {
+export function setServerConfig(config: ServerConfig): void {
   state.serverConfig = config;
 }
 
@@ -31,6 +32,6 @@ export function setServerConfig(config: Record<string, unknown>): void {
  * 读取管理端全量配置（响应式对象，组件内直接绑定即可）。
  * @returns 管理端全量配置
  */
-export function getServerConfig(): Record<string, unknown> {
+export function getServerConfig(): ServerConfig {
   return state.serverConfig;
 }

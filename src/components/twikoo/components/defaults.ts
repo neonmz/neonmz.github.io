@@ -8,4 +8,5 @@
 import type { ServerConfig } from "../types";
 
 /** 空服务端配置（props 缺省值；只读共享实例，禁止写入） */
-export const EMPTY_CONFIG: ServerConfig = {};
+const _EMPTY_CONFIG: ServerConfig = {};
+export const EMPTY_CONFIG: () => ServerConfig = () => _EMPTY_CONFIG;

@@ -103,7 +103,7 @@ import { getAppState, getResponse, getErrorMessage } from "../utils/api";
 import { EVENT_CONFIG_UPDATED, emit as busEmit, off as busOff, on as busOn } from "../utils/bus";
 import { vLoading } from "../utils/directives";
 import { customImageBedServices } from "../i18n/constants";
-import type { ServerConfig } from "../types";
+import type { ServerAdminConfig } from "../types";
 import { computed, type ComputedRef } from "vue";
 
 /** 配置项定义（1.x settings 表的项结构） */
@@ -755,7 +755,7 @@ const settings = reactive<SettingGroup[]>(createSettings());
 /** 加载中 */
 const loading = ref(true);
 /** 服务端全量配置 */
-const serverConfig = reactive<ServerConfig>({});
+const serverConfig = reactive<ServerAdminConfig>({});
 /** 服务端版本 */
 const serverVersion = ref("");
 /** 客户端版本（构建期注入） */
@@ -774,7 +774,7 @@ async function readConfig(): Promise<boolean> {
   loading.value = true;
   try {
     const res = await call(getAppState().tcb, "GET_CONFIG_FOR_ADMIN");
-    const result = getResponse(res) as { code?: number; config?: ServerConfig };
+    const result = getResponse(res) as { code?: number; config?: ServerAdminConfig };
     if (result && !result.code && result.config) {
       Object.assign(serverConfig, result.config);
       serverVersion.value = String(result.config.VERSION ?? "");

@@ -141,6 +141,7 @@ import TkIcon from "../components/TkIcon.vue";
 import { logger, t } from "../utils";
 import { call, getAppState, getResponse, getErrorMessage, TwikooResponseError } from "../utils/api";
 import { vLoading } from "../utils/directives";
+import type { ServerConfig } from "../types";
 
 /** 组件属性 */
 const props = withDefaults(
@@ -301,7 +302,7 @@ async function checkAuth(): Promise<void> {
     isLogin.value = currentUser.loginType === "CUSTOM";
   } else {
     const res = await call(tcb, "GET_CONFIG");
-    const result = getResponse(res) as { config?: { IS_ADMIN?: boolean } };
+    const result = getResponse(res) as { config?: ServerConfig };
     isLogin.value = result?.config?.IS_ADMIN === true;
   }
 }

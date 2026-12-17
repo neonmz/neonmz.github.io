@@ -194,7 +194,7 @@ async function importConfig(): Promise<void> {
   loading.value = true;
   let submitted = false;
   try {
-    const parsed: unknown = JSON.parse(await readAsText(file));
+    const parsed: unknown = JSON.parse(await readAsText(file) as string);
     if (!isPlainConfig(parsed)) {
       log(t("ADMIN_CONFIG_IMPORT_INVALID"));
       return;

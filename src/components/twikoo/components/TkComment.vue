@@ -406,12 +406,9 @@ async function onDislike(): Promise<void> {
   }
 }
 
-/**
- * 切换回复框到指定子评论（1.x onReply 对齐）。
- * @param id 目标子评论 ID
- */
-function onReply(id: string): void {
-  pid.value = id;
+/** 点击本评论的回复按钮：清空子评论回复目标，通知父级展开本楼回复框。 */
+function onReply(): void {
+  pid.value = "";
   emit("reply", props.comment.id);
 }
 

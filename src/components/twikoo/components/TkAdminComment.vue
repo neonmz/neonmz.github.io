@@ -176,7 +176,7 @@ import {
 import { getAppState, getResponse, getErrorMessage, TwikooResponseError } from "../utils/api";
 import { getServerConfig } from "../utils/state";
 import { vLoading } from "../utils/directives";
-import type { CommentDto, ServerConfig } from "../types";
+import type { CommentDto, ServerAdminConfig } from "../types";
 import { computed } from "vue";
 
 /**
@@ -206,7 +206,7 @@ const loading = ref(true);
 /** 评论列表（当前页） */
 const comments = ref<AdminCommentDto[]>([]);
 /** 管理端配置（`GET_CONFIG_FOR_ADMIN` 下发） */
-const serverConfig = reactive<ServerConfig>({});
+const serverConfig = reactive<ServerAdminConfig>({});
 /** 服务端版本 */
 const serverVersion = ref(typeof initialServerVersion === "string" ? initialServerVersion : "");
 /** 客户端版本（构建期注入） */
@@ -282,7 +282,7 @@ async function getComments(): Promise<void> {
 async function getConfig(): Promise<void> {
   try {
     const res = await call(getAppState().tcb, "GET_CONFIG_FOR_ADMIN");
-    const result = getResponse(res) as { code?: number; config?: ServerConfig };
+    const result = getResponse(res) as { code?: number; config?: ServerAdminConfig };
     if (result && !result.code && result.config) {
       Object.assign(serverConfig, result.config);
       serverVersion.value = typeof result.config.VERSION === "string" ? result.config.VERSION : "";
@@ -493,7 +493,7 @@ async function updateComment(event: string, data: Record<string, unknown>): Prom
  * 列表渲染后处理：外链安全化 + 公式 + 代码高亮（1.x highlightCode 合并入口）。
  * @param el 列表容器
  */
-function applyRendering(el: HTMLElement | null): void {
+function applyRendering(el: HTMLElement | null | undefined): void {
   if (!el) return;
   renderLinks(el);
   // 只处理各条评论的正文容器（.tk-content，v-html 区域）：整张列表交给 KaTeX
