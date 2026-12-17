@@ -47,6 +47,7 @@ await build({
  *  - `_hash` / `sw.js` 是固定名字；
  *  - `_hash-xxx` / `_hash.xxx` 是「多清单」模式下由其它流水线产出的附加清单
  *    （SW 侧通过 config.MANIFEST_URLS 指定），同样不该被当作普通资源缓存。
+ *    `/mct/_hash`、`/OwO/_hash` 由前缀委派的外部流水线产出，不进本 dist。
  */
 const isManifestFile = (f) =>
 	f === "_hash" || /^_hash[-.][\w-]+$/.test(f.split(/[\\/]/).pop() || "");

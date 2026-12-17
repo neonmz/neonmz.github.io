@@ -47,6 +47,7 @@ import {
 	noteSatisfied,
 	sync,
 	triggerGroupPrefetch,
+	triggerScopeRefresh,
 } from "./manifest";
 import {
 	cacheModeFor,
@@ -112,6 +113,10 @@ export async function handleSameOrigin(
 	const lookup = await manifestLookup(manifestPathOf(url.href));
 	const entry = lookup.entry;
 	const cacheTarget = lookup.key ? new URL(absUrl(lookup.key)) : url;
+
+	// on-request 清单：scope 被请求且该清单 ttl 超时 → 后台独立刷新这一份
+	// （未命中也要触发：新发布内容的直链往往先于清单刷新到达）
+	triggerScopeRefresh(lookup.key || manifestPathOf(url.href), ctx.waitUntil);
 
 	/**
 	 * group 联动预取：本次请求指向的条目属于某个 group 时，把组内其余成员
@@ -394,6 +399,10 @@ export async function handleManifestMiss(
 
 	const key = manifestPathOf(url.href);
 	let { empty, entry } = await manifestLookup(key);
+
+	// on-request 清单：即使未命中（新内容还没进清单）也要按 scope 触发刷新，
+	// 否则新发布的页面要等下一次 sync 才能从 404 里解脱
+	triggerScopeRefresh(key, ctx.waitUntil);
 
 	// 加密文章的直链可能早于后台 sync 到达：等一次共享 sync 后再查清单，
 	// 避免新发布的 hashed URL 被 manifestOnly 误判 404。

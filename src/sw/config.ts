@@ -91,24 +91,126 @@ export type From =
 /* ------------------------------ 清单与辅助文件 ------------------------------ */
 
 /**
- * 清单地址列表 —— 支持多份清单。
+ * 清单更新模式（多清单模式下逐清单指定）：
+ *   - "always"     —— 每次同步都拉取（主清单的隐含行为）
+ *   - "periodic"   —— 距上次成功拉取超过 interval 后，随下一次同步拉取
+ *   - "on-request" —— scope 内有请求到达且 ttl 超时 → 后台拉取（不随 sync，不等它）
+ *   - "on-primary" —— 主清单发生更新且 ttl 超时 → 随下一次同步拉取
+ */
+export type ManifestUpdateMode =
+	"always" | "periodic" | "on-request" | "on-primary";
+
+/** 归一化后的清单描述 */
+export interface ManifestSpec {
+	/** 清单地址（相对本站或绝对 URL） */
+	url: string;
+	/**
+	 * 作用域（pathname 前缀）：该清单覆盖的路径范围。
+	 * on-request 模式用它判定「scope 被请求」；默认 "/"（覆盖全站）。
+	 */
+	scope: string;
+	/**
+	 * 主清单标记。主清单参与每次同步的 all-or-nothing 拉取：
+	 * 任何一份失败 → 整次 sync 失败（保留旧清单）；
+	 * 非主清单独立刷新，失败只保留自己的旧桶。
+	 * 全部未标记时视为全部主清单（兼容旧的纯数组配置）。
+	 */
+	primary: boolean;
+	/** 更新模式；主清单默认 "always"，非主清单默认 "periodic" */
+	update: ManifestUpdateMode;
+	/** periodic 模式的间隔（ms）；也是 ttl 未指定时的回落值 */
+	interval: number;
+	/** on-request / on-primary 条件触发的超时（ms）；默认回落 interval */
+	ttl: number;
+}
+
+/** 清单地址列表 —— 支持多清单与逐清单配置 */
+export type ManifestConfig = (
+	| string
+	| ({ url: string } & Partial<Omit<ManifestSpec, "url">>)
+)[];
+
+/**
+ * 清单地址列表 —— 多清单模式。
  *
- * 每份清单的格式完全一致（`<file> <hash>[,<pragma>...]`，每行一条），SW 会
- * 并发拉取全部清单并按数组顺序合并：后出现的清单覆盖先出现的同名条目。
- * 任何一份拉取失败都会让本次 sync 整体失败（保留旧清单），避免出现
- * 「半份清单 → manifestOnly 把另一个清单里的页面判成 404」。
+ * 每项可以是：
+ *   - 字符串：等价于 { url }，即主清单 + scope "/"（旧配置写法，行为不变）
+ *   - 对象：{ url, scope?, primary?, update?, interval?, ttl? }
  *
- * 适用场景：把体积巨大的站点拆成「主站 _hash」+「文章/图片 _hash-posts」，
- * 各自独立部署 / 独立缓存；或把某个子系统的清单放在另一个 origin。
+ * 示例：
+ *   MANIFEST_URLS = [
+ *     "/_hash",                                        // 主清单，每次同步都拉
+ *     { url: "/_hash-posts", scope: "/posts/",
+ *       update: "on-request", ttl: 5 * 60 * 1000 },    // 有人访问 /posts/* 且超时才刷新
+ *     { url: "/_hash-music", scope: "/music/",
+ *       update: "periodic", interval: 24 * 60 * 60 * 1000 },
+ *   ]
+ *
+ * 合并语义不变：按数组顺序合并，后出现的清单覆盖先出现的同名条目。
  *
  * 注意：
  *  - 清单里的 key 一律相对本站解析（`/foo/bar.js` → 本站 URL），因此外部
  *    清单只能用来登记「本站路径」的 hash，不能跨源登记资源。
  *  - 数组里的每一项都会被 SW 视为「清单本体」，其请求不进入缓存策略。
  */
-export const MANIFEST_URLS: string[] = ["/_hash"];
-/** 主清单（数组第一项）：网络探测与兼容用途 */
-export const MANIFEST_URL: string = MANIFEST_URLS[0] || "/_hash";
+export const MANIFEST_URLS: ManifestConfig = [
+	"/_hash",
+	{
+		// MoeCounter 主题资源：独立部署，仅当主清单更新且超过 ttl 才随之刷新
+		url: "/mct/_hash",
+		scope: "/mct/",
+		primary: false,
+		update: "on-primary",
+		ttl: 24 * 60 * 60 * 1000,
+	},
+	{
+		// OwO 表情资源：同上
+		url: "/OwO/_hash",
+		scope: "/OwO/",
+		primary: false,
+		update: "on-primary",
+		ttl: 24 * 60 * 60 * 1000,
+	},
+];
+
+/** 非主清单未指定 interval / ttl 时的默认值（ms） */
+export const MANIFEST_DEFAULT_INTERVAL_MS: number = 60 * 1000;
+/** on-request 触发的最小冷却（ms）：防止 scope 内高频请求反复发起刷新 */
+export const MANIFEST_SCOPE_TRIGGER_COOLDOWN_MS: number = 30 * 1000;
+
+/** 归一化：字符串 → 完整 spec，补齐全部默认值 */
+export function normalizeManifestSpecs(list: ManifestConfig): ManifestSpec[] {
+	const specs: ManifestSpec[] = list.map((item) => {
+		const raw = typeof item === "string" ? { url: item } : item;
+		const primary = raw.primary === true;
+		const update = raw.update || (primary ? "always" : "periodic");
+		const interval =
+			typeof raw.interval === "number" && raw.interval > 0
+				? raw.interval
+				: MANIFEST_DEFAULT_INTERVAL_MS;
+		const ttl = typeof raw.ttl === "number" && raw.ttl > 0 ? raw.ttl : interval;
+		return {
+			url: raw.url,
+			scope: raw.scope || "/",
+			primary,
+			update,
+			interval,
+			ttl,
+		};
+	});
+	// 均未标记 primary → 全部视为主清单（旧配置的行为：每次同步 all-or-nothing）
+	if (!specs.some((s) => s.primary)) {
+		for (const s of specs) s.primary = true;
+	}
+	return specs;
+}
+
+/** 归一化后的清单列表（构建期展开，运行时零开销） */
+export const MANIFEST_SPECS: ManifestSpec[] =
+	normalizeManifestSpecs(MANIFEST_URLS);
+/** 主清单（第一份 primary）：网络探测与兼容用途 */
+export const MANIFEST_URL: string =
+	MANIFEST_SPECS.find((s) => s.primary)?.url || "/_hash";
 /** _headers 文件；它本身会被 _hash 索引，因此可直接从缓存读取 */
 export const HEADERS_FILE = "/_headers";
 export const CACHE_NAME = "app-static-v1";
@@ -421,12 +523,9 @@ export const MANIFEST_ONLY_INCLUDE_PREFIX: string[] | null = null;
  * 路径黑名单（前缀）；这些路径始终回源。
  * /http/ 排除错误页自身请求避免自指；/locked/ 不进 _hash 清单，
  * 由加密流程直接按需拉取，因此也必须跳过 manifestOnly 的 404 判定。
+ * /mct/ 与 /OwO/ 已由各自的 scoped 清单（MANIFEST_URLS）接管，不再排除。
  */
-export const MANIFEST_ONLY_EXCLUDE_PREFIX: string[] = [
-	"/http/",
-	"/mct/",
-	"/locked/",
-];
+export const MANIFEST_ONLY_EXCLUDE_PREFIX: string[] = ["/http/", "/locked/"];
 /** 视为 404 的状态码 */
 export const MANIFEST_ONLY_STATUS = 404;
 /**

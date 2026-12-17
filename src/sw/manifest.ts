@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 /* ==========================================================================
- * manifest.ts —— /_hash 清单：严格解析、pragma、diff、增量更新
+ * manifest.ts —— /_hash 清单：严格解析、pragma、diff、增量更新、多清单调度
  *
  * 行格式：  <file> <hash>[,<pragma>[,<pragma>...]]
  *   - 分隔符取【最后一个】空白串，因此文件名可以包含空格
@@ -8,11 +8,22 @@
  *   已实现：nocache / permanent / ttl=<秒> / status=<码> / noprefetch / group=<名>
  *   - group 仅对 noprefetch 条目生效：组内任一项被请求后，后台补齐其余成员
  *
- * 清单来源：config.MANIFEST_URLS（数组，可多份）。多份清单按数组顺序合并，
- * 后出现的覆盖先出现的同名 key。
+ * 多清单模式（config.MANIFEST_URLS）：
+ *   每项可为字符串（= 主清单，scope "/"）或
+ *   { url, scope, primary, update, interval, ttl } 描述对象。
+ *   - 主清单（primary）：每次同步 all-or-nothing 拉取，任一失败整体失败
+ *   - 非主清单按 update 模式独立刷新：
+ *       always     —— 每次同步都拉（失败不阻塞主清单）
+ *       periodic   —— 距上次拉取超过 interval 后随同步拉
+ *       on-request —— scope 被请求且 ttl 超时 → 后台拉（不随 sync）
+ *       on-primary —— 主清单发生更新且 ttl 超时 → 随同步拉
+ *   - 合并语义：按数组顺序合并各清单的条目桶，后者覆盖前者同名 key；
+ *     每份清单的条目独立存储（bucket），刷新互不干扰。
+ *   - manifestOnly 的 404 判定按 scope 独立：覆盖某路径的清单没全部下载过
+ *     → 该路径放行回源（相当于 excludePath），已就绪的 scope 不受影响。
  * ========================================================================== */
 
-import type { Manifest, ManifestEntry, Pragmas } from "./config";
+import type { Manifest, ManifestEntry, ManifestSpec, Pragmas } from "./config";
 import {
 	GROUP_PREFETCH_COOLDOWN_MS,
 	GROUP_PREFETCH_PRIORITY,
@@ -20,7 +31,8 @@ import {
 	MANIFEST_ONLY_INDEX_FILES,
 	MANIFEST_ONLY_RESOLVE_DIRECTORY_INDEX,
 	MANIFEST_ONLY_TRY_HTML_EXTENSION,
-	MANIFEST_URLS,
+	MANIFEST_SCOPE_TRIGGER_COOLDOWN_MS,
+	MANIFEST_SPECS,
 	MATCH_IGNORE_VARY,
 	MEMORY_MAX_ENTRY_BYTES,
 	MEMORY_WARM_MAX_BYTES,
@@ -165,7 +177,7 @@ export function serializeManifest(m: Manifest): string {
 
 /* ============================ 拉取 / 存储 ============================ */
 
-/** 拉取单份清单的原文；非 2xx 直接抛错（由调用方决定整次 sync 是否失败） */
+/** 拉取单份清单的原文；非 2xx 直接抛错（由调用方决定失败范围） */
 async function fetchManifestText(url: string): Promise<string> {
 	const res = await fetch(url, {
 		cache: cacheModeFor("manifest"),
@@ -176,38 +188,28 @@ async function fetchManifestText(url: string): Promise<string> {
 	return res.text();
 }
 
-/**
- * 拉取并合并全部清单（config.MANIFEST_URLS）。
- *
- * 并发拉取、按数组顺序合并（后者覆盖前者同名 key）。任意一份失败 → 整体失败，
- * 调用方保留旧清单：宁可停在旧版本，也不能拿半份清单去喂 manifestOnly，
- * 否则另一份清单里的页面会被整批判成 404。
- */
-export async function fetchRemoteManifest(): Promise<Manifest> {
-	const texts = await Promise.all(MANIFEST_URLS.map(fetchManifestText));
-	const merged: Manifest = Object.create(null);
-	for (const text of texts) Object.assign(merged, parseManifest(text));
-	markNetOk(ORIGIN); // 清单拉取成功 = 本源可达
-	return merged;
+/* ---------- 多清单：条目按来源分桶存储，合并视图供查询 ---------- */
+
+/** spec.url → 绝对 URL（桶 id） */
+function bucketIdOf(spec: ManifestSpec): string {
+	return new URL(spec.url, sw.location.href).href;
+}
+/** 旧版整体清单（v1 升级残留）的桶 id：合并时排最前，spec 桶覆盖之 */
+const LEGACY_BUCKET = "__legacy__";
+
+/** 每份清单一个桶 + 各自的「上次成功拉取」时间戳（update 调度依据） */
+interface SourceSet {
+	buckets: Record<string, Manifest>;
+	stamps: Record<string, number>;
 }
 
-let manifestMemory: Manifest | null = null;
+const emptyManifest = (): Manifest => Object.create(null) as Manifest;
 
-export async function loadStoredManifest(): Promise<Manifest> {
-	if (manifestMemory) return manifestMemory;
-	const raw = await metaGetJSON<Manifest | Record<string, string>>(
-		MANIFEST_KEY,
-	);
-	manifestMemory = raw
-		? normalizeStored(raw)
-		: (Object.create(null) as Manifest);
-	return manifestMemory;
-}
-
-/** 兼容旧格式（value 直接是 hash 字符串） */
-function normalizeStored(raw: Manifest | Record<string, string>): Manifest {
-	const out: Manifest = Object.create(null);
-	for (const k of Object.keys(raw)) {
+/** v2 桶内的旧条目兼容（value 直接是 hash 字符串等） */
+function normalizeBucket(raw: unknown): Manifest {
+	const out = emptyManifest();
+	if (!raw || typeof raw !== "object") return out;
+	for (const k of Object.keys(raw as Record<string, unknown>)) {
 		const v = (raw as Record<string, unknown>)[k];
 		if (typeof v === "string")
 			out[k] = { hash: v, pragmas: { ...EMPTY_PRAGMAS } };
@@ -229,6 +231,93 @@ function normalizeStored(raw: Manifest | Record<string, string>): Manifest {
 	return out;
 }
 
+/** 按配置顺序合并全部桶（后者覆盖前者同名 key），产出查询用的扁平视图 */
+function mergeBuckets(set: SourceSet): Manifest {
+	const merged = emptyManifest();
+	const legacy = set.buckets[LEGACY_BUCKET];
+	if (legacy) Object.assign(merged, legacy);
+	for (const spec of MANIFEST_SPECS) {
+		const b = set.buckets[bucketIdOf(spec)];
+		if (b) Object.assign(merged, b);
+	}
+	// 配置里已移除的清单：桶不再参与合并，其条目自然从视图中消失
+	return merged;
+}
+
+/**
+ * 并发拉取全部清单并分桶（bootstrap 用，all-or-nothing：任一失败整体失败）。
+ */
+async function fetchAllSpecBuckets(): Promise<Record<string, Manifest>> {
+	const ids = MANIFEST_SPECS.map(bucketIdOf);
+	const texts = await Promise.all(ids.map(fetchManifestText));
+	const buckets: Record<string, Manifest> = Object.create(null);
+	MANIFEST_SPECS.forEach((_spec, i) => {
+		buckets[ids[i]] = parseManifest(texts[i]);
+	});
+	return buckets;
+}
+
+/**
+ * 拉取并合并全部清单（config.MANIFEST_URLS）。all-or-nothing。
+ * 仅供 bootstrap / 兼容用途；常规同步走 doSync 的按需调度。
+ */
+export async function fetchRemoteManifest(): Promise<Manifest> {
+	const buckets = await fetchAllSpecBuckets();
+	const merged = emptyManifest();
+	for (const spec of MANIFEST_SPECS)
+		Object.assign(merged, buckets[bucketIdOf(spec)]);
+	markNetOk(ORIGIN); // 清单拉取成功 = 本源可达
+	return merged;
+}
+
+let manifestMemory: Manifest | null = null;
+let sourceSet: SourceSet | null = null;
+let sourceSetLoading: Promise<SourceSet> | null = null;
+
+/** 读入分桶清单（v2）；v1 整体清单挂到 legacy 桶，行为向后兼容 */
+async function loadStoredSet(): Promise<SourceSet> {
+	if (sourceSet) return sourceSet;
+	if (!sourceSetLoading) {
+		sourceSetLoading = (async () => {
+			const raw = await metaGetJSON<
+				| (SourceSet & { v?: number })
+				| Record<string, ManifestEntry>
+				| Record<string, string>
+			>(MANIFEST_KEY);
+			const set: SourceSet = {
+				buckets: Object.create(null),
+				stamps: Object.create(null),
+			};
+			const v2 = raw as SourceSet & { v?: number };
+			if (
+				raw &&
+				typeof raw === "object" &&
+				v2.buckets &&
+				typeof v2.buckets === "object"
+			) {
+				for (const bid of Object.keys(v2.buckets))
+					set.buckets[bid] = normalizeBucket(v2.buckets[bid]);
+				if (v2.stamps && typeof v2.stamps === "object")
+					Object.assign(set.stamps, v2.stamps);
+			} else if (raw && Object.keys(raw).length) {
+				// v1：无法拆分来源，整体挂 legacy 桶；spec 桶刷新后会覆盖同名条目
+				set.buckets[LEGACY_BUCKET] = normalizeBucket(raw);
+			}
+			sourceSet = set;
+			manifestMemory = mergeBuckets(set);
+			return set;
+		})().finally(() => {
+			sourceSetLoading = null;
+		});
+	}
+	return sourceSetLoading;
+}
+
+export async function loadStoredManifest(): Promise<Manifest> {
+	await loadStoredSet();
+	return manifestMemory as Manifest;
+}
+
 /** 清单保存时间戳：晚于它的「已下载记录」才有效 */
 let manifestStamp = 0;
 /** group 名 → 组内清单 key 列表（懒建，清单变化即作废） */
@@ -239,11 +328,17 @@ export function onManifestChange(fn: () => void): void {
 	manifestListeners.push(fn);
 }
 
-export async function saveManifest(map: Manifest): Promise<void> {
-	manifestMemory = map;
+/** 保存分桶清单：重建合并视图、通知监听者、作废分组索引 */
+async function saveSet(set: SourceSet): Promise<void> {
+	sourceSet = set;
+	manifestMemory = mergeBuckets(set);
 	manifestStamp = Date.now();
 	groupIndex = null; // 清单变了，分组索引作废
-	await metaPutJSON(MANIFEST_KEY, map);
+	await metaPutJSON(MANIFEST_KEY, {
+		v: 2,
+		buckets: set.buckets,
+		stamps: set.stamps,
+	});
 	for (const fn of manifestListeners) {
 		try {
 			fn();
@@ -282,7 +377,7 @@ onManifestChange(() => {
 
 let ensuring: Promise<Manifest> | null = null;
 
-/** 清单未就位时（SW 刚装上就被用来处理 404）补拉一次 */
+/** 清单未就位时（SW 刚装上就被用来处理 404）补拉一次（全部清单，all-or-nothing） */
 export async function ensureManifest(): Promise<Manifest> {
 	const m = await loadStoredManifest();
 	if (Object.keys(m).length) return m;
@@ -290,10 +385,16 @@ export async function ensureManifest(): Promise<Manifest> {
 	if (ensuring) return ensuring;
 	ensuring = (async () => {
 		try {
-			const remote = await fetchRemoteManifest();
+			const buckets = await fetchAllSpecBuckets();
 			markNetOk();
-			await saveManifest(remote);
-			return remote;
+			const set: SourceSet = {
+				buckets,
+				stamps: Object.create(null),
+			};
+			const now = Date.now();
+			for (const bid of Object.keys(buckets)) set.stamps[bid] = now;
+			await saveSet(set);
+			return manifestMemory as Manifest;
 		} catch {
 			markNetFail(ORIGIN);
 			return loadStoredManifest();
@@ -353,7 +454,13 @@ export function directoryCandidates(key: string): string[] {
 }
 
 export interface LookupResult {
-	/** 清单为空（未加载）—— 调用方应放行回源 */
+	/**
+	 * 「不能判 404」：
+	 *  - 合并清单整体为空（未加载），或
+	 *  - 该 scope 尚未就绪 —— 覆盖此 key 的清单还没全部下载过（各 scope 的
+	 *    状态互不影响：A scope 没就绪不会把 B scope 的未登记路径放行）。
+	 * 调用方（manifestOnly）应放行回源。
+	 */
 	empty: boolean;
 	/** 命中的条目；null 表示确实没登记 */
 	entry: ManifestEntry | null;
@@ -361,11 +468,25 @@ export interface LookupResult {
 	key: string | null;
 }
 
+/** key 是否落在 scope 内（前缀匹配；scope === "/" 覆盖全站） */
+function scopeMatches(scope: string, key: string): boolean {
+	return key === scope || key.startsWith(scope);
+}
+
+/** 覆盖该 key 的全部清单 spec */
+function specsForScope(key: string): ManifestSpec[] {
+	return MANIFEST_SPECS.filter((s) => scopeMatches(s.scope, key));
+}
+
 /**
  * 查清单，含目录 URL 规范化。
  *
  * 为什么必须规范化：静态站生成器的清单里是 `/about/index.html`，
  * 而用户访问的是 `/about/` 或 `/about`。不规范化会把整个站点的目录 URL 全判成 404。
+ *
+ * empty（404 判定的放行条件）按 scope 独立判定：
+ * 覆盖此 key 的清单中任何一份还没下载过 → empty=true（该 scope 相当于
+ * 配置了 excludePath），已就绪的其它 scope 不受影响。
  */
 export async function manifestLookup(key: string): Promise<LookupResult> {
 	const m = await ensureManifestNonBlocking();
@@ -375,7 +496,12 @@ export async function manifestLookup(key: string): Promise<LookupResult> {
 	for (const c of directoryCandidates(key)) {
 		if (Object.hasOwn(m, c)) return { empty: false, entry: m[c], key: c };
 	}
-	return { empty: false, entry: null, key: null };
+	// 未命中 → 仅当该 scope 的全部清单都已下载过，才允许判 404
+	const set = await loadStoredSet();
+	const ready = specsForScope(key).every((s) =>
+		Object.hasOwn(set.buckets, bucketIdOf(s)),
+	);
+	return { empty: !ready, entry: null, key: null };
 }
 
 /** 按清单 key 查条目（同步版本，要求清单已在内存） */
@@ -565,6 +691,88 @@ export function triggerGroupPrefetch(
 	else void job;
 }
 
+/* ============================ scope 条件触发刷新（on-request） ============================ */
+/**
+ * 语义（对应清单 spec 的 update:"on-request" + scope + ttl）：
+ *
+ *   scope 内任意请求到达时，若该清单距上次成功拉取已超过 ttl，
+ *   就在后台独立刷新这一份清单 —— 不等待、不参与响应链，绝不阻塞前台。
+ *
+ * 关键约束：
+ *   1) 用 waitUntil 托管延长 SW 生命周期（调用方传入 FetchEvent.waitUntil）；
+ *   2) 并发去重 + 触发冷却，scope 内高频请求不会反复拉清单；
+ *   3) 只更新自己的桶：其它 scope 的清单与合并视图的其余部分原样保留。
+ */
+
+const scopeRunning = new Set<string>();
+const scopeLastTrigger = new Map<string, number>();
+
+/**
+ * 独立刷新一份清单：拉取 → 只替换自己的桶 → 重融合并视图。
+ * 返回是否有条目更新；失败时抛错（由调用方吞掉）。
+ */
+async function refreshSpecBucket(spec: ManifestSpec): Promise<boolean> {
+	const bid = bucketIdOf(spec);
+	const text = await fetchManifestText(bid);
+	const entries = parseManifest(text);
+	const set = await loadStoredSet();
+	const prev = set.buckets[bid];
+	const updated = Object.keys(entries).filter(
+		(k) => !prev?.[k] || prev[k].hash !== entries[k].hash,
+	);
+	const removedKeys = prev ? Object.keys(prev).filter((k) => !entries[k]) : [];
+	set.buckets[bid] = entries;
+	set.stamps[bid] = Date.now();
+	await saveSet(set);
+	// 该清单移除的条目进宽限期（到期后的下一次 sync 真正删除）
+	if (removedKeys.length) await deferRemoval(removedKeys);
+	if (updated.length) {
+		broadcast({
+			type: "sw:update",
+			updated,
+			removed: removedKeys,
+			hasEntryUpdate: updated.some(isEntryFile),
+			initial: false,
+			manifest: spec.url,
+		});
+	}
+	return updated.length > 0;
+}
+
+/**
+ * 请求侧触发入口：key 落在某个 update:"on-request" 清单的 scope 内、
+ * 该清单 ttl 已超时且过了触发冷却时，后台刷新该清单。fire-and-forget。
+ */
+export function triggerScopeRefresh(
+	key: string | null | undefined,
+	waitUntil?: (p: Promise<unknown>) => void,
+): void {
+	if (!prefs.backgroundSync || !key) return;
+	const spec = MANIFEST_SPECS.find(
+		(s) => s.update === "on-request" && scopeMatches(s.scope, key),
+	);
+	if (!spec) return;
+	const bid = bucketIdOf(spec);
+	const now = Date.now();
+	// ttl 超时才刷新；从未拉过的桶不在这里拉（sync bootstrap 负责，避免离线时白拉）
+	const stamp = sourceSet?.stamps[bid] || 0;
+	if (!stamp || now - stamp < spec.ttl) return;
+	if (!isReachable(ORIGIN)) return;
+	// 触发冷却 + 并发去重
+	const last = scopeLastTrigger.get(bid) || 0;
+	if (now - last < MANIFEST_SCOPE_TRIGGER_COOLDOWN_MS) return;
+	if (scopeRunning.has(bid)) return;
+	scopeLastTrigger.set(bid, now);
+	const job = refreshSpecBucket(spec)
+		.catch(() => false)
+		.finally(() => {
+			scopeRunning.delete(bid);
+		});
+	scopeRunning.add(bid);
+	if (waitUntil) waitUntil(job);
+	else void job;
+}
+
 /* ============================ 同步 ============================ */
 
 export const isEntryFile = (p: string): boolean =>
@@ -597,6 +805,38 @@ export function sync(options: { mode?: string } = {}): Promise<unknown> {
 	return syncing;
 }
 
+/**
+ * 判定本次同步要拉取的「非主清单」集合。
+ * 主清单永远参与（all-or-nothing），不在此列。
+ */
+function dueSecondarySpecs(
+	set: SourceSet,
+	now: number,
+	primaryChanged: boolean,
+): ManifestSpec[] {
+	return MANIFEST_SPECS.filter((spec) => {
+		if (spec.primary) return false;
+		const bid = bucketIdOf(spec);
+		// 桶缺失 = 从未拉过（首次安装 / 新增清单）→ 无论何种模式都必须拉，
+		// 否则 manifestOnly 会把该 scope 下的路径全部判成 404。
+		if (!Object.hasOwn(set.buckets, bid)) return true;
+		switch (spec.update) {
+			case "always":
+				return true;
+			case "periodic":
+				return now - (set.stamps[bid] || 0) >= spec.interval;
+			case "on-primary":
+				// 主清单更新 且 自身 ttl 超时
+				return primaryChanged && now - (set.stamps[bid] || 0) >= spec.ttl;
+			case "on-request":
+				// 请求侧触发，不随 sync
+				return false;
+			default:
+				return false;
+		}
+	});
+}
+
 export async function doSync({
 	mode = "background",
 }: {
@@ -605,16 +845,78 @@ export async function doSync({
 	updated: string[];
 	removed: string[];
 }> {
-	const remote = await fetchRemoteManifest();
-	markNetOk();
-	const local = await loadStoredManifest();
-	const cached = await cachedKeySet();
+	const set = await loadStoredSet();
+	const local = manifestMemory as Manifest;
+	const now = Date.now();
 
 	/**
 	 * 首次同步（本地还没有任何清单）时 diff 结果等于全量，页面侧不能把它当成
 	 * 「有新版本」—— 否则首次访问就会弹出更新提示。故随广播带上 initial 标记。
 	 */
 	const initial = Object.keys(local).length === 0;
+
+	/* ---- 第一阶段：主清单 all-or-nothing 拉取（任一失败 → 整次 sync 失败，
+	 *      保留旧清单：宁可停在旧版本，也不能拿半份清单去喂 manifestOnly） ---- */
+	const primarySpecs = MANIFEST_SPECS.filter((s) => s.primary);
+	const primaryIds = primarySpecs.map(bucketIdOf);
+	const primaryTexts = await Promise.all(
+		primaryIds.map((bid) => fetchManifestText(bid)),
+	);
+	markNetOk();
+
+	const primaryBuckets: Record<string, Manifest> = Object.create(null);
+	primarySpecs.forEach((_spec, i) => {
+		primaryBuckets[primaryIds[i]] = parseManifest(primaryTexts[i]);
+	});
+
+	// 主清单是否发生更新（hash 变化 / 新增 / 移除 / 首次出现该桶）
+	let primaryChanged = false;
+	for (const bid of Object.keys(primaryBuckets)) {
+		const prev = set.buckets[bid];
+		const next = primaryBuckets[bid];
+		if (!prev || Object.keys(prev).length !== Object.keys(next).length) {
+			primaryChanged = true;
+			break;
+		}
+		for (const k of Object.keys(next)) {
+			if (!prev[k] || prev[k].hash !== next[k].hash) {
+				primaryChanged = true;
+				break;
+			}
+		}
+		if (primaryChanged) break;
+	}
+
+	/* ---- 第二阶段：按各自 update 模式选定并拉取非主清单（互相独立，
+	 *      单份失败只保留自己的旧桶，不阻塞主清单更新） ---- */
+	const dueSpecs = dueSecondarySpecs(set, now, primaryChanged);
+	const fetched = await Promise.all(
+		dueSpecs.map(async (spec) => {
+			const bid = bucketIdOf(spec);
+			try {
+				const m = parseManifest(await fetchManifestText(bid));
+				return { bid, m };
+			} catch (err) {
+				console.warn(`[sw] manifest ${bid} refresh failed, keep old`, err);
+				return null;
+			}
+		}),
+	);
+
+	/* ---- 第三阶段：装配新桶集合，产出合并视图 ---- */
+	const buckets: Record<string, Manifest> = { ...set.buckets };
+	const stamps: Record<string, number> = { ...set.stamps };
+	for (const bid of Object.keys(primaryBuckets)) {
+		buckets[bid] = primaryBuckets[bid];
+		stamps[bid] = now;
+	}
+	for (const f of fetched) {
+		if (!f) continue;
+		buckets[f.bid] = f.m;
+		stamps[f.bid] = now;
+	}
+	const remote = mergeBuckets({ buckets, stamps });
+	const cached = await cachedKeySet();
 
 	// hash 变化（或新出现）的条目：必须绕过 HTTP 缓存重新下载
 	const hashChanged = new Set(
@@ -644,13 +946,10 @@ export async function doSync({
 	await purgeRemoved();
 	if (removed.length) await deferRemoval(removed);
 
-	const next: Manifest = Object.create(null);
-	for (const k of Object.keys(remote)) next[k] = remote[k];
-
 	// manifest-only：只更新清单（用于「安装时不预取」），一个文件都不下载。
 	// 清单本身仍要刷新，否则 manifestOnly 的 404 判定会停在旧版本。
 	if (mode === "manifest-only") {
-		await saveManifest(next);
+		await saveSet({ buckets, stamps });
 		return { updated: [], removed };
 	}
 
@@ -687,7 +986,7 @@ export async function doSync({
 
 		// install：只等入口文件（首屏不能被 install 拖住），其余丢后台慢慢下完
 		if (mode === "install" && rest.length) {
-			await saveManifest(next);
+			await saveSet({ buckets, stamps });
 			pendingRest = (async () => {
 				await downloadIntoCache(rest.map(absUrl), restPriority, onProgress, {
 					bustKeys,
@@ -705,7 +1004,7 @@ export async function doSync({
 		});
 	}
 
-	await saveManifest(next);
+	await saveSet({ buckets, stamps });
 
 	// 只把真正会下载落盘的条目算作「更新」。
 	// nocache / noprefetch（如加密文章的 HTML 与 payload）按约定永不入缓存，

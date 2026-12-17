@@ -7,7 +7,7 @@ import {
 	DEBUG_LOG_SLOW_MS,
 	ERROR_PAGE_MATCH_CONTENT_TYPE,
 	HEADERS_FILE,
-	MANIFEST_URLS,
+	MANIFEST_SPECS,
 	MEMORY_DESTINATIONS,
 	MEMORY_MAX_BYTES,
 	MEMORY_MAX_ENTRIES,
@@ -24,8 +24,8 @@ import { prefs } from "./prefs";
 export const sw = self as unknown as ServiceWorkerGlobalScope;
 export const ORIGIN: string = sw.location.origin;
 /** 全部清单文件的 pathname（多清单时不止一个） */
-export const MANIFEST_PATHS: string[] = MANIFEST_URLS.map(
-	(u) => new URL(u, sw.location.href).pathname,
+export const MANIFEST_PATHS: string[] = MANIFEST_SPECS.map(
+	(s) => new URL(s.url, sw.location.href).pathname,
 );
 /** 主清单 pathname（兼容用途） */
 export const MANIFEST_PATH: string = MANIFEST_PATHS[0] || "/_hash";
