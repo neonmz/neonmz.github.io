@@ -1,10 +1,10 @@
 ---
-title: Encrypted Post
+title: "Encrypted Posts: Sealed and Shared Resources"
 published: 2026-12-03
-description: ''
+description: 'A guide to sealed, password-protected and shared resources inside an encrypted article.'
 image: ''
-tags: []
-category: ''
+tags: [Example, Demo]
+category: Examples
 draft: false 
 lang: ''
 algorithm: aes-256-gcm   # required; "none" is for normal posts
