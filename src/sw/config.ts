@@ -64,8 +64,11 @@ export interface Pragmas {
 	 * 清单标记（`manifest` pragma）：该条目指向的文件本身是一份清单。
 	 * SW 解析到它后会把它注册为额外清单（动态 spec），后续同步会拉取并合并
 	 * 其条目；已硬编码在 MANIFEST_URLS 中的路径保持幂等，不会重复注册。
+	 * 可写作 `manifest`（默认 scope "/"）或 `manifest=<scope>`（如 `manifest=https://`）。
 	 */
 	manifest: boolean;
+	/** `manifest=<scope>` 指定的作用域；未写时为 null（动态注册默认 "/"） */
+	manifestScope: string | null;
 }
 
 export interface ManifestEntry {
@@ -154,11 +157,9 @@ export type ManifestConfig = (
  *
  * 示例：
  *   MANIFEST_URLS = [
- *     "/_hash",                                        // 主清单，每次同步都拉
- *     { url: "/_hash-posts", scope: "/posts/",
- *       update: "on-request", ttl: 5 * 60 * 1000 },    // 有人访问 /posts/* 且超时才刷新
- *     { url: "/_hash-music", scope: "/music/",
- *       update: "periodic", interval: 24 * 60 * 60 * 1000 },
+ *     "/hash/_index",                                  // 主索引清单，每次同步都拉
+ *     { url: "/mct/_hash", scope: "/mct/",
+ *       update: "on-primary", ttl: 24 * 60 * 60 * 1000 },
  *   ]
  *
  * 合并语义不变：按数组顺序合并，后出现的清单覆盖先出现的同名条目。
@@ -169,7 +170,10 @@ export type ManifestConfig = (
  *  - 数组里的每一项都会被 SW 视为「清单本体」，其请求不进入缓存策略。
  */
 export const MANIFEST_URLS: ManifestConfig = [
-	"/_hash",
+	// 主索引清单：只登记子清单（/hash/_0、/hash/_1…）与 /hash/extern 的
+	// hash + manifest pragma；/hash/extern 不再硬编码在这里，由主索引动态注册
+	// （manifest=https:// 保留跨源 scope，真实 hash 仍由父条目变化驱动刷新）
+	"/hash/_index",
 	{
 		// MoeCounter 主题资源：独立部署，仅当主清单更新且超过 ttl 才随之刷新
 		url: "/mct/_hash",
@@ -185,26 +189,6 @@ export const MANIFEST_URLS: ManifestConfig = [
 		primary: false,
 		update: "on-primary",
 		ttl: 24 * 60 * 60 * 1000,
-	},
-	{
-		/**
-		 * 外部资源清单：登记跨源 URL（如 https://owo.imaegoo.com/owo.json）。
-		 * 条目 hash 写占位符（`0`、空串或 `,pragma` 开头均可），更新靠条目自身
-		 * ttl=<秒> pragma 的独立再校验（有 hash 的条目跟随清单，不做独立检查）。
-		 * 这些资源不参与预下载，由页面 fetch()（dest=empty）触发按需缓存。
-		 *
-		 * 若本清单文件被另一份清单以真实 hash 登记（public/ 下的文件会被
-		 * 构建流水线自动写进 /_hash），则本清单的 update 配置被忽略，
-		 * 刷新由容器清单的 hash 变化驱动（见 manifest.ts 容器托管）。
-		 *
-		 * scope 用 "https://"：只前缀匹配跨源 key，绝不影响同源 manifestOnly
-		 * 的就绪判定。
-		 */
-		url: "/hash/extern",
-		scope: "https://",
-		primary: false,
-		update: "periodic",
-		interval: 60 * 60 * 1000,
 	},
 ];
 
@@ -246,8 +230,8 @@ export const MANIFEST_SPECS: ManifestSpec[] =
 	normalizeManifestSpecs(MANIFEST_URLS);
 /** 主清单（第一份 primary）：网络探测与兼容用途 */
 export const MANIFEST_URL: string =
-	MANIFEST_SPECS.find((s) => s.primary)?.url || "/_hash";
-/** _headers 文件；它本身会被 _hash 索引，因此可直接从缓存读取 */
+	MANIFEST_SPECS.find((s) => s.primary)?.url || "/hash/_index";
+/** _headers 文件；它本身会被清单索引，因此可直接从缓存读取 */
 export const HEADERS_FILE = "/_headers";
 export const CACHE_NAME = "app-static-v1";
 export const META_CACHE_NAME = "app-meta-v1";
@@ -567,7 +551,7 @@ export const MANIFEST_ONLY_INCLUDE_NAVIGATION = true;
 export const MANIFEST_ONLY_INCLUDE_PREFIX: string[] | null = null;
 /**
  * 路径黑名单（前缀）；这些路径始终回源。
- * /http/ 排除错误页自身请求避免自指；/locked/ 不进 _hash 清单，
+ * /http/ 排除错误页自身请求避免自指；/locked/ 不进清单，
  * 由加密流程直接按需拉取，因此也必须跳过 manifestOnly 的 404 判定。
  * /mct/ 与 /OwO/ 已由各自的 scoped 清单（MANIFEST_URLS）接管，不再排除。
  */

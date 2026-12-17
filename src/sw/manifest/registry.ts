@@ -4,12 +4,13 @@
  *
  * 硬编码在 config.MANIFEST_URLS 里的清单（MANIFEST_SPECS）始终存在；
  * 任意清单条目带 `manifest` pragma 时，该条目指向的文件本身也是一份清单：
- *   /_hash-posts <hash>,manifest
- * SW 解析清单后把它注册为额外的 ManifestSpec（非主清单、scope "/"、
- * update: periodic），后续 sync 会拉取并合并它的条目。
+ *   /hash/_0 <hash>,manifest
+ *   /hash/extern <hash>,manifest=https://
+ * SW 解析清单后把它注册为额外的 ManifestSpec（非主清单、scope 默认 "/"、
+ * update: periodic；`manifest=<scope>` 可指定 scope），后续 sync 会拉取并合并它的条目。
  *
  * 幂等规则：
- *   - 已经硬编码在 MANIFEST_URLS 里的路径（如 /mct/_hash、/hash/extern）
+ *   - 已经硬编码在 MANIFEST_URLS 里的路径（如 /mct/_hash、/OwO/_hash）
  *     即使条目也带 manifest pragma，也不会重复注册，继续沿用硬编码配置；
  *   - 同一路径被多份清单引用只注册一次；
  *   - 只有本站路径（以 "/" 开头）会被动态注册。
@@ -75,7 +76,7 @@ export interface DynamicSpecSyncResult {
 export function syncDynamicSpecs(
 	buckets: Record<string, Manifest>,
 ): DynamicSpecSyncResult {
-	const desired = new Map<string, string>(); // bucketId -> path
+	const desired = new Map<string, { path: string; scope: string }>();
 	for (const bid of Object.keys(buckets)) {
 		const entries = buckets[bid];
 		if (!entries) continue;
@@ -85,18 +86,28 @@ export function syncDynamicSpecs(
 			if (!key.startsWith("/")) continue; // 仅本站路径可作为清单
 			if (hardcodedPaths.has(key)) continue; // 与硬编码清单幂等
 			const abs = bucketIdOfUrl(key);
-			if (!desired.has(abs)) desired.set(abs, key);
+			if (desired.has(abs)) continue;
+			const scope = entry.pragmas.manifestScope || "/";
+			desired.set(abs, { path: key, scope });
 		}
 	}
 
 	const added: string[] = [];
 	const removedBucketIds: string[] = [];
+	let scopeChanged = false;
 
-	for (const [abs, path] of desired) {
-		if (dynamicSpecs.has(abs)) continue;
+	for (const [abs, { path, scope }] of desired) {
+		const existing = dynamicSpecs.get(abs);
+		if (existing) {
+			if (existing.scope !== scope) {
+				existing.scope = scope;
+				scopeChanged = true;
+			}
+			continue;
+		}
 		const spec: ManifestSpec = {
 			url: path,
-			scope: "/",
+			scope,
 			primary: false,
 			update: "periodic",
 			interval: MANIFEST_DEFAULT_INTERVAL_MS,
@@ -115,7 +126,7 @@ export function syncDynamicSpecs(
 	}
 
 	return {
-		changed: added.length > 0 || removedBucketIds.length > 0,
+		changed: added.length > 0 || removedBucketIds.length > 0 || scopeChanged,
 		added,
 		removedBucketIds,
 	};

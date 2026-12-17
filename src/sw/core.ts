@@ -29,7 +29,7 @@ export const MANIFEST_PATHS: string[] = MANIFEST_SPECS.map(
 	(s) => new URL(s.url, sw.location.href).pathname,
 );
 /** 主清单 pathname（兼容用途） */
-export const MANIFEST_PATH: string = MANIFEST_PATHS[0] || "/_hash";
+export const MANIFEST_PATH: string = MANIFEST_PATHS[0] || "/hash/_index";
 /**
  * 是否为清单本体（硬编码清单路径 + manifest pragma 动态注册的清单路径）。
  * 清单本体均不进入缓存策略；动态部分由 manifest/registry.ts 维护。

@@ -56,8 +56,8 @@ export function containerHashOf(
 }
 
 /**
- * 容器托管判定：清单文件被另一份清单以【真实 hash】登记（如 /_hash 里写了
- * "/hash/extern <hash>"）→ 该清单忽略自身 update 配置，刷新完全由容器清单
+ * 容器托管判定：清单文件被另一份清单以【真实 hash】登记（如 /hash/_index 里写了
+ * "/hash/_0 <hash>,manifest"）→ 该清单忽略自身 update 配置，刷新完全由容器清单
  * 的 hash 变化驱动（容器 hash 变了 → 重拉清单本体并做内部更新检查）。
  * 以占位符登记的清单不视为托管，仍走自身 update 配置。
  */
@@ -107,6 +107,11 @@ function normalizeBucket(raw: unknown): Manifest {
 			pragmas.groupTrigger =
 				!!pragmas.groupTrigger && typeof pragmas.group === "string";
 			pragmas.manifest = !!pragmas.manifest;
+			pragmas.manifestScope =
+				typeof pragmas.manifestScope === "string" &&
+				pragmas.manifestScope.trim()
+					? pragmas.manifestScope.trim()
+					: null;
 			out[k] = { hash: String(e.hash || ""), pragmas };
 		}
 	}

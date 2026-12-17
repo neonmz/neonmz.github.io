@@ -6,7 +6,7 @@
  *   - 分隔符取【最后一个】空白串，因此文件名可以包含空格
  *   - hash 之后以逗号分隔的是 pragma（为未来扩展预留）
  *   已实现：nocache / permanent / ttl=<秒> / status=<码> / noprefetch /
- *           group=<名> / grouptrigger（别名 group-trigger）/ manifest
+ *           group=<名> / grouptrigger（别名 group-trigger）/ manifest[=<scope>]
  *   - group 仅对 noprefetch 条目生效：组内任一项被请求后，后台补齐其余成员
  *   - manifest 标记该文件本身是一份清单，解析后会被动态注册为清单源
  *   - `#` 开头的行与空行是注释，不产生条目
@@ -24,6 +24,7 @@ export const EMPTY_PRAGMAS: Pragmas = {
 	group: null,
 	groupTrigger: false,
 	manifest: false,
+	manifestScope: null,
 };
 
 /** 行 → [file, hashAndPragmas]；分隔符是最后一个空白串，故文件名可含空格 */
@@ -69,8 +70,10 @@ function parsePragmas(parts: string[]): Pragmas {
 				p.groupTrigger = true;
 				break;
 			case "manifest":
-				// 该条目指向的文件本身是一份清单，解析后动态注册为清单源
+				// 该条目指向的文件本身是一份清单，解析后动态注册为清单源；
+				// `manifest=<scope>` 可指定该清单的 scope（默认 "/"）
 				p.manifest = true;
+				if (val) p.manifestScope = val;
 				break;
 			default:
 				// 未知 pragma：忽略，保证未来向前兼容
@@ -126,7 +129,12 @@ export function serializeManifest(m: Manifest): string {
 		if (e.pragmas.nocache) bits.push("nocache");
 		if (e.pragmas.noprefetch) bits.push("noprefetch");
 		if (e.pragmas.permanent) bits.push("permanent");
-		if (e.pragmas.manifest) bits.push("manifest");
+		if (e.pragmas.manifest)
+			bits.push(
+				e.pragmas.manifestScope
+					? `manifest=${e.pragmas.manifestScope}`
+					: "manifest",
+			);
 		if (e.pragmas.ttl != null) bits.push(`ttl=${e.pragmas.ttl}`);
 		if (e.pragmas.status != null) bits.push(`status=${e.pragmas.status}`);
 		// group 只对 noprefetch 条目有意义，序列化时同样只在 noprefetch 下输出

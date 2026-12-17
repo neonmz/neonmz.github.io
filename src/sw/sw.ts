@@ -2,7 +2,7 @@
 /* ==========================================================================
  * sw.ts —— Service Worker 入口
  *
- * 由 ../packages/sw-ts 合并而来（前台优先调度 / Cache First / _hash 清单增量更新 /
+ * 由 ../packages/sw-ts 合并而来（前台优先调度 / Cache First / 分片清单（/hash/_index）增量更新 /
  * _headers 注入 / 多语言路由与错误页 / manifestOnly / 安全拦截）。
  * 构建流程见 scripts/postbuild/generate-sw.mjs 与 generate-manifest.mjs：
  *   vite（terser，配置见根目录 vite.sw.config.ts）打包本文件 → dist/sw.js（IIFE），
@@ -56,7 +56,7 @@ import {
 
 /* ============================ 导航触发的兜底同步 ============================ */
 /**
- * sw.js 与内容无关（内容清单在 /_hash），纯内容更新不会触发 install，
+ * sw.js 与内容无关（内容清单在 /hash/_index 及各子清单），纯内容更新不会触发 install，
  * 更新只能靠运行时 sync。原版用 SW 内部 setTimeout 定时 sync —— 但 timer
  * 不延长 SW 生命周期，SW 空闲约 30s 即被浏览器终止，timer 永远等不到触发；
  * 而页面 JS 又可能因旧资源失效挂掉、发不出 sw:sync 消息，sync 就彻底停摆。
@@ -273,7 +273,7 @@ sw.addEventListener("message", (event) => {
 
 /* ============================ 联动 ============================ */
 
-// 清单变化后重载 _headers 规则（_headers 本身被 _hash 索引）
+// 清单变化后重载 _headers 规则（_headers 本身被清单索引）
 onManifestChange(() => {
 	void ensureHeaderRules();
 });

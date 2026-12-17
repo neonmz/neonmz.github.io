@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 /* ==========================================================================
- * headers.ts —— 读取 _headers 文件（该文件被 /_hash 索引），对匹配的 glob 注入响应头
+ * headers.ts —— 读取 _headers 文件（该文件被清单索引），对匹配的 glob 注入响应头
  *
  * _headers 格式（Netlify 风格）：
  *   /rss.xml
@@ -81,7 +81,7 @@ export function parseHeadersFile(text: string): HeaderRule[] {
 /* ============================ 加载 ============================ */
 
 async function readHeadersText(): Promise<string | null> {
-	// 1) 缓存（_headers 被 _hash 索引，通常已预下载）
+	// 1) 缓存（_headers 被清单索引，通常已预下载）
 	const cache = await getCache();
 	const url = absUrl(HEADERS_FILE);
 	const hit = await cache
