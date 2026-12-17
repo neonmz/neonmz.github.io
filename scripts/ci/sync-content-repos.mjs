@@ -3,6 +3,8 @@
 //
 // Keep the `CONTENT_REPOS` secret maintainable: edit a normal, formatted JSON
 // file locally, then let this script minify it into the single line GitHub wants.
+// Each item is { repository, id?, token?, ref? }; copy/ignore rules live in the
+// content repo's own Content Rope config (.rope.json / .rope/*.json).
 //
 // Why single line: GitHub splits multi-line secrets into one mask per line, and
 // lines like `[` / `]` become 1-character masks that replace every bracket in the
@@ -27,17 +29,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DEFAULT_INPUT = resolve(ROOT, "scripts/ci/content-repos.local.json");
-const TARGET_PREFIX = "src/content/";
 const MAX_SECRET_BYTES = 48 * 1024;
-const ALLOWED_KEYS = new Set([
-	"repository",
-	"token",
-	"target",
-	"source",
-	"ref",
-	"mode",
-]);
-const ALLOWED_MODES = new Set(["merge", "replace"]);
+const ALLOWED_KEYS = new Set(["repository", "id", "token", "ref"]);
 
 const args = process.argv.slice(2);
 const hasFlag = (name) => args.includes(`--${name}`);
@@ -54,9 +47,23 @@ function fail(message) {
 	process.exitCode = 1;
 }
 
-function maskRepo(repository) {
-	if (VERBOSE) return repository;
-	return `[repo/${createHash("sha256").update(repository).digest("hex").slice(0, 8)}]`;
+const REPO_ID_HASH_LENGTH = 8;
+
+function maskRepo(item, items) {
+	if (VERBOSE) return item.repository;
+	const id = String(item.id ?? "").trim();
+	if (id) {
+		const hash = createHash("sha256")
+			.update(id)
+			.digest("hex")
+			.slice(0, REPO_ID_HASH_LENGTH);
+		return `[repo/${hash}]`;
+	}
+	const sorted = Array.from(
+		new Set((items || []).map((entry) => String(entry.repository))),
+	).sort();
+	const index = sorted.indexOf(String(item.repository));
+	return `[repo/${index >= 0 ? index + 1 : "?"}]`;
 }
 
 function describeParseError(text, error) {
@@ -102,24 +109,16 @@ function validate(items) {
 			seen.set(item.repository, index + 1);
 		}
 
+		if (item.id !== undefined && typeof item.id !== "string") {
+			fail(`${at} 的 id 必须是字符串`);
+			ok = false;
+		}
+
 		if (item.token !== undefined && typeof item.token !== "string") {
 			fail(`${at} 的 token 必须是字符串`);
 			ok = false;
 		}
 
-		if (item.target !== undefined) {
-			const target = String(item.target);
-			const normalized = target.replace(/\\/g, "/").replace(/\/+$/, "");
-			if (!normalized.startsWith(TARGET_PREFIX) || normalized.includes("..")) {
-				fail(`${at} 的 target 必须在 ${TARGET_PREFIX} 之下：${target}`);
-				ok = false;
-			}
-		}
-
-		if (item.mode !== undefined && !ALLOWED_MODES.has(String(item.mode))) {
-			fail(`${at} 的 mode 只能是 merge 或 replace：${item.mode}`);
-			ok = false;
-		}
 	});
 
 	return ok;
@@ -128,11 +127,9 @@ function validate(items) {
 function summarize(items) {
 	for (const item of items) {
 		const details = [];
-		if (item.source) details.push(`source=${item.source}`);
 		if (item.ref) details.push(`ref=${item.ref}`);
-		if (item.mode) details.push(String(item.mode));
 		console.log(
-			`  ${maskRepo(item.repository)} -> ${item.target || `${TARGET_PREFIX}posts`}` +
+			`  ${maskRepo(item, items)} (rope config)` +
 				`${details.length ? ` (${details.join(", ")})` : ""}` +
 				` token ${item.token ? "✓" : "-"}`,
 		);

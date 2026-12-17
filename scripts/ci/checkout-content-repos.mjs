@@ -1,40 +1,54 @@
+#!/usr/bin/env node
 // scripts/ci/checkout-content-repos.mjs
 // Checkout one or more content repositories before Astro builds.
 //
 // Secret format (JSON string in CONTENT_REPOS):
 // [
 //   {
-//     "repository": "owner/private-posts",   // required: owner/repo or git URL
-//     "token": "ghp_...",                    // optional: required for private repos
-//     "target": "src/content/posts",         // optional, default: src/content/posts
-//     "source": "content/posts",             // optional: subdir inside the repo
-//     "ref": "main",                         // optional: branch/tag
-//     "mode": "merge"                        // "merge" (default) | "replace"
+//     "repository": "owner/posts",   // required: owner/repo or git URL
+//     "id": "my-rope",               // optional: sha256-hashed + truncated for log labels
+//     "token": "ghp_...",            // optional: required for private repos
+//     "ref": "main"                  // optional: branch/tag
 //   }
 // ]
 //
-// Public and private repos can write into the same target. Duplicate relative
-// paths are a hard error — no silent overwrite.
-// Legacy fallback: LOCKED_POSTS_REPO + LOCKED_POSTS_TOKEN -> one repo merged
-// into src/content/posts.
+// ## Content Rope self-description
 //
-// Files copied from a content repo are filtered by `.content-reposignore`
-// (gitignore-like syntax, resolved from the repo root). Anchoring follows
-// .gitignore: patterns are relative to the directory holding the ignore file,
-// so `/README.md` in this repo's file means "<content repo>/README.md" — it does
-// NOT reach into a `source` subdir. Override the file location with
-// CONTENT_REPOS_IGNORE.
+// Every content repo must describe itself with `.rope.json` and/or extra
+// fragments in `.rope/*.json` (sorted by filename). Fragments are deep-merged
+// in order: objects merge recursively, arrays concatenate, later scalars win.
 //
-// A content repo can also ship its own `.content-reposignore` (next to the
-// copied content, or at the repo root). Those rules are appended after the
-// global ones, so they win on conflicts and can `!`-re-include anything the
-// defaults excluded — for that repo only. A file inside `content/` speaks in
-// paths relative to `content/`. The file itself is never copied.
+// Schema:
+// {
+//   "version": 1,
+//   "id": "my-rope",
+//   "ignore": ["README.md", "drafts/", "*.draft.md", "!drafts/keep.md"],
+//   "rules": [
+//     {
+//       "from": "posts",                    // file / directory / glob (*, **, ?)
+//       "to": "src/content/posts",          // destination directory (under src/content)
+//       "mode": "copy",                     // copy | merge | replace (default: copy)
+//       "as": "renamed.md",                 // optional rename (single-file rules only)
+//       "ignore": ["**/*.tmp"]              // optional rule-local ignore
+//     }
+//   ]
+// }
 //
-// Built-in defaults, always applied and not overridable:
-//   - `.git/` and symlinks are never copied
-//   - `.gitkeep` placeholders are skipped
-//   - dotfiles/dotdirs are skipped unless a `!pattern` rule re-includes them
+// Modes:
+//   copy    - add files; an existing path from another rule/repo is a hard error
+//   merge   - overlay files; existing paths are overwritten (last one wins)
+//   replace - clear the target directory first, then copy
+//
+// Ignore syntax is gitignore-like. Sources combine in order (last match wins):
+// config `ignore` → rule `ignore`.
+//
+// Config files (`.rope.json`, `.rope/*.json`) and `.git/` / symlinks /
+// `.gitkeep` / dotfiles are never copied as content.
+//
+// Log labels: an explicit repo `id` (from the CONTENT_REPOS item or the rope
+// config) is sha256-hashed and truncated to 8 hex chars (`[repo/<8 hex>]`).
+// Without an id, the label is the repository's 1-based position in the sorted
+// repository-name list (`[repo/1]`). Repository names are never hashed.
 //
 // Checkout happens before `pnpm build`, so pagefind / _hash / all postbuild
 // scripts see the final content tree.
@@ -48,6 +62,7 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
+	statSync,
 } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
@@ -55,10 +70,20 @@ const ROOT = resolve(process.cwd());
 const CONTENT_ROOT = resolve(ROOT, "src/content");
 const DEFAULT_TARGET = "src/content/posts";
 const TEMP_ROOT = resolve(ROOT, ".content-repos");
-const IGNORE_FILE = resolve(
-	ROOT,
-	(process.env.CONTENT_REPOS_IGNORE || "").trim() || ".content-reposignore",
-);
+const ROPE_CONFIG_FILE = ".rope.json";
+const ROPE_CONFIG_DIR = ".rope";
+const ALLOWED_RULE_MODES = new Set(["copy", "merge", "replace"]);
+const REPO_ID_HASH_LENGTH = 8;
+
+/** Hash a repo id and truncate it to 8 hex chars; empty id -> "". */
+function hashRepoId(id) {
+	const text = String(id ?? "").trim();
+	if (!text) return "";
+	return createHash("sha256")
+		.update(text)
+		.digest("hex")
+		.slice(0, REPO_ID_HASH_LENGTH);
+}
 
 function mask(value) {
 	if (!value) return;
@@ -67,37 +92,39 @@ function mask(value) {
 
 function parseRepos() {
 	const raw = (process.env.CONTENT_REPOS || "").trim();
-	if (raw) {
-		let parsed;
-		try {
-			parsed = JSON.parse(raw);
-		} catch (error) {
-			throw new Error(`CONTENT_REPOS is not valid JSON: ${error.message}`);
-		}
-		if (!Array.isArray(parsed))
-			throw new Error("CONTENT_REPOS must be a JSON array");
-		return parsed
-			.filter((item) => item?.repository)
-			.map((item) => ({ ...item, target: item.target || DEFAULT_TARGET }));
+	if (!raw) return [];
+	let parsed;
+	try {
+		parsed = JSON.parse(raw);
+	} catch (error) {
+		throw new Error(`CONTENT_REPOS is not valid JSON: ${error.message}`);
 	}
+	if (!Array.isArray(parsed))
+		throw new Error("CONTENT_REPOS must be a JSON array");
+	return parsed.filter((item) => item?.repository);
+}
 
-	const legacyRepo = (process.env.LOCKED_POSTS_REPO || "").trim();
-	if (!legacyRepo) return [];
-	return [
-		{
-			repository: legacyRepo,
-			token: process.env.LOCKED_POSTS_TOKEN || "",
-			target: DEFAULT_TARGET,
-			mode: "merge",
-		},
-	];
+function normalizeTarget(target) {
+	const normalized = String(target || "")
+		.trim()
+		.replace(/\\/g, "/")
+		.replace(/^\.\//, "")
+		.replace(/\/+$/, "");
+	if (
+		!normalized ||
+		normalized.includes("..") ||
+		!(normalized === "src/content" || normalized.startsWith("src/content/"))
+	) {
+		throw new Error(`Refusing to write outside src/content/: ${target}`);
+	}
+	return normalized;
 }
 
 function validateTarget(target) {
 	if (typeof target !== "string" || !target.trim()) {
-		throw new Error("Each content repo needs a target directory");
+		throw new Error("Each rule needs a target directory");
 	}
-	const full = resolve(ROOT, target);
+	const full = resolve(ROOT, normalizeTarget(target));
 	if (full !== CONTENT_ROOT && !full.startsWith(CONTENT_ROOT + sep)) {
 		throw new Error(`Refusing to write outside src/content/: ${target}`);
 	}
@@ -155,17 +182,12 @@ function globToRegExp(glob) {
 }
 
 /**
- * Parse the ignore file.
- * Supported: blank lines, `#` comments, `!` negation, trailing `/` for
- * directory-only, leading `/` (or any inner `/`) to anchor.
- *
- * Anchoring follows .gitignore: patterns are relative to the directory that
- * holds the ignore file, passed in as `base` (repo-relative, "" = repo root).
- * A nested `content/.content-reposignore` therefore governs `content/` only.
+ * Parse ignore lines (gitignore-like): blank lines, `#` comments, `!` negation,
+ * trailing `/` directory-only, leading `/` or any inner `/` anchors to root.
  */
-function parseIgnore(text, base = "") {
+function parseIgnore(text) {
 	const rules = [];
-	for (const line of text.split(/\r?\n/)) {
+	for (const line of String(text || "").split(/\r?\n/)) {
 		let pattern = line.trim();
 		if (!pattern || pattern.startsWith("#")) continue;
 
@@ -180,14 +202,11 @@ function parseIgnore(text, base = "") {
 			dirOnly = true;
 			pattern = pattern.replace(/\/+$/, "");
 		}
-		// A slash anywhere but at the end anchors the pattern. `docs/` stays
-		// relative, `/docs/` does not.
 		const anchored = pattern.includes("/");
 		if (pattern.startsWith("/")) pattern = pattern.slice(1);
 		if (!pattern) continue;
 
 		rules.push({
-			base,
 			negate,
 			dirOnly,
 			anchored,
@@ -197,20 +216,14 @@ function parseIgnore(text, base = "") {
 	return rules;
 }
 
-/** @param {string} repoRel path relative to the content repo root */
 function ruleMatches(rule, repoRel, isDir) {
 	if (rule.dirOnly && !isDir) return false;
-	let subject = repoRel;
-	if (rule.base) {
-		// Rule lives in a subdirectory: only governs paths below it.
-		if (!subject.startsWith(`${rule.base}/`)) return false;
-		subject = subject.slice(rule.base.length + 1);
-	}
+	const subject = repoRel;
 	if (rule.anchored) return rule.regex.test(subject);
 	return rule.regex.test(subject.slice(subject.lastIndexOf("/") + 1));
 }
 
-/** @param {string} repoRel @returns {"ignored" | "included" | null} last matching rule wins */
+/** @returns {"ignored" | "included" | null} last matching rule wins */
 function matchPath(repoRel, isDir, rules) {
 	let state = null;
 	for (const rule of rules) {
@@ -230,149 +243,308 @@ function parentIgnored(repoRel, rules) {
 	return false;
 }
 
-/** @returns {{ rules: object[], hasNegations: boolean } | null} */
-function readIgnoreFile(file, label, base = "") {
-	if (!existsSync(file)) return null;
-	const rules = parseIgnore(readFileSync(file, "utf8"), base);
-	console.log(`[content-repos] ${label}: ${rules.length} ignore rule(s)`);
-	return { rules, hasNegations: rules.some((rule) => rule.negate) };
+function isIgnored(repoRel, isDir, rules) {
+	const own = matchPath(repoRel, isDir, rules);
+	return own === null ? parentIgnored(repoRel, rules) : own === "ignored";
 }
 
-/** Root-relative label for logs; absolute when the path lives outside the repo. */
-function displayPath(file) {
-	const rel = relative(ROOT, file);
-	return rel.startsWith("..") ? file : rel;
-}
+/* -------------------------------------------------------------------------- *
+ * Rope self-description config
+ * -------------------------------------------------------------------------- */
 
-function loadGlobalIgnore() {
-	const ctx = readIgnoreFile(IGNORE_FILE, displayPath(IGNORE_FILE));
-	if (ctx) return ctx;
-	console.log(
-		`[content-repos] no ignore file at ${displayPath(IGNORE_FILE)}; using built-in defaults only`,
-	);
-	return { rules: [], hasNegations: false };
-}
+const isPlainObject = (v) =>
+	v !== null && typeof v === "object" && !Array.isArray(v);
 
-/**
- * A content repo may ship its own `.content-reposignore`. It is appended after
- * the global rules, so it wins on conflicts (last match wins) and can re-include
- * anything the defaults excluded — for this repo only.
- *
- * Lookup order: next to the copied content (`source`), then the repo root.
- * Its patterns are anchored to the directory the file sits in, so
- * `content/.content-reposignore` speaks in paths relative to `content/`.
- */
-function repoIgnoreContext(globalCtx, temp, safeSource, sourceSubdir) {
-	const candidates = [
-		{ file: join(safeSource, ".content-reposignore"), base: sourceSubdir },
-		{ file: join(temp, ".content-reposignore"), base: "" },
-	];
-	const seen = new Set();
-	for (const { file, base } of candidates) {
-		if (seen.has(file)) continue;
-		seen.add(file);
-		const local = readIgnoreFile(
-			file,
-			`repo-local ${relative(temp, file)}`,
-			base,
-		);
-		if (!local) continue;
-		console.log(
-			"[content-repos] repo-local rules take precedence over the global ones",
-		);
-		return {
-			rules: [...globalCtx.rules, ...local.rules],
-			hasNegations: globalCtx.hasNegations || local.hasNegations,
-		};
+/** Objects merge recursively, arrays concatenate, later scalars win. */
+function deepMerge(base, extra) {
+	if (Array.isArray(base) && Array.isArray(extra)) return [...base, ...extra];
+	if (isPlainObject(base) && isPlainObject(extra)) {
+		const out = { ...base };
+		for (const key of Object.keys(extra)) {
+			out[key] = key in base ? deepMerge(base[key], extra[key]) : extra[key];
+		}
+		return out;
 	}
-	return globalCtx;
+	return extra === undefined ? base : extra;
+}
+
+function readJsonFile(file, label) {
+	const text = readFileSync(file, "utf8");
+	try {
+		return JSON.parse(text);
+	} catch (error) {
+		throw new Error(`${label}: invalid JSON: ${error.message}`);
+	}
+}
+
+function normalizeFrom(value) {
+	return String(value)
+		.trim()
+		.replace(/\\/g, "/")
+		.replace(/^\.\//, "")
+		.replace(/\/+$/, "");
+}
+
+function validateRule(rule, index, label) {
+	const at = `${label} rules[${index}]`;
+	if (!isPlainObject(rule)) throw new Error(`${at} must be an object`);
+	if (typeof rule.from !== "string" || !rule.from.trim())
+		throw new Error(`${at}.from is required`);
+	if (typeof rule.to !== "string" || !rule.to.trim())
+		throw new Error(`${at}.to is required`);
+	normalizeTarget(rule.to);
+	const mode = String(rule.mode || "copy").toLowerCase();
+	if (!ALLOWED_RULE_MODES.has(mode))
+		throw new Error(
+			`${at}.mode must be copy, merge or replace (got ${rule.mode})`,
+		);
+	const from = normalizeFrom(rule.from);
+	if (!from || from.startsWith("/") || from.split("/").includes(".."))
+		throw new Error(`${at}.from must stay inside the content repo: ${rule.from}`);
+	if (rule.as !== undefined) {
+		const as = normalizeFrom(rule.as);
+		if (!as || as.startsWith("/") || as.split("/").includes(".."))
+			throw new Error(`${at}.as must be a safe relative path: ${rule.as}`);
+	}
+	if (rule.ignore !== undefined && !Array.isArray(rule.ignore))
+		throw new Error(`${at}.ignore must be an array of patterns`);
+	return {
+		...rule,
+		from,
+		to: normalizeTarget(rule.to),
+		mode,
+		as: rule.as === undefined ? undefined : normalizeFrom(rule.as),
+		ignore: (rule.ignore || []).map(String),
+	};
 }
 
 /**
- * Walk a tree and return the relative paths that should be copied.
- * @param {{ rules: object[], hasNegations: boolean, sourcePrefix?: string }} ctx
- *   `sourcePrefix` is the `source` subdir, used to rebuild repo-relative paths
- *   for rule matching (anchors are relative to the content repo root).
- * @returns {string[]}
+ * Load `.rope.json` + `.rope/*.json` (sorted) and deep-merge them.
+ * Every content repo must provide one of these config files.
  */
-function listFiles(dir, ctx, stats, base = dir) {
-	if (!existsSync(dir)) return [];
+function loadRopeConfig(temp, repository) {
+	const files = [];
+	const rootFile = join(temp, ROPE_CONFIG_FILE);
+	if (existsSync(rootFile)) files.push(rootFile);
+	const dir = join(temp, ROPE_CONFIG_DIR);
+	if (existsSync(dir) && statSync(dir).isDirectory()) {
+		const fragments = readdirSync(dir)
+			.filter((name) => name.endsWith(".json"))
+			.sort();
+		for (const name of fragments) files.push(join(dir, name));
+	}
+	if (!files.length) {
+		throw new Error(
+			`Missing Content Rope config in ${repository}: add .rope.json or .rope/*.json`,
+		);
+	}
+
+	let merged = {};
+	for (const file of files) {
+		const label = relative(temp, file);
+		const part = readJsonFile(file, label);
+		if (!isPlainObject(part))
+			throw new Error(`${label}: top-level config must be a JSON object`);
+		merged = deepMerge(merged, part);
+	}
+	if (merged.version !== undefined && merged.version !== 1)
+		throw new Error(`Unsupported rope config version: ${merged.version}`);
+	if (merged.ignore !== undefined && !Array.isArray(merged.ignore))
+		throw new Error("rope config `ignore` must be an array of patterns");
+	if (merged.rules !== undefined && !Array.isArray(merged.rules))
+		throw new Error("rope config `rules` must be an array");
+
+	const rules = (merged.rules || []).map((rule, index) =>
+		validateRule(rule, index, "rope config"),
+	);
+	return {
+		files: files.map((f) => relative(temp, f)),
+		id: merged.id === undefined ? undefined : String(merged.id),
+		ignore: (merged.ignore || []).map(String),
+		rules,
+	};
+}
+
+/* -------------------------------------------------------------------------- *
+ * File listing / rule resolution / copying
+ * -------------------------------------------------------------------------- */
+
+/**
+ * Walk a content repo root and return repo-relative file paths to copy,
+ * applying the ignore rules.
+ */
+function listRepoFiles(repoDir, rules, stats) {
+	const hasNegations = rules.some((rule) => rule.negate);
 	const out = [];
-	for (const dirent of readdirSync(dir, { withFileTypes: true })) {
-		const name = dirent.name;
-		if (name === ".git") continue;
-		// Config, never content — even when a `!` rule would match it.
-		if (name === ".content-reposignore") {
-			stats.ignored++;
-			continue;
-		}
-
-		const full = join(dir, name);
-		if (dirent.isSymbolicLink()) {
-			console.warn(`[content-repos] skipping symlink: ${full}`);
-			stats.ignored++;
-			continue;
-		}
-
-		const rel = relative(base, full).replace(/\\/g, "/");
-		const repoRel = ctx.sourcePrefix ? `${ctx.sourcePrefix}/${rel}` : rel;
-		const isDir = dirent.isDirectory();
-		const own = matchPath(repoRel, isDir, ctx.rules);
-		// A rule on the path itself wins; otherwise inherit from the parent dir.
-		const ignored =
-			own === null ? parentIgnored(repoRel, ctx.rules) : own === "ignored";
-
-		if (ignored) {
-			// Keep walking ignored directories when `!pattern` rules exist, so a
-			// negation deeper in the tree can still re-include a file.
-			if (!(isDir && ctx.hasNegations)) {
+	const walk = (dir) => {
+		for (const dirent of readdirSync(dir, { withFileTypes: true })) {
+			const name = dirent.name;
+			if (name === ".git") continue;
+			// Config, never content — even when a `!` rule would match it.
+			if (
+				name === ROPE_CONFIG_FILE ||
+				(name === ROPE_CONFIG_DIR && dirent.isDirectory())
+			) {
 				stats.ignored++;
 				continue;
 			}
-		} else if (name.startsWith(".") && own !== "included") {
-			// Dotfiles are metadata by default; an explicit `!pattern` re-includes them.
-			stats.ignored++;
-			continue;
-		}
 
-		if (isDir) out.push(...listFiles(full, ctx, stats, base));
-		else if (name !== ".gitkeep") out.push(rel);
-		else stats.ignored++;
-	}
+			const full = join(dir, name);
+			if (dirent.isSymbolicLink()) {
+				console.warn(`[content-repos] skipping symlink: ${full}`);
+				stats.ignored++;
+				continue;
+			}
+
+			const repoRel = relative(repoDir, full).replace(/\\/g, "/");
+			const isDir = dirent.isDirectory();
+			const own = matchPath(repoRel, isDir, rules);
+			const ignored = isIgnored(repoRel, isDir, rules);
+
+			if (ignored) {
+				// Keep walking ignored directories when `!pattern` rules exist, so a
+				// negation deeper in the tree can still re-include a file.
+				if (!(isDir && hasNegations)) {
+					stats.ignored++;
+					continue;
+				}
+			} else if (name.startsWith(".") && own !== "included") {
+				// Dotfiles are metadata by default; an explicit `!pattern` re-includes them.
+				stats.ignored++;
+				continue;
+			}
+
+			if (isDir) walk(full);
+			else if (name !== ".gitkeep") out.push(repoRel);
+			else stats.ignored++;
+		}
+	};
+	walk(repoDir);
 	return out;
 }
 
-function copyFile(source, target, rel) {
-	const from = join(source, rel);
-	const to = join(target, rel);
+/** List every file currently under a target directory (no ignore filtering). */
+function listTargetFiles(dir) {
+	const out = [];
+	if (!existsSync(dir)) return out;
+	const walk = (current) => {
+		for (const dirent of readdirSync(current, { withFileTypes: true })) {
+			const full = join(current, dirent.name);
+			if (dirent.isDirectory()) walk(full);
+			else if (dirent.isFile())
+				out.push(relative(dir, full).replace(/\\/g, "/"));
+		}
+	};
+	walk(dir);
+	return out;
+}
+
+const hasGlob = (value) => /[*?]/.test(value);
+
+/** Longest directory prefix before the first glob segment. */
+function globBase(pattern) {
+	const parts = pattern.split("/");
+	const index = parts.findIndex((part) => hasGlob(part));
+	if (index <= 0) return "";
+	return parts.slice(0, index).join("/");
+}
+
+/**
+ * Resolve one rule against the repo's file list.
+ * @returns {{ repoRel: string, destRel: string }[]}
+ */
+function resolveRuleMatches(repoFiles, rule, repoDir) {
+	const matches = [];
+	if (hasGlob(rule.from)) {
+		const regex = globToRegExp(rule.from);
+		const base = globBase(rule.from);
+		for (const repoRel of repoFiles) {
+			if (!regex.test(repoRel)) continue;
+			const destRel = base ? repoRel.slice(base.length + 1) : repoRel;
+			if (!destRel) continue;
+			matches.push({ repoRel, destRel });
+		}
+	} else if (rule.from === "." || rule.from === "") {
+		for (const repoRel of repoFiles)
+			matches.push({ repoRel, destRel: repoRel });
+	} else {
+		const exact = rule.from;
+		const full = resolve(repoDir, exact);
+		const root = resolve(repoDir);
+		if (full !== root && !full.startsWith(root + sep))
+			throw new Error(`Rule from escapes repository: ${exact}`);
+		if (!existsSync(full))
+			throw new Error(`Rule source not found in repo: ${exact}`);
+		const info = statSync(full);
+		if (info.isDirectory()) {
+			const prefix = `${exact}/`;
+			for (const repoRel of repoFiles) {
+				if (!repoRel.startsWith(prefix)) continue;
+				matches.push({
+					repoRel,
+					destRel: repoRel.slice(prefix.length),
+				});
+			}
+		} else if (info.isFile()) {
+			if (repoFiles.includes(exact)) {
+				const basename = exact.slice(exact.lastIndexOf("/") + 1);
+				matches.push({
+					repoRel: exact,
+					destRel: rule.as || basename,
+				});
+			}
+		}
+	}
+	if (rule.as && matches.length > 1)
+		throw new Error(
+			`Rule "as" can only be used when from matches a single file (matched ${matches.length})`,
+		);
+	return matches;
+}
+
+function copyFile(sourceRoot, targetRoot, repoRel, destRel) {
+	const from = join(sourceRoot, repoRel);
+	const to = join(targetRoot, destRel);
 	mkdirSync(dirname(to), { recursive: true });
 	cpSync(from, to);
 }
+
+/* -------------------------------------------------------------------------- *
+ * Main
+ * -------------------------------------------------------------------------- */
 
 const repos = parseRepos();
 if (!repos.length) {
 	console.log("[content-repos] no repositories configured; skipping");
 } else {
-	const globalIgnoreCtx = loadGlobalIgnore();
+	// Log labels: explicit repo id (hashed + truncated) when set, otherwise the
+	// 1-based position in the sorted repository-name list.
+	const sortedNames = Array.from(
+		new Set(repos.map((item) => String(item.repository))),
+	).sort();
+	const repoIdOf = new Map();
+	for (const item of repos) {
+		const id = hashRepoId(item.id);
+		if (id && !repoIdOf.has(String(item.repository)))
+			repoIdOf.set(String(item.repository), id);
+	}
+	const repoLabel = (repository, overrideId) => {
+		const id = hashRepoId(overrideId) || repoIdOf.get(String(repository));
+		if (id) return `[repo/${id}]`;
+		const index = sortedNames.indexOf(String(repository));
+		return `[repo/${index >= 0 ? index + 1 : "?"}]`;
+	};
+
 	rmSync(TEMP_ROOT, { recursive: true, force: true });
 	mkdirSync(TEMP_ROOT, { recursive: true });
 
-	// Content repos own src/content/posts. Clear the framework repo's local
-	// copy before the first clone so tracked legacy posts cannot collide.
-	// Set CLEAR_LOCAL_POSTS=0 to keep them (e.g. for local hybrid testing).
-	const targetsPosts = repos.some(
-		(item) => validateTarget(item.target) === resolve(ROOT, DEFAULT_TARGET),
+	// Clear local src/content/posts before the first write into it so tracked
+	// legacy posts cannot collide. CLEAR_LOCAL_POSTS=0 keeps them for hybrid tests.
+	const shouldClearLocalPosts = !["0", "false", "no", "off"].includes(
+		(process.env.CLEAR_LOCAL_POSTS || "").trim().toLowerCase(),
 	);
-	const clearLocal =
-		targetsPosts &&
-		!["0", "false", "no", "off"].includes(
-			(process.env.CLEAR_LOCAL_POSTS || "").trim().toLowerCase(),
-		);
-	if (clearLocal) {
-		const postsDir = validateTarget(DEFAULT_TARGET);
-		rmSync(postsDir, { recursive: true, force: true });
-		console.log(`[content-repos] cleared local ${DEFAULT_TARGET}`);
-	}
+	const postsTargetAbs = resolve(ROOT, DEFAULT_TARGET);
+	let localPostsCleared = false;
 
 	/** target absolute path -> relative paths already written there */
 	const written = new Map();
@@ -380,74 +552,87 @@ if (!repos.length) {
 	for (const [index, item] of repos.entries()) {
 		const repository = String(item.repository);
 		const token = String(item.token || "");
-		const target = validateTarget(item.target);
-		const sourceSubdir = String(item.source || "").replace(/^\/+/, "");
 		const ref = String(item.ref || "").trim();
-		const mode = String(item.mode || "merge").toLowerCase();
-		if (mode !== "merge" && mode !== "replace") {
-			throw new Error(`Invalid mode for ${repository}: ${mode}`);
-		}
 
 		const temp = join(TEMP_ROOT, String(index));
 		const args = ["clone", "--depth", "1"];
 		if (ref) args.push("--branch", ref);
 		args.push(cloneUrl(repository, token), temp);
-		console.log(
-			`[content-repos] [repo/${createHash("sha256").update(repository).digest("hex").slice(0, 8)}] -> ${item.target} (${mode})`,
-		);
 		execFileSync("git", args, { cwd: ROOT, stdio: "inherit" });
 
-		const source = sourceSubdir ? resolve(temp, sourceSubdir) : temp;
-		const safeSource = resolve(source);
-		if (
-			safeSource !== resolve(temp) &&
-			!safeSource.startsWith(resolve(temp) + sep)
-		) {
-			throw new Error(`source escapes repository: ${sourceSubdir}`);
-		}
-		if (!existsSync(safeSource))
-			throw new Error(`Source path not found in repo: ${sourceSubdir}`);
+		const rope = loadRopeConfig(temp, repository);
+		const label = rope.id
+			? repoLabel(repository, rope.id)
+			: repoLabel(repository);
+		console.log(
+			`[content-repos] ${label} rope config: ${rope.files.join(", ")}` +
+				`${rope.id ? ` (id=${hashRepoId(rope.id)})` : ""}, ${rope.rules.length} rule(s)`,
+		);
 
-		// Files already in the target came from other repos. List them without
-		// ignore filtering: duplicate detection must see every existing path.
-		if (mode === "replace" || !written.has(target)) {
-			const set = new Set(
-				mode === "replace"
-					? []
-					: listFiles(
-							target,
-							{ rules: [], hasNegations: false },
-							{ ignored: 0 },
-						),
-			);
-			written.set(target, set);
-		}
-		if (mode === "replace") rmSync(target, { recursive: true, force: true });
-
-		const owned = written.get(target);
-		// Anchors are relative to the content repo root, so listing the source
-		// subdir has to prepend it to rebuild repo-relative paths.
-		const sourcePrefix = sourceSubdir.replace(/\\/g, "/").replace(/\/+$/, "");
-		const ignoreCtx = {
-			...repoIgnoreContext(globalIgnoreCtx, temp, safeSource, sourcePrefix),
-			sourcePrefix,
-		};
+		const configRules = parseIgnore(rope.ignore.join("\n"));
 		const stats = { ignored: 0 };
-		const files = listFiles(safeSource, ignoreCtx, stats);
+		const repoFiles = listRepoFiles(temp, configRules, stats);
 		if (stats.ignored)
 			console.log(
-				`[content-repos] skipped ${stats.ignored} path(s) by ignore rules`,
+				`[content-repos] ${label} skipped ${stats.ignored} path(s) by ignore rules`,
 			);
 
-		for (const rel of files) {
-			if (owned.has(rel)) {
-				throw new Error(
-					`Duplicate content path "${rel}" in ${item.target} (from ${repository}); refusing to overwrite`,
-				);
-			}
-			owned.add(rel);
-			copyFile(safeSource, target, rel);
+		if (!rope.rules.length) {
+			console.log(
+				`[content-repos] ${label} rope config has no rules; nothing to copy`,
+			);
+			continue;
 		}
+
+		rope.rules.forEach((rule, ruleIndex) => {
+			const targetAbs = validateTarget(rule.to);
+
+			if (
+				targetAbs === postsTargetAbs &&
+				shouldClearLocalPosts &&
+				!localPostsCleared
+			) {
+				rmSync(targetAbs, { recursive: true, force: true });
+				written.delete(targetAbs);
+				localPostsCleared = true;
+				console.log(`[content-repos] cleared local ${DEFAULT_TARGET}`);
+			}
+
+			const ruleIgnore = parseIgnore(rule.ignore.join("\n"));
+			const ruleRules = [...configRules, ...ruleIgnore];
+			const matches = resolveRuleMatches(repoFiles, rule, temp).filter(
+				(m) => !isIgnored(m.repoRel, false, ruleRules),
+			);
+
+			if (rule.mode === "replace") {
+				rmSync(targetAbs, { recursive: true, force: true });
+				written.set(targetAbs, new Set());
+			} else if (!written.has(targetAbs)) {
+				written.set(targetAbs, new Set(listTargetFiles(targetAbs)));
+			}
+			const owned = written.get(targetAbs);
+
+			for (const { repoRel, destRel } of matches) {
+				const safeDest = normalizeFrom(destRel);
+				if (
+					!safeDest ||
+					safeDest.startsWith("/") ||
+					safeDest.split("/").includes("..")
+				)
+					throw new Error(`Refusing unsafe destination path: ${destRel}`);
+				if (rule.mode === "copy" && owned.has(safeDest)) {
+					throw new Error(
+						`Duplicate content path "${safeDest}" in ${rule.to} (from ${repository}); refusing to overwrite`,
+					);
+				}
+				owned.add(safeDest);
+				copyFile(temp, targetAbs, repoRel, safeDest);
+			}
+
+			console.log(
+				`[content-repos] ${label} rule ${ruleIndex + 1}: ${rule.from} -> ${rule.to} (${rule.mode}) ${matches.length} file(s)`,
+			);
+		});
 	}
 
 	rmSync(TEMP_ROOT, { recursive: true, force: true });

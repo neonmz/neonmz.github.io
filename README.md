@@ -118,28 +118,62 @@ Configure content repositories with the `CONTENT_REPOS` secret (JSON array). Eac
 [
   {
     "repository": "owner/private-posts",
+    "id": "private-posts",
     "token": "ghp_...",
-    "target": "src/content/posts",
-    "source": "posts",
-    "ref": "main",
-    "mode": "merge"
+    "ref": "main"
   },
   {
     "repository": "owner/public-posts",
-    "target": "src/content/posts",
-    "mode": "replace"
+    "id": "public-posts"
   }
 ]
 ```
 
-`mode: replace` clears the target directory first; `mode: merge` (default) overlays files. Duplicate relative paths across repos are a hard error, never silently overwritten. Legacy `LOCKED_POSTS_REPO` + `LOCKED_POSTS_TOKEN` still work as a single repo merged into `src/content/posts`. If no secrets are configured, the checkout step is skipped.
+`id` is optional (used for hashed log labels, see below). `ref` is optional (default branch). If no secrets are configured, the checkout step is skipped.
+
+### Content Rope self-description
+
+Every content repo describes itself with a Content Rope config: `.rope.json` at the repo root and/or extra fragments in `.rope/*.json` (sorted by filename, deep-merged: objects merge, arrays concatenate, later scalars win). Config files are never copied as content; a repo without a rope config fails checkout with a clear error.
+
+```json
+{
+  "version": 1,
+  "id": "my-content-rope",
+  "ignore": ["README.md", "drafts/", "*.draft.md", "!drafts/keep.md"],
+  "rules": [
+    {
+      "from": "posts",
+      "to": "src/content/posts",
+      "mode": "copy",
+      "as": "renamed.md",
+      "ignore": ["**/*.tmp"]
+    }
+  ]
+}
+```
+
+- `ignore` is gitignore-like (`*`, `**`, `?`, `!` negation, trailing `/` for directories, leading `/` or inner `/` anchors to the repo root). Rule-level `ignore` is appended after config `ignore` (last match wins).
+- `rules[].from` accepts a file, a directory, or a glob (`*`, `**`, `?`); directory/glob relative paths are preserved under `to`.
+- `rules[].to` must stay under `src/content/`.
+- `rules[].mode`: `copy` (add files, duplicate path is a hard error), `merge` (overlay, existing paths overwritten), `replace` (clear target directory first). Default is `copy`.
+- `as` renames a single-file rule.
+- Dotfiles, `.git/`, symlinks, `.gitkeep`, `.rope.json` and `.rope/` are never copied as content.
+
+Checkout log labels use an explicit repo id when available, hashed with sha256 and truncated to 8 hex chars (e.g. `id: "blog-posts-private"` → `[repo/9f2c1a7b]`), taken from the `CONTENT_REPOS` item's `id` field or the rope config's `id`. Without an id they fall back to the repository's 1-based index in the sorted repository-name list (`[repo/1]`, `[repo/2]`, …). The raw id and repository names are never printed as labels.
 
 The secret must be stored **on one line**. GitHub splits multi-line secrets into one mask per line, so a pretty-printed array registers `[` and `]` as single-character masks and replaces every bracket in the logs — which breaks ANSI colors and `##[group]` folding. To avoid hand-editing a JSON string, keep a formatted copy at `scripts/ci/content-repos.local.json` (git-ignored) and run `pnpm content-repos:sync`: it validates the file, minifies it, and copies the result to the clipboard (`pbcopy` / `clip` / `wl-copy` / `xclip` / `xsel`, falling back to stdout). `pnpm content-repos:check` only validates; `--print` and `--out <file>` skip the clipboard.
 
 
 Set `CLEAR_LOCAL_POSTS=1` (or pass `--clear-local-posts`) to the prebuild step to empty this repo's local `src/content/posts` and turn the framework repo into a pure shell; the directory is git-ignored except for `.gitkeep`.
 
-To trigger a rebuild from a content repo, copy [`scripts/ci/notify-content-consumers.yml`](scripts/ci/notify-content-consumers.yml) into that repo's `.github/workflows/`. Set `PUBLIC_REPO` (or `PUBLIC_REPOS` as a JSON array of `owner/repo`) and `PUBLIC_REPO_TOKEN`. When those secrets are absent, the notification step is skipped. The public workflow listens for `locked-posts-update` and `content-update` events.
+To trigger a rebuild from a content repo, copy [`scripts/ci/notify-content-consumers.yml`](scripts/ci/notify-content-consumers.yml) into that repo's `.github/workflows/` (also included in the `fuwari-content-template` repo). Set `PUBLIC_REPO` (or `PUBLIC_REPOS` as a JSON array of `owner/repo`) and `PUBLIC_REPO_TOKEN`; set repository variable `ROPE_ID` to the repo's own id. When those secrets are absent, the notification step is skipped. The public workflow listens for `locked-posts-update` and `content-update` events.
+
+The notify workflow picks the event based on the content repo's visibility:
+
+- **Public content repo** (`github.event.repository.private == false`): dispatches event type `content-update` (override with variable `PUBLIC_EVENT_TYPE`) with a detailed `client_payload`: `repository`, `url`, `ref`, `sha`, `pusher`, `compare`, `head_commit`, `commits`, and `changed` (`added`/`modified`/`removed` files).
+- **Private content repo**: dispatches the default fixed event `locked-posts-update` (override with variable `PRIVATE_EVENT_TYPE`) with a minimal payload `{ event, visibility, rope_id, ref, sha }`.
+
+`rope_id` is resolved from `env.ROPE_ID` (repository variable `ROPE_ID`) first, falling back to the `id` in `.rope.json` / `.rope/*.json`; it is then sha256-hashed and truncated to 8 hex chars, so the raw id never appears in the payload or logs.
 
 The SW manifest marks locked page shells (`/posts/<hash>/index.html`) and `/music/` entries with `noprefetch`: they stay in the manifest so `manifestOnly` does not turn them into 404s, but SW never prefetches them (on-demand caching is still allowed, so no `nocache` pragma is needed). Everything under `/locked/` (payload JSON, ciphertext `.bin`, sealed asset chunks) is excluded from `_hash` generation and added to `MANIFEST_ONLY_EXCLUDE_PREFIX` in `src/sw/config.ts`, so requests pass through to the network without a manifest entry.
 

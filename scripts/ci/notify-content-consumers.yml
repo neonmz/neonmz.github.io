@@ -1,6 +1,21 @@
-# Copy this file to the CONTENT repo's .github/workflows/ directory.
+# Copy this file to a content repo's .github/workflows/ directory.
 # Triggers a rebuild in one or more public/blog repos after a push.
 # If the notification secrets are not configured, the step is skipped.
+#
+# Repository setup:
+#   secrets.PUBLIC_REPOS / secrets.PUBLIC_REPO  - target site repo(s), e.g. "owner/blog"
+#   secrets.PUBLIC_REPO_TOKEN                   - token with repository_dispatch permission
+#   vars.ROPE_ID                                - optional self id for content repos
+#                                                 (fallback: `id` in .rope.json / .rope/*.json)
+#
+# Event type:
+#   - public content repo  -> `content-update` (override: vars.PUBLIC_EVENT_TYPE)
+#     with a detailed client_payload (repository, commits, changed files, compare URL...)
+#   - private content repo -> `locked-posts-update` (override: vars.PRIVATE_EVENT_TYPE)
+#     with a minimal client_payload carrying a hashed/truncated `rope_id`
+#
+# The rope id is sha256-hashed and truncated to 8 hex chars in the payload;
+# the raw id is never sent or logged.
 
 name: Notify content consumers
 
@@ -9,6 +24,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   notify:
     runs-on: ubuntu-latest
@@ -16,10 +34,16 @@ jobs:
       # JSON array of "owner/repo" strings, or a single repo below.
       PUBLIC_REPOS: ${{ secrets.PUBLIC_REPOS }}
       PUBLIC_REPO: ${{ secrets.PUBLIC_REPO }}
-      # Token with repository_dispatch permission on the public repo(s).
+      # Token with repository_dispatch permission on the site repo(s).
       PUBLIC_REPO_TOKEN: ${{ secrets.PUBLIC_REPO_TOKEN }}
-      EVENT_TYPE: ${{ vars.EVENT_TYPE || 'locked-posts-update' }}
+      # Self id of this content repo (set a repository variable ROPE_ID).
+      ROPE_ID: ${{ vars.ROPE_ID }}
+      PUBLIC_EVENT_TYPE: ${{ vars.PUBLIC_EVENT_TYPE || 'content-update' }}
+      PRIVATE_EVENT_TYPE: ${{ vars.PRIVATE_EVENT_TYPE || 'locked-posts-update' }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Dispatch rebuild
         if: (env.PUBLIC_REPOS != '' || env.PUBLIC_REPO != '') && env.PUBLIC_REPO_TOKEN != ''
         uses: actions/github-script@v7
@@ -35,17 +59,108 @@ jobs:
             } else if (process.env.PUBLIC_REPO) {
               repos = [process.env.PUBLIC_REPO];
             }
+
+            const isPublic = context.payload.repository?.private === false;
+            const visibility = isPublic ? 'public' : 'private';
+
+            // Rope id: env ROPE_ID first, then `id` in .rope.json / .rope/*.json.
+            const readRopeConfigId = () => {
+              const fs = require('fs');
+              const path = require('path');
+              const root = process.cwd();
+              const files = [];
+              const rootFile = path.join(root, '.rope.json');
+              if (fs.existsSync(rootFile)) files.push(rootFile);
+              const dir = path.join(root, '.rope');
+              if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
+                for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
+                  files.push(path.join(dir, name));
+                }
+              }
+              let id = null;
+              for (const file of files) {
+                try {
+                  const part = JSON.parse(fs.readFileSync(file, 'utf8'));
+                  if (part && typeof part.id === 'string' && part.id.trim()) id = part.id.trim();
+                } catch (err) {
+                  core.warning(`failed to parse ${file}: ${err.message}`);
+                }
+              }
+              return id;
+            };
+            const rawRopeId = (process.env.ROPE_ID || '').trim() || readRopeConfigId();
+            const ropeId = rawRopeId
+              ? require('crypto').createHash('sha256').update(rawRopeId).digest('hex').slice(0, 8)
+              : null;
+            const eventType = isPublic
+              ? (process.env.PUBLIC_EVENT_TYPE || 'content-update')
+              : (process.env.PRIVATE_EVENT_TYPE || 'locked-posts-update');
+            const repoFull = `${context.repo.owner}/${context.repo.repo}`;
+            const commits = Array.isArray(context.payload.commits) ? context.payload.commits : [];
+
+            let client_payload;
+            if (isPublic) {
+              // Public repo: dispatch a detailed description of what changed.
+              const changed = { added: new Set(), modified: new Set(), removed: new Set() };
+              for (const commit of commits) {
+                for (const f of commit.added || []) changed.added.add(f);
+                for (const f of commit.modified || []) changed.modified.add(f);
+                for (const f of commit.removed || []) changed.removed.add(f);
+              }
+              const head = context.payload.head_commit;
+              client_payload = {
+                event: eventType,
+                visibility,
+                rope_id: ropeId,
+                repository: repoFull,
+                url: `${context.serverUrl}/${repoFull}`,
+                ref: context.ref,
+                sha: context.sha,
+                pusher: context.actor,
+                compare: context.payload.compare || null,
+                head_commit: head
+                  ? {
+                      id: head.id,
+                      message: head.message,
+                      timestamp: head.timestamp,
+                      author: head.author ? { name: head.author.name, username: head.author.username } : null,
+                      url: head.url || null,
+                    }
+                  : null,
+                commits: commits.map((c) => ({
+                  id: c.id,
+                  message: c.message,
+                  timestamp: c.timestamp,
+                  author: c.author ? { name: c.author.name, username: c.author.username } : null,
+                  url: c.url || null,
+                })),
+                changed: {
+                  added: Array.from(changed.added),
+                  modified: Array.from(changed.modified),
+                  removed: Array.from(changed.removed),
+                },
+              };
+            } else {
+              // Private repo: keep the default fixed event and a minimal payload.
+              // Identify the repo via ROPE_ID instead of exposing its name/details.
+              if (!ropeId) core.warning('ROPE_ID is not set; private dispatch will omit rope_id');
+              client_payload = {
+                event: eventType,
+                visibility,
+                rope_id: ropeId,
+                ref: context.ref,
+                sha: context.sha,
+              };
+            }
+
             for (const full of repos) {
               const [owner, repo] = full.split('/');
               if (!owner || !repo) throw new Error(`Invalid repo: ${full}`);
               await github.rest.repos.createDispatchEvent({
                 owner,
                 repo,
-                event_type: process.env.EVENT_TYPE || 'locked-posts-update',
-                client_payload: {
-                  source: context.repo.owner + '/' + context.repo.repo,
-                  sha: context.sha,
-                },
+                event_type: eventType,
+                client_payload,
               });
-              core.info(`dispatched ${full}`);
+              core.info(`dispatched ${full} (${eventType}, ${visibility}${ropeId ? `, rope_id=${ropeId}` : ''})`);
             }

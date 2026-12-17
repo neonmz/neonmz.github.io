@@ -1,15 +1,12 @@
 [
 	{
 		"repository": "owner/private-posts",
+		"id": "private-posts",
 		"token": "ghp_xxxxxxxxxxxxxxxxxxxx",
-		"target": "src/content/posts",
-		"source": "posts",
-		"ref": "main",
-		"mode": "merge"
+		"ref": "main"
 	},
 	{
 		"repository": "owner/public-posts",
-		"target": "src/content/posts",
-		"mode": "replace"
+		"id": "public-posts"
 	}
 ]
