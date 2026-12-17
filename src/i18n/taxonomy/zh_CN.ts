@@ -2,6 +2,7 @@ import type { TaxonomyTable } from "./types";
 
 export const zh_CN: TaxonomyTable = {
 	tag: {
+		encryption: "加密",
 		demo: "演示",
 		example: "示例",
 		blogging: "博客",

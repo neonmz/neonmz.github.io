@@ -2,6 +2,7 @@ import type { TaxonomyTable } from "./types";
 
 export const th: TaxonomyTable = {
 	tag: {
+		encryption: "การเข้ารหัส",
 		demo: "เดโม",
 		example: "ตัวอย่าง",
 		blogging: "บล็อก",

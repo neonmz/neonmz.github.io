@@ -2,6 +2,7 @@ import type { TaxonomyTable } from "./types";
 
 export const ko: TaxonomyTable = {
 	tag: {
+		encryption: "암호화",
 		demo: "데모",
 		example: "예제",
 		blogging: "블로그",

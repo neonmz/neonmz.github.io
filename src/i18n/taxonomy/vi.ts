@@ -2,6 +2,7 @@ import type { TaxonomyTable } from "./types";
 
 export const vi: TaxonomyTable = {
 	tag: {
+		encryption: "Mã hóa",
 		demo: "Demo",
 		example: "Ví dụ",
 		blogging: "Blog",
