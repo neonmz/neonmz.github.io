@@ -46,7 +46,7 @@ import {
 	isManifestReady,
 	manifestLookup,
 	noteSatisfied,
-	sync,
+	syncManifestOnly,
 	triggerGroupPrefetch,
 	triggerScopeRefresh,
 } from "./manifest";
@@ -486,7 +486,7 @@ export async function handleManifestMiss(
 	// （idea from PR #29 by Mobell / mobellling/neonmzblog）
 	const locked = lockedArticlePath.test(key);
 	if (!entry && locked && isReachable(ORIGIN)) {
-		await sync({ mode: "install" });
+		await syncManifestOnly();
 		({ empty, entry } = await manifestLookup(key));
 	}
 

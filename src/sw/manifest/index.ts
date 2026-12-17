@@ -24,6 +24,7 @@
 
 import type { Manifest, ManifestEntry, ManifestSpec } from "../config";
 import {
+	BACKGROUND_LIMIT,
 	GROUP_PREFETCH_COOLDOWN_MS,
 	GROUP_PREFETCH_PRIORITY,
 	MANIFEST_ONLY_INDEX_FILES,
@@ -43,6 +44,7 @@ import {
 	PRECACHE_WARM_PATHS,
 	pOf,
 	QUEUE_TIMEOUT_MS,
+	REALTIME_LIMIT,
 } from "../config";
 import {
 	absUrl,
@@ -264,6 +266,13 @@ export interface DownloadOpts {
  * 批量下载并写入缓存。
  * 单个失败不影响整体（下次 sync 重试）；跳过已缓存 / 已记账 / 标记 nocache 的项。
  */
+/**
+ * 正在下载中的清单 key → 下载 promise。
+ * 后台批量预取与前台触发的 sync 可能覆盖同一批文件，这里做在途去重：
+ * 后来的批次等前一个下载结果，而不是再发一次请求。
+ */
+const activeDownloads = new Map<string, Promise<void>>();
+
 export async function downloadIntoCache(
 	urls: string[],
 	priority: number,
@@ -272,50 +281,87 @@ export async function downloadIntoCache(
 ): Promise<string[]> {
 	const cache = await getCache();
 	const done: string[] = [];
-	let finished = 0;
-	const queueTimeout = priority >= P.LOW ? QUEUE_TIMEOUT_MS : 0;
 	const total = urls.length;
+	const queueTimeout = priority >= P.LOW ? QUEUE_TIMEOUT_MS : 0;
 
-	await Promise.all(
-		urls.map((url) =>
-			scheduler
-				.add(
-					priority,
-					async () => {
-						const key = manifestPathOf(url);
-						// 已记账 = 前台请求刚下载过，别再拉一次
-						if (isSatisfied(key)) {
-							done.push(url);
-							return;
-						}
-						const e = entryFor(key);
-						if (
-							e &&
-							(e.pragmas.nocache ||
-								(e.pragmas.noprefetch && !opts.allowNoPrefetch))
-						)
-							return;
-						const bust = opts.bustKeys ? opts.bustKeys.has(key) : false;
-						const res = await fetchWithTimeout(url, NETWORK_TIMEOUT_MS, {
-							cache: bust ? "reload" : cacheModeFor("normal"),
-						});
-						if (!res?.ok) throw new Error(`bad ${res?.status}`);
-						await cache.put(url, res.clone());
-						// 关键修复：同步覆盖磁盘缓存后，立即丢弃内存 LRU 里的旧副本。
-						// cacheMatch 先查内存，不失效的话 SW 进程存活期内会一直吐旧内容。
-						memDel(url);
-						noteSatisfied(key);
-						done.push(url);
-					},
-					queueTimeout,
-				)
-				.catch(() => undefined)
-				.finally(() => {
-					finished++;
-					if (onProgress) onProgress(finished, total);
-				}),
+	/**
+	 * 关键：绝不能把整批 URL 一次性同步塞进调度队列。
+	 * 批量预取往往成百上千项，一次性 map + scheduler.add 会在 SW 单线程上
+	 * 同步跑很久（入队、排序、给每项挂超时 timer），期间 fetch 事件得不到
+	 * 处理，前台请求就被「卡住」了。改为有界 worker 池：任意时刻只有
+	 * concurrency 个任务在队列里，每完成一项就 await 让出事件循环。
+	 */
+	const concurrency = Math.max(
+		1,
+		Math.min(
+			urls.length,
+			priority >= P.LOW ? BACKGROUND_LIMIT : REALTIME_LIMIT,
 		),
 	);
+	let next = 0;
+	let finished = 0;
+
+	const runOne = async (url: string): Promise<void> => {
+		const key = manifestPathOf(url);
+		// 已记账 = 前台请求刚下载过，别再拉一次
+		if (isSatisfied(key)) {
+			done.push(url);
+			return;
+		}
+		const e = entryFor(key);
+		if (
+			e &&
+			(e.pragmas.nocache || (e.pragmas.noprefetch && !opts.allowNoPrefetch))
+		)
+			return;
+		// 同一文件已在别的批次里下载：等它结束，成功则直接算完成
+		const busy = activeDownloads.get(key);
+		if (busy) {
+			await busy.catch(() => undefined);
+			if (isSatisfied(key)) {
+				done.push(url);
+				return;
+			}
+		}
+		const bust = opts.bustKeys ? opts.bustKeys.has(key) : false;
+		const job = (async () => {
+			const res = await fetchWithTimeout(url, NETWORK_TIMEOUT_MS, {
+				cache: bust ? "reload" : cacheModeFor("normal"),
+			});
+			if (!res?.ok) throw new Error(`bad ${res?.status}`);
+			// 直接消费响应体，不做 clone：clone 会 tee 出两条流，
+			// 未读取的那条会在内存里堆积并拖住连接复用
+			await cache.put(url, res);
+			// 关键修复：同步覆盖磁盘缓存后，立即丢弃内存 LRU 里的旧副本。
+			// cacheMatch 先查内存，不失效的话 SW 进程存活期内会一直吐旧内容。
+			memDel(url);
+			noteSatisfied(key);
+		})();
+		activeDownloads.set(key, job);
+		try {
+			await job;
+			done.push(url);
+		} finally {
+			if (activeDownloads.get(key) === job) activeDownloads.delete(key);
+		}
+	};
+
+	const worker = async (): Promise<void> => {
+		while (next < urls.length) {
+			const url = urls[next++];
+			try {
+				await scheduler.add(priority, () => runOne(url), queueTimeout);
+			} catch {
+				/* 单项失败不影响整体，下次 sync 重试 */
+			}
+			finished++;
+			if (onProgress) onProgress(finished, total);
+			// 让出事件循环：给排队的 fetch 事件（前台请求）插队执行的机会
+			await yieldTick();
+		}
+	};
+
+	await Promise.all(Array.from({ length: concurrency }, () => worker()));
 	return done;
 }
 
@@ -524,22 +570,43 @@ async function cachedKeySet(): Promise<Set<string>> {
 }
 
 let syncing: Promise<unknown> | null = null;
-let pendingRest: Promise<void> | null = null;
+/**
+ * 当前进行中的 sync 的「清单已落盘」信号。
+ * 前台只需要最新清单（如加密文章直链校验）时等它即可，
+ * 不必跟着等后面的整批文件下载。
+ */
+let manifestReady: Promise<void> | null = null;
+let resolveManifestReady: (() => void) | null = null;
 
 export function sync(options: { mode?: string } = {}): Promise<unknown> {
 	if (syncing) return syncing;
-	syncing = (async () => {
-		if (pendingRest) await pendingRest.catch(() => undefined);
-		return doSync(options);
-	})()
+	// 注意：这里不能等待 install 后遗留的后台全量补下载（rest）。
+	// 那是一次可能持续数分钟的后台批量 prefetch，任何需要 await sync 的
+	// 前台路径都会被它整段堵住。重叠下载由 downloadIntoCache 的去重处理。
+	syncing = doSync(options)
 		.catch((err) => {
 			console.warn("[sw] sync failed", err);
 			return null;
 		})
 		.finally(() => {
+			resolveManifestReady?.();
+			resolveManifestReady = null;
+			manifestReady = null;
 			syncing = null;
 		});
 	return syncing;
+}
+
+/**
+ * 只等清单更新落盘（不等待随后的批量下载）。
+ * 已有 sync 在跑时复用它的清单落盘信号；否则发起一次 manifest-only 同步。
+ */
+export async function syncManifestOnly(): Promise<void> {
+	if (manifestReady) {
+		await manifestReady;
+		return;
+	}
+	await sync({ mode: "manifest-only" });
 }
 
 /**
@@ -585,6 +652,12 @@ export async function doSync({
 	updated: string[];
 	removed: string[];
 }> {
+	let resolveReady!: () => void;
+	manifestReady = new Promise<void>((r) => {
+		resolveReady = r;
+	});
+	resolveManifestReady = resolveReady;
+
 	const set = await loadStoredSet();
 	const local = getManifestMemory() as Manifest;
 	const now = Date.now();
@@ -677,6 +750,11 @@ export async function doSync({
 		stamps[f.bid] = now;
 	}
 	const remote = mergeBuckets({ buckets, stamps });
+	// 先把新清单落盘并放行等待者：清单本身已经是可用的最新版本，
+	// 后面的批量下载失败也只是由下一次 sync 补齐，不该让前台干等。
+	await saveSet({ buckets, stamps });
+	resolveManifestReady?.();
+	resolveManifestReady = null;
 	const cached = await cachedKeySet();
 
 	// hash 变化（或新出现）的条目：必须绕过 HTTP 缓存重新下载
@@ -709,7 +787,6 @@ export async function doSync({
 	// manifest-only：只更新清单（用于「安装时不预取」），一个文件都不下载。
 	// 清单本身仍要刷新，否则 manifestOnly 的 404 判定会停在旧版本。
 	if (mode === "manifest-only") {
-		await saveSet({ buckets, stamps });
 		return { updated: [], removed };
 	}
 
@@ -746,16 +823,15 @@ export async function doSync({
 
 		// install：只等入口文件（首屏不能被 install 拖住），其余丢后台慢慢下完
 		if (mode === "install" && rest.length) {
-			await saveSet({ buckets, stamps });
-			pendingRest = (async () => {
-				await downloadIntoCache(rest.map(absUrl), restPriority, onProgress, {
-					bustKeys,
-				});
-				broadcast({ type: "sw:precache-done", total, mode: "rest" });
-				pendingRest = null;
-			})().catch(() => {
-				pendingRest = null;
-			});
+			// 后台补下载不参与 install / sync 的等待链，否则任何 await sync
+			// 的前台路径都会被整站预取堵住；进程被回收时下次 sync 自动补齐
+			void downloadIntoCache(rest.map(absUrl), restPriority, onProgress, {
+				bustKeys,
+			})
+				.then(() => {
+					broadcast({ type: "sw:precache-done", total, mode: "rest" });
+				})
+				.catch(() => undefined);
 			return { updated: Array.from(changedSet), removed };
 		}
 
@@ -763,8 +839,6 @@ export async function doSync({
 			bustKeys,
 		});
 	}
-
-	await saveSet({ buckets, stamps });
 
 	// 只把真正会下载落盘的条目算作「更新」。
 	// nocache / noprefetch（如加密文章的 HTML 与 payload）按约定永不入缓存，

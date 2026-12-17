@@ -94,22 +94,53 @@ export class PriorityScheduler {
 					}
 				}, queueTimeoutMs);
 			}
-			this.queue.push(item);
-			this.queue.sort((a, b) => a.priority - b.priority || a.seq - b.seq);
+			this.enqueue(item);
 			this.pump();
 		});
+	}
+
+	/**
+	 * 按 priority 升序、同优先级按 seq FIFO 插入（二分找位置）。
+	 * 批量预取会一次性投递大量任务，每次 add 都全量 sort 会退化成 O(n² log n)
+	 * 的同步计算，把 SW 单线程占死，前台 fetch 事件只能干等。
+	 */
+	private enqueue(item: QueueItem): void {
+		let lo = 0;
+		let hi = this.queue.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >> 1;
+			const m = this.queue[mid];
+			if (
+				m.priority < item.priority ||
+				(m.priority === item.priority && m.seq < item.seq)
+			)
+				lo = mid + 1;
+			else hi = mid;
+		}
+		this.queue.splice(lo, 0, item);
 	}
 
 	private pump(): void {
 		let started = true;
 		while (started) {
 			started = false;
+			// 队列按优先级有序：队头是实时任务 = 有实时任务正在排队（实时槽已满）
+			const rtPending =
+				this.queue.length > 0 && !isBackground(this.queue[0].priority);
 			for (let i = 0; i < this.queue.length; i++) {
 				const item = this.queue[i];
 				const bg = isBackground(item.priority);
-				// 额度不够就往后找 —— 队头是实时任务但实时额度满时，后台任务仍能开工
-				if (bg ? this.activeBg >= this.bgLimit : this.activeRt >= this.rtLimit)
-					continue;
+				if (bg) {
+					// 前台在排队 / 实时占用偏高时后台主动让路：
+					// 既不去抢实时槽，也不去和前台抢浏览器同源连接数
+					// （总并发不超过 rtLimit，给前台留出连接余量）
+					if (
+						rtPending ||
+						this.activeRt + this.activeBg >= this.rtLimit ||
+						this.activeBg >= this.bgLimit
+					)
+						break;
+				} else if (this.activeRt >= this.rtLimit) continue;
 				this.queue.splice(i, 1);
 				if (item.timer) clearTimeout(item.timer);
 				started = true;
@@ -345,8 +376,16 @@ export async function fetchWithTimeout(
 	}
 }
 
-/** 合并同一 URL 的并发请求；全程只入队一次，避免嵌套排队死锁 */
-const inflight = new Map<string, Promise<Response>>();
+/**
+ * 合并同一 URL 的并发请求；全程只入队一次，避免嵌套排队死锁。
+ * 同时记录发起方的优先级：前台请求绝不能合并到后台任务的 promise 上 ——
+ * 后台任务可能还排在后台队列里，合并会让前台请求一起等，形成队头阻塞。
+ */
+interface InflightFetch {
+	promise: Promise<Response>;
+	priority: number;
+}
+const inflight = new Map<string, InflightFetch>();
 
 export function scheduledFetch(
 	url: string,
@@ -354,27 +393,30 @@ export function scheduledFetch(
 	init?: RequestInit,
 	queueTimeoutMs = 0,
 ): Promise<Response> {
-	if (!COALESCE) {
-		return scheduler.add(
+	const run = (): Promise<Response> =>
+		scheduler.add(
 			priority,
 			() => fetchWithTimeout(url, NETWORK_TIMEOUT_MS, init),
 			queueTimeoutMs,
 		);
-	}
-	let p = inflight.get(url);
-	if (!p) {
-		p = scheduler
-			.add(
-				priority,
-				() => fetchWithTimeout(url, NETWORK_TIMEOUT_MS, init),
-				queueTimeoutMs,
-			)
-			.finally(
-				() => setTimeout(() => inflight.delete(url), 0) as unknown as undefined,
-			);
-		inflight.set(url, p);
-	}
-	return p.then((res) => res.clone()); // 每个调用方各拿一份 clone
+
+	if (!COALESCE) return run();
+
+	const existing = inflight.get(url);
+	// 只有「现有的是实时任务」或「本次本身也是后台任务」才复用；
+	// 现有的是后台任务而本次是前台请求 → 另起一个实时请求，不排队等待
+	const canJoin = existing && (priority >= P.LOW || existing.priority < P.LOW);
+	if (canJoin) return existing.promise.then((res) => res.clone());
+
+	let entry: InflightFetch;
+	const promise = run().finally(() => {
+		setTimeout(() => {
+			if (inflight.get(url) === entry) inflight.delete(url);
+		}, 0) as unknown as undefined;
+	});
+	entry = { promise, priority };
+	inflight.set(url, entry);
+	return promise.then((res) => res.clone()); // 每个调用方各拿一份 clone
 }
 
 /**
