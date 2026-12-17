@@ -4,9 +4,9 @@
  *
  * 由 ../packages/sw-ts 合并而来（前台优先调度 / Cache First / _hash 清单增量更新 /
  * _headers 注入 / 多语言路由与错误页 / manifestOnly / 安全拦截）。
- * 构建流程见 scripts/postbuild/generate-sw.mjs：
+ * 构建流程见 scripts/postbuild/generate-sw.mjs 与 generate-manifest.mjs：
  *   vite（terser，配置见根目录 vite.sw.config.ts）打包本文件 → dist/sw.js（IIFE），
- *   postbuild 再生成 dist/_hash 清单。
+ *   postbuild 再生成 dist/_hash 索引清单与 _hash.<n> 子清单。
  * ========================================================================== */
 
 import { LOCKED_RESOURCE_ROUTE } from "../utils/locked-asset-format";

@@ -7,6 +7,7 @@ const scripts = [
 	"./postbuild/encrypt-locked.mjs",
 	"./postbuild/pagefind.mjs",
 	"./postbuild/generate-sw.mjs",
+	"./postbuild/generate-manifest.mjs",
 ];
 
 for (const script of scripts) {

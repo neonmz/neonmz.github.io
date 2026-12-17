@@ -204,6 +204,8 @@ The notify workflow picks the event based on the content repo's visibility:
 
 The SW manifest marks locked page shells (`/posts/<hash>/index.html`) and `/music/` entries with `noprefetch`: they stay in the manifest so `manifestOnly` does not turn them into 404s, but SW never prefetches them (on-demand caching is still allowed, so no `nocache` pragma is needed). Everything under `/locked/` (payload JSON, ciphertext `.bin`, sealed asset chunks) is excluded from `_hash` generation and added to `MANIFEST_ONLY_EXCLUDE_PREFIX` in `src/sw/config.ts`, so requests pass through to the network without a manifest entry.
 
+Manifest generation is split across `scripts/postbuild/generate-sw.mjs` (compiles `dist/sw.js` only) and `scripts/postbuild/generate-manifest.mjs`: the generator writes child manifests `_hash.<n>` (at most 500 entries each) first, then writes `/_hash` as an index manifest containing only `/_hash.<n> <hash>,manifest` entries. The SW discovers and fetches those children through the `manifest` pragma, so the index stays small and each child is refreshed only when its entry hash in the index changes.
+
 Extra manifest pragmas/options are available in `src/sw/config.ts`:
 
 - `group=<name>` — only honoured on `noprefetch` entries. When any member of the group is requested (cache hit or network), the Service Worker fills in the remaining members in the background. Group work is queued on the background budget, so it never blocks or delays the active foreground request. `nocache` members are skipped, since they must never be stored.
