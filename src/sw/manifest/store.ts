@@ -10,10 +10,11 @@
  * ========================================================================== */
 
 import type { Manifest, ManifestEntry, ManifestSpec, Pragmas } from "../config";
-import { MANIFEST_KEY, MANIFEST_SPECS } from "../config";
+import { MANIFEST_KEY } from "../config";
 import { manifestPathOf, metaGetJSON, metaPutJSON, sw } from "../core";
 import { cacheModeFor } from "../net";
 import { EMPTY_PRAGMAS, parseManifest } from "./parse";
+import { getManifestSpecs, syncDynamicSpecs } from "./registry";
 
 /** 拉取单份清单的原文；非 2xx 直接抛错（由调用方决定失败范围） */
 export async function fetchManifestText(url: string): Promise<string> {
@@ -64,7 +65,7 @@ export function delegatedSpecIds(
 	buckets: Record<string, Manifest>,
 ): Set<string> {
 	const ids = new Set<string>();
-	for (const spec of MANIFEST_SPECS) {
+	for (const spec of getManifestSpecs()) {
 		if (spec.primary) continue;
 		const h = containerHashOf(buckets, spec);
 		if (h) ids.add(bucketIdOf(spec));
@@ -105,6 +106,7 @@ function normalizeBucket(raw: unknown): Manifest {
 			if (!pragmas.noprefetch) pragmas.group = null;
 			pragmas.groupTrigger =
 				!!pragmas.groupTrigger && typeof pragmas.group === "string";
+			pragmas.manifest = !!pragmas.manifest;
 			out[k] = { hash: String(e.hash || ""), pragmas };
 		}
 	}
@@ -116,7 +118,7 @@ export function mergeBuckets(set: SourceSet): Manifest {
 	const merged = emptyManifest();
 	const legacy = set.buckets[LEGACY_BUCKET];
 	if (legacy) Object.assign(merged, legacy);
-	for (const spec of MANIFEST_SPECS) {
+	for (const spec of getManifestSpecs()) {
 		const b = set.buckets[bucketIdOf(spec)];
 		if (b) Object.assign(merged, b);
 	}
@@ -131,7 +133,7 @@ export function mergeBuckets(set: SourceSet): Manifest {
  * 半份清单是安全的。
  */
 export async function fetchAllSpecBuckets(): Promise<Record<string, Manifest>> {
-	const ids = MANIFEST_SPECS.map(bucketIdOf);
+	const ids = getManifestSpecs().map(bucketIdOf);
 	const results = await Promise.allSettled(ids.map(fetchManifestText));
 	const buckets: Record<string, Manifest> = Object.create(null);
 	results.forEach((r, i) => {
@@ -188,6 +190,9 @@ export async function loadStoredSet(): Promise<SourceSet> {
 				// v1：无法拆分来源，整体挂 legacy 桶；spec 桶刷新后会覆盖同名条目
 				set.buckets[LEGACY_BUCKET] = normalizeBucket(raw);
 			}
+			// 从持久化的桶恢复动态清单注册（manifest pragma 条目自描述）
+			const restored = syncDynamicSpecs(set.buckets);
+			for (const bid of restored.removedBucketIds) delete set.buckets[bid];
 			sourceSet = set;
 			manifestMemory = mergeBuckets(set);
 			return set;
@@ -213,6 +218,9 @@ export function onManifestChange(fn: () => void): void {
 
 /** 保存分桶清单：重建合并视图、通知监听者（group 索引等由监听者自行作废） */
 export async function saveSet(set: SourceSet): Promise<void> {
+	// 重新计算 manifest pragma 动态注册的清单，清掉不再被引用的桶
+	const synced = syncDynamicSpecs(set.buckets);
+	for (const bid of synced.removedBucketIds) delete set.buckets[bid];
 	sourceSet = set;
 	manifestMemory = mergeBuckets(set);
 	manifestStamp = Date.now();

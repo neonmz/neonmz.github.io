@@ -31,7 +31,6 @@ import {
 	MANIFEST_ONLY_RESOLVE_DIRECTORY_INDEX,
 	MANIFEST_ONLY_TRY_HTML_EXTENSION,
 	MANIFEST_SCOPE_TRIGGER_COOLDOWN_MS,
-	MANIFEST_SPECS,
 	MATCH_IGNORE_VARY,
 	MEMORY_MAX_ENTRY_BYTES,
 	MEMORY_WARM_MAX_BYTES,
@@ -70,6 +69,12 @@ import {
 import { prefs } from "../prefs";
 import { deferRemoval, purgeRemoved } from "./graveyard";
 import { parseManifest } from "./parse";
+import {
+	getDynamicManifestSpecs,
+	getHardcodedManifestSpecs,
+	getManifestSpecs,
+	syncDynamicSpecs,
+} from "./registry";
 import {
 	bucketIdOf,
 	clearSatisfied,
@@ -202,7 +207,7 @@ function scopeMatches(scope: string, key: string): boolean {
 
 /** 覆盖该 key 的全部清单 spec */
 function specsForScope(key: string): ManifestSpec[] {
-	return MANIFEST_SPECS.filter((s) => scopeMatches(s.scope, key));
+	return getManifestSpecs().filter((s) => scopeMatches(s.scope, key));
 }
 
 /**
@@ -311,7 +316,9 @@ export async function downloadIntoCache(
 		const e = entryFor(key);
 		if (
 			e &&
-			(e.pragmas.nocache || (e.pragmas.noprefetch && !opts.allowNoPrefetch))
+			(e.pragmas.nocache ||
+				e.pragmas.manifest ||
+				(e.pragmas.noprefetch && !opts.allowNoPrefetch))
 		)
 			return;
 		// 同一文件已在别的批次里下载：等它结束，成功则直接算完成
@@ -426,8 +433,8 @@ export function prefetchGroup(group: string): Promise<string[]> {
 		const pending: string[] = [];
 		for (const key of members) {
 			const e = entryFor(key);
-			// nocache：约定永不落盘，预取它没有任何意义
-			if (!e || e.pragmas.nocache) continue;
+			// nocache / manifest：约定永不落盘，预取它没有任何意义
+			if (!e || e.pragmas.nocache || e.pragmas.manifest) continue;
 			// 前台请求已经下载过 / 已在缓存里 → 跳过
 			if (isSatisfied(key)) continue;
 			const url = absUrl(key);
@@ -549,7 +556,7 @@ export function triggerScopeRefresh(
 	waitUntil?: (p: Promise<unknown>) => void,
 ): void {
 	if (!prefs.backgroundSync || !key) return;
-	const spec = MANIFEST_SPECS.find(
+	const spec = getManifestSpecs().find(
 		(s) => s.update === "on-request" && scopeMatches(s.scope, key),
 	);
 	if (!spec) return;
@@ -642,7 +649,7 @@ function dueSecondarySpecs(
 	primaryChanged: boolean,
 	delegated: Set<string>,
 ): ManifestSpec[] {
-	return MANIFEST_SPECS.filter((spec) => {
+	return getManifestSpecs().filter((spec) => {
 		if (spec.primary) return false;
 		const bid = bucketIdOf(spec);
 		if (delegated.has(bid)) return false;
@@ -681,6 +688,8 @@ export async function doSync({
 	resolveManifestReady = resolveReady;
 
 	const set = await loadStoredSet();
+	// 同步开始前旧桶的快照（用于判断容器 hash 是否变化）
+	const baselineBuckets: Record<string, Manifest> = { ...set.buckets };
 	const local = getManifestMemory() as Manifest;
 	const now = Date.now();
 
@@ -692,7 +701,7 @@ export async function doSync({
 
 	/* ---- 第一阶段：主清单 all-or-nothing 拉取（任一失败 → 整次 sync 失败，
 	 *      保留旧清单：宁可停在旧版本，也不能拿半份清单去喂 manifestOnly） ---- */
-	const primarySpecs = MANIFEST_SPECS.filter((s) => s.primary);
+	const primarySpecs = getHardcodedManifestSpecs().filter((s) => s.primary);
 	const primaryIds = primarySpecs.map(bucketIdOf);
 	const primaryTexts = await Promise.all(
 		primaryIds.map((bid) => fetchManifestText(bid)),
@@ -730,8 +739,13 @@ export async function doSync({
 		...set.buckets,
 		...primaryBuckets,
 	};
+	// 主清单里带 manifest pragma 的条目 → 动态注册为清单源
+	const syncedNow = syncDynamicSpecs(mergedNow);
+	for (const bid of syncedNow.removedBucketIds) delete mergedNow[bid];
 	const delegatedIds = delegatedSpecIds(mergedNow);
-	const delegatedRefresh = MANIFEST_SPECS.filter((spec) => {
+	// 动态清单统一交给下面的动态循环处理（避免中间 saveSet 因主清单桶尚未落盘
+	// 而误判 manifest pragma 条目消失），这里只处理硬编码清单
+	const delegatedRefresh = getHardcodedManifestSpecs().filter((spec) => {
 		const bid = bucketIdOf(spec);
 		if (!delegatedIds.has(bid)) return false;
 		// 容器里该清单文件的 hash 变化 / 首次托管 / 本地桶缺失 → 重拉本体
@@ -771,6 +785,45 @@ export async function doSync({
 		buckets[f.bid] = f.m;
 		stamps[f.bid] = now;
 	}
+
+	// 动态清单（manifest pragma）发现与拉取循环：
+	//   - 新发现的动态清单桶缺失 → 拉取；
+	//   - 带真实 hash 的条目由父清单条目 hash 变化驱动（对比 baseline），
+	//     父 hash 不变则沿用已有桶，不额外请求；
+	//   - 动态清单里若还有 manifest pragma，继续递归发现（限制深度防环）。
+	const attempted = new Set<string>();
+	for (const bid of primaryIds) attempted.add(bid);
+	for (const f of fetched) if (f) attempted.add(f.bid);
+	for (const spec of delegatedRefresh) attempted.add(bucketIdOf(spec));
+
+	const MAX_MANIFEST_DEPTH = 16;
+	for (let depth = 0; depth < MAX_MANIFEST_DEPTH; depth++) {
+		const synced = syncDynamicSpecs(buckets);
+		for (const bid of synced.removedBucketIds) {
+			delete buckets[bid];
+			delete stamps[bid];
+		}
+		let fetchedDynamic = false;
+		for (const spec of getDynamicManifestSpecs()) {
+			const bid = bucketIdOf(spec);
+			if (attempted.has(bid)) continue;
+			attempted.add(bid);
+			const hasBucket = Object.hasOwn(buckets, bid);
+			const oldHash = containerHashOf(baselineBuckets, spec);
+			const newHash = containerHashOf(buckets, spec);
+			if (hasBucket && newHash === oldHash) continue;
+			try {
+				const m = parseManifest(await fetchManifestText(bid));
+				buckets[bid] = m;
+				stamps[bid] = now;
+				fetchedDynamic = true;
+			} catch (err) {
+				console.warn(`[sw] manifest ${bid} refresh failed, keep old`, err);
+			}
+		}
+		if (!fetchedDynamic && !synced.changed) break;
+	}
+
 	const remote = mergeBuckets({ buckets, stamps });
 	// 先把新清单落盘并放行等待者：清单本身已经是可用的最新版本，
 	// 后面的批量下载失败也只是由下一次 sync 补齐，不该让前台干等。
@@ -813,7 +866,10 @@ export async function doSync({
 	}
 
 	const changed = Array.from(changedSet).filter(
-		(k) => !remote[k].pragmas.nocache && !remote[k].pragmas.noprefetch,
+		(k) =>
+			!remote[k].pragmas.nocache &&
+			!remote[k].pragmas.noprefetch &&
+			!remote[k].pragmas.manifest,
 	);
 	// hash 已变的项必须重新下载，清掉旧的「已下载」记账
 	clearSatisfied(changed);
@@ -893,6 +949,7 @@ export async function fillMissing(): Promise<{ filled: string[] }> {
 		(k) =>
 			!m[k].pragmas.nocache &&
 			!m[k].pragmas.noprefetch &&
+			!m[k].pragmas.manifest &&
 			!cached.has(absUrl(k)) &&
 			!isSatisfied(k),
 	);
@@ -911,7 +968,12 @@ export async function warmMemory(): Promise<{ warmed: number; bytes: number }> {
 	let sinceYield = 0;
 	for (const path of Object.keys(m)) {
 		if (bytes > MEMORY_WARM_MAX_BYTES) break;
-		if (m[path].pragmas.noprefetch || m[path].pragmas.nocache) continue;
+		if (
+			m[path].pragmas.noprefetch ||
+			m[path].pragmas.nocache ||
+			m[path].pragmas.manifest
+		)
+			continue;
 		if (!/\.(html?|js|mjs|css)$/i.test(path)) continue;
 		if (
 			PRECACHE_WARM_PATHS &&

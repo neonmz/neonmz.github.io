@@ -60,6 +60,12 @@ export interface Pragmas {
 	 * 典型用途：同组里只有入口图 / 首屏资源应触发预取，其余图片被动等待补齐。
 	 */
 	groupTrigger: boolean;
+	/**
+	 * 清单标记（`manifest` pragma）：该条目指向的文件本身是一份清单。
+	 * SW 解析到它后会把它注册为额外清单（动态 spec），后续同步会拉取并合并
+	 * 其条目；已硬编码在 MANIFEST_URLS 中的路径保持幂等，不会重复注册。
+	 */
+	manifest: boolean;
 }
 
 export interface ManifestEntry {

@@ -15,6 +15,7 @@ import {
 	META_CACHE_NAME,
 	TTL_PREFIX,
 } from "./config";
+import { isManifestPath as isRegisteredManifestPath } from "./manifest/registry";
 import { prefs } from "./prefs";
 /* ==========================================================================
  * core.ts —— 基础设施：全局别名、URL 归一化、glob、广播、存储、内存 LRU
@@ -29,10 +30,12 @@ export const MANIFEST_PATHS: string[] = MANIFEST_SPECS.map(
 );
 /** 主清单 pathname（兼容用途） */
 export const MANIFEST_PATH: string = MANIFEST_PATHS[0] || "/_hash";
-const manifestPathSet: Set<string> = new Set(MANIFEST_PATHS);
-/** 是否为清单本体（任何一份清单都算，均不进入缓存策略） */
+/**
+ * 是否为清单本体（硬编码清单路径 + manifest pragma 动态注册的清单路径）。
+ * 清单本体均不进入缓存策略；动态部分由 manifest/registry.ts 维护。
+ */
 export const isManifestPath = (pathname: string): boolean =>
-	manifestPathSet.has(pathname);
+	isRegisteredManifestPath(pathname);
 export const HEADERS_PATH: string = new URL(HEADERS_FILE, sw.location.href)
 	.pathname;
 
