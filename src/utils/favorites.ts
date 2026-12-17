@@ -53,9 +53,7 @@ type FavoriteResourcesApiResponse = {
 };
 
 type FavoriteFoldersJsonPayload =
-	| FavoriteFoldersApiResponse
-	| { list?: FavoriteFolder[] }
-	| FavoriteFolder[];
+	FavoriteFoldersApiResponse | { list?: FavoriteFolder[] } | FavoriteFolder[];
 
 type FavoriteResourcesJsonPayload =
 	| FavoriteResourcesApiResponse
