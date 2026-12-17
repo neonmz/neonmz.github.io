@@ -70,6 +70,8 @@ const ROOT = resolve(process.cwd());
 const CONTENT_ROOT = resolve(ROOT, "src/content");
 const DEFAULT_TARGET = "src/content/posts";
 const TEMP_ROOT = resolve(ROOT, ".content-repos");
+const TAXONOMY_TARGET = ".build-cache/taxonomy";
+const TAXONOMY_ROOT = resolve(ROOT, TAXONOMY_TARGET);
 const ROPE_CONFIG_FILE = ".rope.json";
 const ROPE_CONFIG_DIR = ".rope";
 const ALLOWED_RULE_MODES = new Set(["copy", "merge", "replace"]);
@@ -110,21 +112,30 @@ function normalizeTarget(target) {
 		.replace(/\\/g, "/")
 		.replace(/^\.\//, "")
 		.replace(/\/+$/, "");
+	if (normalized === TAXONOMY_TARGET) return normalized;
 	if (
 		!normalized ||
 		normalized.includes("..") ||
 		!(normalized === "src/content" || normalized.startsWith("src/content/"))
 	) {
-		throw new Error(`Refusing to write outside src/content/: ${target}`);
+		throw new Error(
+			`Refusing to write outside src/content/ or ${TAXONOMY_TARGET}/: ${target}`,
+		);
 	}
 	return normalized;
 }
 
-function validateTarget(target) {
-	if (typeof target !== "string" || !target.trim()) {
-		throw new Error("Each rule needs a target directory");
+/**
+ * Resolve a rule target to an absolute directory.
+ * Taxonomy rules write into `.build-cache/taxonomy/{rope}/` so every repo keeps
+ * its own source directory and the site build can merge them.
+ */
+function resolveRuleTarget(target, ropeDir) {
+	const normalized = normalizeTarget(target);
+	if (normalized === TAXONOMY_TARGET) {
+		return join(TAXONOMY_ROOT, ropeDir);
 	}
-	const full = resolve(ROOT, normalizeTarget(target));
+	const full = resolve(ROOT, normalized);
 	if (full !== CONTENT_ROOT && !full.startsWith(CONTENT_ROOT + sep)) {
 		throw new Error(`Refusing to write outside src/content/: ${target}`);
 	}
@@ -300,7 +311,9 @@ function validateRule(rule, index, label) {
 		);
 	const from = normalizeFrom(rule.from);
 	if (!from || from.startsWith("/") || from.split("/").includes(".."))
-		throw new Error(`${at}.from must stay inside the content repo: ${rule.from}`);
+		throw new Error(
+			`${at}.from must stay inside the content repo: ${rule.from}`,
+		);
 	if (rule.as !== undefined) {
 		const as = normalizeFrom(rule.as);
 		if (!as || as.startsWith("/") || as.split("/").includes(".."))
@@ -538,6 +551,10 @@ if (!repos.length) {
 	rmSync(TEMP_ROOT, { recursive: true, force: true });
 	mkdirSync(TEMP_ROOT, { recursive: true });
 
+	// Taxonomy overrides are regenerated on every checkout so removed repos do
+	// not leave stale translation files behind.
+	rmSync(TAXONOMY_ROOT, { recursive: true, force: true });
+
 	// Clear local src/content/posts before the first write into it so tracked
 	// legacy posts cannot collide. CLEAR_LOCAL_POSTS=0 keeps them for hybrid tests.
 	const shouldClearLocalPosts = !["0", "false", "no", "off"].includes(
@@ -564,6 +581,12 @@ if (!repos.length) {
 		const label = rope.id
 			? repoLabel(repository, rope.id)
 			: repoLabel(repository);
+		// Directory name for taxonomy sources: same hashed id used in log labels,
+		// falling back to the 1-based sorted repo index (`repo-<n>`).
+		const ropeDir =
+			hashRepoId(rope.id) ||
+			repoIdOf.get(String(repository)) ||
+			`repo-${sortedNames.indexOf(String(repository)) + 1}`;
 		console.log(
 			`[content-repos] ${label} rope config: ${rope.files.join(", ")}` +
 				`${rope.id ? ` (id=${hashRepoId(rope.id)})` : ""}, ${rope.rules.length} rule(s)`,
@@ -585,7 +608,9 @@ if (!repos.length) {
 		}
 
 		rope.rules.forEach((rule, ruleIndex) => {
-			const targetAbs = validateTarget(rule.to);
+			const targetAbs = resolveRuleTarget(rule.to, ropeDir);
+			const targetLabel =
+				rule.to === TAXONOMY_TARGET ? `${TAXONOMY_TARGET}/${ropeDir}` : rule.to;
 
 			if (
 				targetAbs === postsTargetAbs &&
@@ -630,7 +655,7 @@ if (!repos.length) {
 			}
 
 			console.log(
-				`[content-repos] ${label} rule ${ruleIndex + 1}: ${rule.from} -> ${rule.to} (${rule.mode}) ${matches.length} file(s)`,
+				`[content-repos] ${label} rule ${ruleIndex + 1}: ${rule.from} -> ${targetLabel} (${rule.mode}) ${matches.length} file(s)`,
 			);
 		});
 	}

@@ -147,6 +147,11 @@ Every content repo describes itself with a Content Rope config: `.rope.json` at 
       "mode": "copy",
       "as": "renamed.md",
       "ignore": ["**/*.tmp"]
+    },
+    {
+      "from": "taxonomy",
+      "to": ".build-cache/taxonomy",
+      "mode": "merge"
     }
   ]
 }
@@ -154,10 +159,32 @@ Every content repo describes itself with a Content Rope config: `.rope.json` at 
 
 - `ignore` is gitignore-like (`*`, `**`, `?`, `!` negation, trailing `/` for directories, leading `/` or inner `/` anchors to the repo root). Rule-level `ignore` is appended after config `ignore` (last match wins).
 - `rules[].from` accepts a file, a directory, or a glob (`*`, `**`, `?`); directory/glob relative paths are preserved under `to`.
-- `rules[].to` must stay under `src/content/`.
+- `rules[].to` must stay under `src/content/`, or be the special taxonomy target `.build-cache/taxonomy` (see below).
 - `rules[].mode`: `copy` (add files, duplicate path is a hard error), `merge` (overlay, existing paths overwritten), `replace` (clear target directory first). Default is `copy`.
 - `as` renames a single-file rule.
 - Dotfiles, `.git/`, symlinks, `.gitkeep`, `.rope.json` and `.rope/` are never copied as content.
+
+#### Taxonomy sources
+
+A content repo can ship its own tag / category translations. A rule targeting `.build-cache/taxonomy` writes files into `.build-cache/taxonomy/{rope}/{lang}.json`, where `{rope}` is the same hashed rope id used in log labels (or `repo-<n>` without an id). The site merges all sources at build time (and in dev) through a Vite virtual module, in addition to the built-in tables in `src/i18n/taxonomy/*.ts`:
+
+```json
+{
+  "tag": {
+    "markdown": "Markdown",
+    "service worker": "Service Worker"
+  },
+  "category": {
+    "web": "Web"
+  }
+}
+```
+
+- File name is the language code (`zh_CN.json`, `en.json`, …); sections are `tag` and `category`.
+- Keys are the original tag/category text in lowercase; values are the translated strings. Empty / whitespace-only values are treated as untranslated and ignored.
+- Merge order: built-in tables first, then `.build-cache/taxonomy` rope directories and files in sorted order; later non-empty values override earlier ones (content repos override built-ins).
+- Checkout clears `.build-cache/taxonomy/` before writing so removed repos do not leave stale files behind.
+- The content template includes `scripts/generate-taxonomy.js` to collect tags/categories from `posts/` into `taxonomy/{lang}.json` without overwriting existing non-empty translations.
 
 Checkout log labels use an explicit repo id when available, hashed with sha256 and truncated to 8 hex chars (e.g. `id: "blog-posts-private"` → `[repo/9f2c1a7b]`), taken from the `CONTENT_REPOS` item's `id` field or the rope config's `id`. Without an id they fall back to the repository's 1-based index in the sorted repository-name list (`[repo/1]`, `[repo/2]`, …). The raw id and repository names are never printed as labels.
 

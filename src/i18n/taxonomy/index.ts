@@ -1,3 +1,4 @@
+import externalSources from "virtual:taxonomy-sources";
 import { canonicalLang, type SupportedLanguage } from "../lang-core";
 import { en } from "./en";
 import { es } from "./es";
@@ -29,9 +30,41 @@ const TABLES: Record<SupportedLanguage, TaxonomyTable> = {
 	id,
 };
 
-const TABLES_BY_CANON: Record<string, TaxonomyTable> = Object.fromEntries(
-	Object.entries(TABLES).map(([code, table]) => [canonicalLang(code), table]),
-);
+const TABLES_BY_CANON: Record<string, TaxonomyTable> = {};
+
+/** Merge non-empty entries from `source` into `target`; keys are lowercase. */
+function applyTable(
+	target: TaxonomyTable,
+	source: Partial<TaxonomyTable> | undefined,
+): void {
+	if (!source) return;
+	for (const kind of ["tag", "category"] as const) {
+		const entries = source[kind];
+		if (!entries) continue;
+		for (const [rawKey, rawValue] of Object.entries(entries)) {
+			const key = rawKey.trim().toLowerCase();
+			const value = typeof rawValue === "string" ? rawValue.trim() : "";
+			if (!key || !value) continue;
+			target[kind][key] = value;
+		}
+	}
+}
+
+// Built-in tables first, then content-repo sources from
+// .build-cache/taxonomy/{rope}/{lang}.json (later non-empty values win).
+for (const [code, table] of Object.entries(TABLES)) {
+	TABLES_BY_CANON[canonicalLang(code)] = {
+		tag: { ...table.tag },
+		category: { ...table.category },
+	};
+}
+for (const [code, table] of Object.entries(externalSources)) {
+	const canon = canonicalLang(code);
+	if (!canon) continue;
+	const merged = TABLES_BY_CANON[canon] ?? { tag: {}, category: {} };
+	applyTable(merged, table);
+	TABLES_BY_CANON[canon] = merged;
+}
 
 /**
  * 翻译 tag / category 名称。

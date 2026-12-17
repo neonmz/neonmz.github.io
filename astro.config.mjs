@@ -22,6 +22,7 @@ import remarkMath from "remark-math";
 import remarkSectionize from "remark-sectionize";
 import { lockedImageOutputs } from "./scripts/locked-image-outputs.mjs";
 import { discoverLockedSlugs } from "./scripts/locked-manifest.mjs";
+import { taxonomySourcesPlugin } from "./scripts/taxonomy-sources.mjs";
 import { expressiveCodeConfig } from "./src/config.ts";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge.ts";
@@ -204,6 +205,7 @@ export default defineConfig({
 			],
 		},
 		plugins: [
+			taxonomySourcesPlugin(),
 			tailwindcss(),
 			iconifyBundlePlugin({
 				sourceDir: "src",
