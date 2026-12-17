@@ -94,7 +94,9 @@ export async function handleSameOrigin(
 	const acceptHtml =
 		HTML_FETCH_AS_DOCUMENT &&
 		/text\/html/i.test(req.headers.get("accept") || "");
-	const dest = acceptHtml ? "document" : String(req.destination);
+	// fetch()/XHR 的 req.destination 是空串 ""（不是字面 "empty"），统一归一化，
+	// 与 PASSTHROUGH_DESTINATIONS / 外部资源分支的匹配保持一致
+	const dest = acceptHtml ? "document" : String(req.destination) || "empty";
 	const isNavigation = req.mode === "navigate" || acceptHtml;
 
 	/* ---------------- 清单键解析（更新生效的关键） ---------------- */

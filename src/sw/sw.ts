@@ -169,7 +169,9 @@ sw.addEventListener("fetch", (event) => {
 
 	// Swup / SPA 用 fetch() 拉 HTML 时 destination 是 empty，这里也要接管
 	const acceptHtml = /text\/html/i.test(req.headers.get("accept") || "");
-	const dest = acceptHtml ? "document" : String(req.destination);
+	// fetch()/XHR 的 req.destination 是空串 ""（不是字面 "empty"），统一归一化，
+	// 否则 EXTERNAL_FETCH_DESTINATIONS / PASSTHROUGH_DESTINATIONS 永远匹配不上
+	const dest = acceptHtml ? "document" : String(req.destination) || "empty";
 
 	// 导航请求兜底触发一次限流 sync（不依赖页面 JS 存活）
 	if (req.mode === "navigate") maybeSyncOnNavigation(event);
