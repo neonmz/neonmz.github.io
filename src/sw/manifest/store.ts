@@ -103,6 +103,8 @@ function normalizeBucket(raw: unknown): Manifest {
 					? pragmas.group
 					: null;
 			if (!pragmas.noprefetch) pragmas.group = null;
+			pragmas.groupTrigger =
+				!!pragmas.groupTrigger && typeof pragmas.group === "string";
 			out[k] = { hash: String(e.hash || ""), pragmas };
 		}
 	}

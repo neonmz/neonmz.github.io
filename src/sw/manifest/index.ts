@@ -451,7 +451,26 @@ export function prefetchGroup(group: string): Promise<string[]> {
 }
 
 /**
+ * 该组是否启用了「仅带标志成员触发」模式：
+ * 组内只要有一个成员带 grouptrigger 标志，就只允许带标志的成员触发整组补齐；
+ * 全组都没标志时保持默认行为（任意成员可触发）。
+ */
+function groupRequiresTriggerFlag(group: string): boolean {
+	const members = groupsNow().get(group);
+	if (!members) return false;
+	const m = getManifestMemory();
+	if (!m) return false;
+	for (const k of members) {
+		if (m[k]?.pragmas.groupTrigger) return true;
+	}
+	return false;
+}
+
+/**
  * 请求侧触发入口：带冷却的 fire-and-forget。
+ *
+ * `triggeredByFlag` 为本次请求条目的 grouptrigger 标志：若该组启用了
+ * 标志触发模式（组内存在带标志的成员），未带标志的成员请求不触发整组补齐。
  *
  * `waitUntil` 由调用方传入（FetchEvent.waitUntil），用于延长 SW 生命周期，
  * 保证后台补齐不会被「响应返回后进程被回收」打断；它不参与响应等待。
@@ -459,8 +478,11 @@ export function prefetchGroup(group: string): Promise<string[]> {
 export function triggerGroupPrefetch(
 	group: string | null | undefined,
 	waitUntil?: (p: Promise<unknown>) => void,
+	triggeredByFlag = false,
 ): void {
 	if (!prefs.groupPrefetch || !group) return;
+	// 组内存在带标志成员时，只有带标志的成员能触发整组补齐
+	if (!triggeredByFlag && groupRequiresTriggerFlag(group)) return;
 	const now = Date.now();
 	const last = groupLastTrigger.get(group) || 0;
 	if (now - last < GROUP_PREFETCH_COOLDOWN_MS) return;

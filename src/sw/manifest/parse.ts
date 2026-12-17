@@ -5,7 +5,8 @@
  * 行格式：  <file> <hash>[,<pragma>[,<pragma>...]]
  *   - 分隔符取【最后一个】空白串，因此文件名可以包含空格
  *   - hash 之后以逗号分隔的是 pragma（为未来扩展预留）
- *   已实现：nocache / permanent / ttl=<秒> / status=<码> / noprefetch / group=<名>
+ *   已实现：nocache / permanent / ttl=<秒> / status=<码> / noprefetch /
+ *           group=<名> / grouptrigger（别名 group-trigger）
  *   - group 仅对 noprefetch 条目生效：组内任一项被请求后，后台补齐其余成员
  *   - `#` 开头的行与空行是注释，不产生条目
  * ========================================================================== */
@@ -20,6 +21,7 @@ export const EMPTY_PRAGMAS: Pragmas = {
 	ttl: null,
 	status: null,
 	group: null,
+	groupTrigger: false,
 };
 
 /** 行 → [file, hashAndPragmas]；分隔符是最后一个空白串，故文件名可含空格 */
@@ -58,6 +60,12 @@ function parsePragmas(parts: string[]): Pragmas {
 				// 组名不含逗号（逗号是 pragma 分隔符）；空值视同未指定
 				if (val) p.group = val;
 				break;
+			case "grouptrigger":
+			case "group-trigger":
+				// 组触发标志：只有带此标志的成员才触发整组补齐（组内存在任一
+				// 带标志成员时生效；全组都没标则仍是任意成员可触发）
+				p.groupTrigger = true;
+				break;
 			default:
 				// 未知 pragma：忽略，保证未来向前兼容
 				break;
@@ -66,6 +74,8 @@ function parsePragmas(parts: string[]): Pragmas {
 	// group 只对 noprefetch 条目生效 —— 普通条目本就随 install 全量预下载，
 	// 再挂一个 group 只会造成语义歧义，这里统一丢弃。
 	if (!p.noprefetch) p.group = null;
+	// grouptrigger 依附于 group 存在，没有 group 时无意义
+	if (!p.group) p.groupTrigger = false;
 	return p;
 }
 
@@ -113,8 +123,10 @@ export function serializeManifest(m: Manifest): string {
 		if (e.pragmas.ttl != null) bits.push(`ttl=${e.pragmas.ttl}`);
 		if (e.pragmas.status != null) bits.push(`status=${e.pragmas.status}`);
 		// group 只对 noprefetch 条目有意义，序列化时同样只在 noprefetch 下输出
-		if (e.pragmas.group && e.pragmas.noprefetch)
+		if (e.pragmas.group && e.pragmas.noprefetch) {
 			bits.push(`group=${e.pragmas.group}`);
+			if (e.pragmas.groupTrigger) bits.push("grouptrigger");
+		}
 		lines.push(`${k} ${bits.join(",")}`);
 	}
 	return lines.join("\n");

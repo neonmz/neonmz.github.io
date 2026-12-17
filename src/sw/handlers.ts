@@ -121,7 +121,11 @@ export async function handleSameOrigin(
 	 */
 	const kickGroup = (): void => {
 		if (entry?.pragmas.group)
-			triggerGroupPrefetch(entry.pragmas.group, ctx.waitUntil);
+			triggerGroupPrefetch(
+				entry.pragmas.group,
+				ctx.waitUntil,
+				entry.pragmas.groupTrigger,
+			);
 	};
 
 	const done = (res: Response, from: From): Response => {

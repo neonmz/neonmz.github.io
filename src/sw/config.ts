@@ -51,6 +51,15 @@ export interface Pragmas {
 	 * 其余图片自动预热；因为标了 noprefetch，它们不会在 install 阶段被预下载。
 	 */
 	group: string | null;
+	/**
+	 * 组触发标志（清单里 `grouptrigger` / `group-trigger` pragma，仅对带 group 的条目有效）。
+	 *
+	 * 语义：只要同组内有任意成员带此标志，组内【未带标志】的成员被请求时
+	 * 不会触发整组补齐，只有带标志的成员才是触发入口；若全组都没有成员
+	 * 带此标志，则保持默认行为（任意成员请求都触发整组补齐）。
+	 * 典型用途：同组里只有入口图 / 首屏资源应触发预取，其余图片被动等待补齐。
+	 */
+	groupTrigger: boolean;
 }
 
 export interface ManifestEntry {

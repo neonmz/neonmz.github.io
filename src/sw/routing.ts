@@ -419,7 +419,11 @@ export async function serveLangPage(
 		out = applyPragmaStatus(out, r.entry.pragmas.status);
 	// 语言版本劫持同样算「该条目被请求」：组内其余成员交给后台补齐
 	if (r.entry?.pragmas.group)
-		triggerGroupPrefetch(r.entry.pragmas.group, ctx.waitUntil);
+		triggerGroupPrefetch(
+			r.entry.pragmas.group,
+			ctx.waitUntil,
+			r.entry.pragmas.groupTrigger,
+		);
 	const ms = Date.now() - t0;
 	mark("i18n", ms, url.href, "document");
 
