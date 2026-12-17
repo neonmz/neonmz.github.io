@@ -32,12 +32,14 @@ const WASM_URL = wasmUrl;
 let nodeWasmPath: string | null = null;
 
 const getWasmInstance: Instantiator = async (info) => {
-	// 浏览器上没有 process，用 typeof 探测；该分支只会在构建期渲染时执行
-	const isNode =
-		typeof process !== "undefined" && process.versions?.node != null;
-	if (isNode) {
+	// Vite/Astro 会在构建期把 import.meta.env.SSR 替换成常量：
+	// SSR 构建保留磁盘读取分支；客户端构建整段消除，前端产物里不会
+	// 出现 node:fs/promises 的 import。
+	if (import.meta.env.SSR) {
 		nodeWasmPath ??= new URL(import.meta.resolve("shiki/onig.wasm")).pathname;
-		const { readFile } = await import("node:fs/promises");
+		// @vite-ignore 让 Vite 的 import 分析阶段也跳过这个 Node-only 动态导入，
+		// 避免 externalize 告警（该分支在客户端构建中已不存在）
+		const { readFile } = await import(/* @vite-ignore */ "node:fs/promises");
 		// Buffer 是 ArrayBufferView，可直接作为 WebAssembly.instantiate 的字节源
 		const bytes = await readFile(nodeWasmPath);
 		return WebAssembly.instantiate(bytes, info).then((w) => w.instance.exports);
