@@ -211,7 +211,8 @@ export const MANIFEST_SCOPE_TRIGGER_COOLDOWN_MS: number = 30 * 1000;
 export function normalizeManifestSpecs(list: ManifestConfig): ManifestSpec[] {
 	const specs: ManifestSpec[] = list.map((item) => {
 		const raw = typeof item === "string" ? { url: item } : item;
-		const primary = raw.primary === true;
+		// 字符串写法表示主清单；对象需显式 primary: true
+		const primary = typeof item === "string" ? true : raw.primary === true;
 		const update = raw.update || (primary ? "always" : "periodic");
 		const interval =
 			typeof raw.interval === "number" && raw.interval > 0

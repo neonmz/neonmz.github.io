@@ -129,19 +129,44 @@ sw.addEventListener("install", (event) => {
 /* ============================ activate ============================ */
 
 sw.addEventListener("activate", (event) => {
+	// 激活阶段只做必须同步完成的事；后台同步 / 补齐 / 预热全部放到激活结束之后。
+	// 否则 activate 的 waitUntil 会被整站后台下载拖住，SW 长时间停在 activating，
+	// 浏览器会把新的导航请求（hard nav / reload）排队到激活完成才派发 fetch 事件
+	// —— 表现为 soft nav 正常，但刷新 / 地址栏跳转一直卡到后台下载结束。
 	event.waitUntil(
 		(async () => {
 			await cleanupOldCaches();
 			if (CLAIM_ON_ACTIVATE) await sw.clients.claim();
 			await ensurePrefs();
-			if (prefs.backgroundSync) await sync({ mode: "background" });
-			if (prefs.prefetchOnInstall && PRECACHE_FILL_MISSING_ON_ACTIVATE)
-				await fillMissing();
-			await prefetchErrorPages(currentLang());
 			await ensureHeaderRules();
-			await warmMemory();
 		})(),
 	);
+
+	void (async () => {
+		// 等偏好从 meta 缓存读回后再判断，避免读到默认值
+		await ensurePrefs();
+		try {
+			if (prefs.backgroundSync) await sync({ mode: "background" });
+		} catch {
+			/* noop */
+		}
+		try {
+			if (prefs.prefetchOnInstall && PRECACHE_FILL_MISSING_ON_ACTIVATE)
+				await fillMissing();
+		} catch {
+			/* noop */
+		}
+		try {
+			await prefetchErrorPages(currentLang());
+		} catch {
+			/* noop */
+		}
+		try {
+			await warmMemory();
+		} catch {
+			/* noop */
+		}
+	})();
 });
 
 /* ============================ fetch ============================ */
