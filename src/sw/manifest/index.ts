@@ -1,12 +1,9 @@
 /// <reference lib="webworker" />
 /* ==========================================================================
- * manifest.ts —— /_hash 清单：严格解析、pragma、diff、增量更新、多清单调度
+ * manifest/index.ts —— 清单模块门面：查询、下载、group 预取、scope 刷新、同步
  *
- * 行格式：  <file> <hash>[,<pragma>[,<pragma>...]]
- *   - 分隔符取【最后一个】空白串，因此文件名可以包含空格
- *   - hash 之后以逗号分隔的是 pragma（为未来扩展预留）
- *   已实现：nocache / permanent / ttl=<秒> / status=<码> / noprefetch / group=<名>
- *   - group 仅对 noprefetch 条目生效：组内任一项被请求后，后台补齐其余成员
+ * 行格式与多清单语义见 ./parse.ts；分桶存储与记账见 ./store.ts；
+ * 旧资源宽限期见 ./graveyard.ts。
  *
  * 多清单模式（config.MANIFEST_URLS）：
  *   每项可为字符串（= 主清单，scope "/"）或
@@ -17,17 +14,18 @@
  *       periodic   —— 距上次拉取超过 interval 后随同步拉
  *       on-request —— scope 被请求且 ttl 超时 → 后台拉（不随 sync）
  *       on-primary —— 主清单发生更新且 ttl 超时 → 随同步拉
+ *   - 容器托管：清单文件被其它清单以真实 hash 登记 → 自身 update 配置失效，
+ *     刷新由容器清单的 hash 变化驱动（重拉本体 + 内部更新检查）
  *   - 合并语义：按数组顺序合并各清单的条目桶，后者覆盖前者同名 key；
  *     每份清单的条目独立存储（bucket），刷新互不干扰。
  *   - manifestOnly 的 404 判定按 scope 独立：覆盖某路径的清单没全部下载过
  *     → 该路径放行回源（相当于 excludePath），已就绪的 scope 不受影响。
  * ========================================================================== */
 
-import type { Manifest, ManifestEntry, ManifestSpec, Pragmas } from "./config";
+import type { Manifest, ManifestEntry, ManifestSpec } from "../config";
 import {
 	GROUP_PREFETCH_COOLDOWN_MS,
 	GROUP_PREFETCH_PRIORITY,
-	MANIFEST_KEY,
 	MANIFEST_ONLY_INDEX_FILES,
 	MANIFEST_ONLY_RESOLVE_DIRECTORY_INDEX,
 	MANIFEST_ONLY_TRY_HTML_EXTENSION,
@@ -45,26 +43,20 @@ import {
 	PRECACHE_WARM_PATHS,
 	pOf,
 	QUEUE_TIMEOUT_MS,
-	REMOVED_KEY,
-	REMOVED_TTL_MS,
-} from "./config";
+} from "../config";
 import {
 	absUrl,
 	broadcast,
-	canonicalUrl,
 	getCache,
 	manifestKeyOf,
 	manifestPathOf,
 	memDel,
 	memGet,
 	memSet,
-	metaGetJSON,
-	metaPutJSON,
 	ORIGIN,
 	safeHeaders,
-	sw,
 	yieldTick,
-} from "./core";
+} from "../core";
 import {
 	cacheModeFor,
 	fetchWithTimeout,
@@ -72,312 +64,45 @@ import {
 	markNetFail,
 	markNetOk,
 	scheduler,
-} from "./net";
-import { prefs } from "./prefs";
+} from "../net";
+import { prefs } from "../prefs";
+import { deferRemoval, purgeRemoved } from "./graveyard";
+import { parseManifest } from "./parse";
+import {
+	bucketIdOf,
+	clearSatisfied,
+	containerHashOf,
+	delegatedSpecIds,
+	fetchAllSpecBuckets,
+	fetchManifestText,
+	getManifestMemory,
+	getSourceSet,
+	isSatisfied,
+	loadStoredManifest,
+	loadStoredSet,
+	mergeBuckets,
+	noteSatisfied,
+	onManifestChange,
+	type SourceSet,
+	saveSet,
+} from "./store";
 
-export const EMPTY_PRAGMAS: Pragmas = {
-	nocache: false,
-	noprefetch: false,
-	permanent: false,
-	ttl: null,
-	status: null,
-	group: null,
-};
+/* ---------------- 门面 re-export：消费方 import 路径保持不变 ---------------- */
 
-/* ============================ 解析 ============================ */
-
-/** 行 → [file, hashAndPragmas]；分隔符是最后一个空白串，故文件名可含空格 */
-const LINE_RE = /^(.*\S)\s+(\S+)$/;
-
-function parsePragmas(parts: string[]): Pragmas {
-	const p: Pragmas = { ...EMPTY_PRAGMAS };
-	for (let i = 1; i < parts.length; i++) {
-		const raw = parts[i].trim();
-		if (!raw) continue;
-		const eq = raw.indexOf("=");
-		const key = (eq < 0 ? raw : raw.slice(0, eq)).trim().toLowerCase();
-		const val = eq < 0 ? "" : raw.slice(eq + 1).trim();
-		switch (key) {
-			case "nocache":
-				p.nocache = true;
-				break;
-			case "noprefetch":
-			case "no-prefetch":
-				p.noprefetch = true;
-				break;
-			case "permanent":
-				p.permanent = true;
-				break;
-			case "ttl": {
-				const n = Number(val);
-				if (Number.isFinite(n) && n > 0) p.ttl = n;
-				break;
-			}
-			case "status": {
-				const n = Number(val);
-				if (Number.isInteger(n) && n >= 100 && n <= 599) p.status = n;
-				break;
-			}
-			case "group":
-				// 组名不含逗号（逗号是 pragma 分隔符）；空值视同未指定
-				if (val) p.group = val;
-				break;
-			default:
-				// 未知 pragma：忽略，保证未来向前兼容
-				break;
-		}
-	}
-	// group 只对 noprefetch 条目生效 —— 普通条目本就随 install 全量预下载，
-	// 再挂一个 group 只会造成语义歧义，这里统一丢弃。
-	if (!p.noprefetch) p.group = null;
-	return p;
-}
-
-/**
- * 严格按 "<file> <hash>[,pragma...]" 解析。
- * file 会经 canonicalUrl 做正确的 URL 转义，防止与请求 URL 对不上（mismatch）。
- */
-export function parseManifest(text: string): Manifest {
-	const out: Manifest = Object.create(null);
-	for (const rawLine of String(text).split("\n")) {
-		const line = rawLine.trim();
-		if (!line || line.startsWith("#")) continue;
-		const m = LINE_RE.exec(line);
-		if (!m) continue;
-		const file = m[1];
-		const rest = m[2];
-		const parts = rest.split(",");
-		const hash = parts[0].trim();
-		if (!hash) continue;
-		// 关键：两侧用同一套归一化，消除「字面空格 vs %20」「%2f vs %2F」
-		const key = manifestPathOf(canonicalUrl(file, sw.location.href));
-		out[key] = { hash, pragmas: parsePragmas(parts) };
-	}
-	return out;
-}
-
-/** 反向序列化（用于写回 / 调试） */
-export function serializeManifest(m: Manifest): string {
-	const lines: string[] = [];
-	for (const k of Object.keys(m)) {
-		const e = m[k];
-		const bits = [e.hash];
-		if (e.pragmas.nocache) bits.push("nocache");
-		if (e.pragmas.noprefetch) bits.push("noprefetch");
-		if (e.pragmas.permanent) bits.push("permanent");
-		if (e.pragmas.ttl != null) bits.push(`ttl=${e.pragmas.ttl}`);
-		if (e.pragmas.status != null) bits.push(`status=${e.pragmas.status}`);
-		// group 只对 noprefetch 条目有意义，序列化时同样只在 noprefetch 下输出
-		if (e.pragmas.group && e.pragmas.noprefetch)
-			bits.push(`group=${e.pragmas.group}`);
-		lines.push(`${k} ${bits.join(",")}`);
-	}
-	return lines.join("\n");
-}
-
-/* ============================ 拉取 / 存储 ============================ */
-
-/** 拉取单份清单的原文；非 2xx 直接抛错（由调用方决定失败范围） */
-async function fetchManifestText(url: string): Promise<string> {
-	const res = await fetch(url, {
-		cache: cacheModeFor("manifest"),
-		credentials: "same-origin",
-		mode: "cors",
-	});
-	if (!res.ok) throw new Error(`manifest ${url} ${res.status}`);
-	return res.text();
-}
-
-/* ---------- 多清单：条目按来源分桶存储，合并视图供查询 ---------- */
-
-/** spec.url → 绝对 URL（桶 id） */
-function bucketIdOf(spec: ManifestSpec): string {
-	return new URL(spec.url, sw.location.href).href;
-}
-/** 旧版整体清单（v1 升级残留）的桶 id：合并时排最前，spec 桶覆盖之 */
-const LEGACY_BUCKET = "__legacy__";
-
-/** 每份清单一个桶 + 各自的「上次成功拉取」时间戳（update 调度依据） */
-interface SourceSet {
-	buckets: Record<string, Manifest>;
-	stamps: Record<string, number>;
-}
-
-const emptyManifest = (): Manifest => Object.create(null) as Manifest;
-
-/** v2 桶内的旧条目兼容（value 直接是 hash 字符串等） */
-function normalizeBucket(raw: unknown): Manifest {
-	const out = emptyManifest();
-	if (!raw || typeof raw !== "object") return out;
-	for (const k of Object.keys(raw as Record<string, unknown>)) {
-		const v = (raw as Record<string, unknown>)[k];
-		if (typeof v === "string")
-			out[k] = { hash: v, pragmas: { ...EMPTY_PRAGMAS } };
-		else if (v && typeof v === "object") {
-			const e = v as Partial<ManifestEntry>;
-			const pragmas = Object.assign(
-				{ ...EMPTY_PRAGMAS },
-				e.pragmas || {},
-			) as Pragmas;
-			// 旧清单没有 group 字段；且 group 只在 noprefetch 条目上成立
-			pragmas.group =
-				typeof pragmas.group === "string" && pragmas.group
-					? pragmas.group
-					: null;
-			if (!pragmas.noprefetch) pragmas.group = null;
-			out[k] = { hash: String(e.hash || ""), pragmas };
-		}
-	}
-	return out;
-}
-
-/** 按配置顺序合并全部桶（后者覆盖前者同名 key），产出查询用的扁平视图 */
-function mergeBuckets(set: SourceSet): Manifest {
-	const merged = emptyManifest();
-	const legacy = set.buckets[LEGACY_BUCKET];
-	if (legacy) Object.assign(merged, legacy);
-	for (const spec of MANIFEST_SPECS) {
-		const b = set.buckets[bucketIdOf(spec)];
-		if (b) Object.assign(merged, b);
-	}
-	// 配置里已移除的清单：桶不再参与合并，其条目自然从视图中消失
-	return merged;
-}
-
-/**
- * 并发拉取全部清单并分桶（bootstrap 用，all-or-nothing：任一失败整体失败）。
- */
-async function fetchAllSpecBuckets(): Promise<Record<string, Manifest>> {
-	const ids = MANIFEST_SPECS.map(bucketIdOf);
-	const texts = await Promise.all(ids.map(fetchManifestText));
-	const buckets: Record<string, Manifest> = Object.create(null);
-	MANIFEST_SPECS.forEach((_spec, i) => {
-		buckets[ids[i]] = parseManifest(texts[i]);
-	});
-	return buckets;
-}
-
-/**
- * 拉取并合并全部清单（config.MANIFEST_URLS）。all-or-nothing。
- * 仅供 bootstrap / 兼容用途；常规同步走 doSync 的按需调度。
- */
-export async function fetchRemoteManifest(): Promise<Manifest> {
-	const buckets = await fetchAllSpecBuckets();
-	const merged = emptyManifest();
-	for (const spec of MANIFEST_SPECS)
-		Object.assign(merged, buckets[bucketIdOf(spec)]);
-	markNetOk(ORIGIN); // 清单拉取成功 = 本源可达
-	return merged;
-}
-
-let manifestMemory: Manifest | null = null;
-let sourceSet: SourceSet | null = null;
-let sourceSetLoading: Promise<SourceSet> | null = null;
-
-/** 读入分桶清单（v2）；v1 整体清单挂到 legacy 桶，行为向后兼容 */
-async function loadStoredSet(): Promise<SourceSet> {
-	if (sourceSet) return sourceSet;
-	if (!sourceSetLoading) {
-		sourceSetLoading = (async () => {
-			const raw = await metaGetJSON<
-				| (SourceSet & { v?: number })
-				| Record<string, ManifestEntry>
-				| Record<string, string>
-			>(MANIFEST_KEY);
-			const set: SourceSet = {
-				buckets: Object.create(null),
-				stamps: Object.create(null),
-			};
-			const v2 = raw as SourceSet & { v?: number };
-			if (
-				raw &&
-				typeof raw === "object" &&
-				v2.buckets &&
-				typeof v2.buckets === "object"
-			) {
-				for (const bid of Object.keys(v2.buckets))
-					set.buckets[bid] = normalizeBucket(v2.buckets[bid]);
-				if (v2.stamps && typeof v2.stamps === "object")
-					Object.assign(set.stamps, v2.stamps);
-			} else if (raw && Object.keys(raw).length) {
-				// v1：无法拆分来源，整体挂 legacy 桶；spec 桶刷新后会覆盖同名条目
-				set.buckets[LEGACY_BUCKET] = normalizeBucket(raw);
-			}
-			sourceSet = set;
-			manifestMemory = mergeBuckets(set);
-			return set;
-		})().finally(() => {
-			sourceSetLoading = null;
-		});
-	}
-	return sourceSetLoading;
-}
-
-export async function loadStoredManifest(): Promise<Manifest> {
-	await loadStoredSet();
-	return manifestMemory as Manifest;
-}
-
-/** 清单保存时间戳：晚于它的「已下载记录」才有效 */
-let manifestStamp = 0;
-/** group 名 → 组内清单 key 列表（懒建，清单变化即作废） */
-let groupIndex: Map<string, string[]> | null = null;
-const manifestListeners: Array<() => void> = [];
-
-export function onManifestChange(fn: () => void): void {
-	manifestListeners.push(fn);
-}
-
-/** 保存分桶清单：重建合并视图、通知监听者、作废分组索引 */
-async function saveSet(set: SourceSet): Promise<void> {
-	sourceSet = set;
-	manifestMemory = mergeBuckets(set);
-	manifestStamp = Date.now();
-	groupIndex = null; // 清单变了，分组索引作废
-	await metaPutJSON(MANIFEST_KEY, {
-		v: 2,
-		buckets: set.buckets,
-		stamps: set.stamps,
-	});
-	for (const fn of manifestListeners) {
-		try {
-			fn();
-		} catch {
-			/* noop */
-		}
-	}
-}
-
-/* ============================ 「已下载」记账（第 5 点） ============================ */
-/**
- * 前台请求未命中缓存、走网络拿到响应后，若该 URL 已在清单里，就把它当作已缓存：
- * 写入缓存 + 记账，后续 prefetch 不再二次下载。
- */
-const satisfied = new Map<string, number>();
-
-export function noteSatisfied(manifestKey: string): void {
-	satisfied.set(manifestKey, Date.now());
-}
-
-export function clearSatisfied(keys: string[]): void {
-	for (const k of keys) satisfied.delete(k);
-}
-
-export function isSatisfied(manifestKey: string): boolean {
-	const t = satisfied.get(manifestKey);
-	return typeof t === "number" && t >= manifestStamp;
-}
-
-// 清单更新后旧的记账失效
-onManifestChange(() => {
-	for (const [k, t] of satisfied) if (t < manifestStamp) satisfied.delete(k);
-});
+export { isDeferredRemoved } from "./graveyard";
+export { EMPTY_PRAGMAS, parseManifest, serializeManifest } from "./parse";
+export {
+	clearSatisfied,
+	loadStoredManifest,
+	noteSatisfied,
+	onManifestChange,
+} from "./store";
 
 /* ============================ 查询 ============================ */
 
 let ensuring: Promise<Manifest> | null = null;
 
-/** 清单未就位时（SW 刚装上就被用来处理 404）补拉一次（全部清单，all-or-nothing） */
+/** 清单未就位时（SW 刚装上就被用来处理 404）补拉一次（全部清单，逐份容错） */
 export async function ensureManifest(): Promise<Manifest> {
 	const m = await loadStoredManifest();
 	if (Object.keys(m).length) return m;
@@ -394,7 +119,7 @@ export async function ensureManifest(): Promise<Manifest> {
 			const now = Date.now();
 			for (const bid of Object.keys(buckets)) set.stamps[bid] = now;
 			await saveSet(set);
-			return manifestMemory as Manifest;
+			return getManifestMemory() as Manifest;
 		} catch {
 			markNetFail(ORIGIN);
 			return loadStoredManifest();
@@ -419,7 +144,7 @@ export async function ensureManifestNonBlocking(): Promise<Manifest> {
 
 /** 清单是否已就位（failOpen 透传窗口的判定） */
 export function isManifestReady(): boolean {
-	const m = manifestMemory;
+	const m = getManifestMemory();
 	return !!m && Object.keys(m).length > 0;
 }
 
@@ -506,7 +231,7 @@ export async function manifestLookup(key: string): Promise<LookupResult> {
 
 /** 按清单 key 查条目（同步版本，要求清单已在内存） */
 export function entryFor(key: string): ManifestEntry | null {
-	const m = manifestMemory;
+	const m = getManifestMemory();
 	if (!m) return null;
 	if (Object.hasOwn(m, key)) return m[key];
 	return null;
@@ -608,11 +333,19 @@ export async function downloadIntoCache(
  *   3) 同一组有冷却窗口 + 并发去重，连续请求不会反复重扫清单。
  */
 
+/** group 名 → 组内清单 key 列表（懒建，清单变化即作废） */
+let groupIndex: Map<string, string[]> | null = null;
+
+// 清单变化后作废分组索引（store.saveSet 通知监听者）
+onManifestChange(() => {
+	groupIndex = null;
+});
+
 /** 懒建 group 索引；清单未加载时不缓存空结果 */
 function groupsNow(): Map<string, string[]> {
 	if (groupIndex) return groupIndex;
 	const idx = new Map<string, string[]>();
-	const m = manifestMemory;
+	const m = getManifestMemory();
 	if (!m) return idx; // 清单还没就位：返回空表，但不落缓存
 	for (const k of Object.keys(m)) {
 		const g = m[k].pragmas.group;
@@ -752,10 +485,14 @@ export function triggerScopeRefresh(
 		(s) => s.update === "on-request" && scopeMatches(s.scope, key),
 	);
 	if (!spec) return;
+	// 被容器清单以真实 hash 托管的清单：自身更新机制整体失效，
+	// 刷新由容器清单的 hash 变化驱动（见 doSync 的 delegatedRefresh）
+	const set = getSourceSet();
+	if (set && containerHashOf(set.buckets, spec)) return;
 	const bid = bucketIdOf(spec);
 	const now = Date.now();
 	// ttl 超时才刷新；从未拉过的桶不在这里拉（sync bootstrap 负责，避免离线时白拉）
-	const stamp = sourceSet?.stamps[bid] || 0;
+	const stamp = set?.stamps[bid] || 0;
 	if (!stamp || now - stamp < spec.ttl) return;
 	if (!isReachable(ORIGIN)) return;
 	// 触发冷却 + 并发去重
@@ -808,15 +545,18 @@ export function sync(options: { mode?: string } = {}): Promise<unknown> {
 /**
  * 判定本次同步要拉取的「非主清单」集合。
  * 主清单永远参与（all-or-nothing），不在此列。
+ * 容器托管的清单（delegated）被跳过：它们的刷新由容器清单 hash 变化驱动。
  */
 function dueSecondarySpecs(
 	set: SourceSet,
 	now: number,
 	primaryChanged: boolean,
+	delegated: Set<string>,
 ): ManifestSpec[] {
 	return MANIFEST_SPECS.filter((spec) => {
 		if (spec.primary) return false;
 		const bid = bucketIdOf(spec);
+		if (delegated.has(bid)) return false;
 		// 桶缺失 = 从未拉过（首次安装 / 新增清单）→ 无论何种模式都必须拉，
 		// 否则 manifestOnly 会把该 scope 下的路径全部判成 404。
 		if (!Object.hasOwn(set.buckets, bid)) return true;
@@ -846,7 +586,7 @@ export async function doSync({
 	removed: string[];
 }> {
 	const set = await loadStoredSet();
-	const local = manifestMemory as Manifest;
+	const local = getManifestMemory() as Manifest;
 	const now = Date.now();
 
 	/**
@@ -889,7 +629,23 @@ export async function doSync({
 
 	/* ---- 第二阶段：按各自 update 模式选定并拉取非主清单（互相独立，
 	 *      单份失败只保留自己的旧桶，不阻塞主清单更新） ---- */
-	const dueSpecs = dueSecondarySpecs(set, now, primaryChanged);
+	// 容器托管判定基于「旧桶 + 新主清单桶」（容器通常是主清单）：
+	// 被以真实 hash 登记的清单忽略自身 update 配置，走容器驱动刷新
+	const mergedNow: Record<string, Manifest> = {
+		...set.buckets,
+		...primaryBuckets,
+	};
+	const delegatedIds = delegatedSpecIds(mergedNow);
+	const delegatedRefresh = MANIFEST_SPECS.filter((spec) => {
+		const bid = bucketIdOf(spec);
+		if (!delegatedIds.has(bid)) return false;
+		// 容器里该清单文件的 hash 变化 / 首次托管 / 本地桶缺失 → 重拉本体
+		if (!Object.hasOwn(set.buckets, bid)) return true;
+		return (
+			containerHashOf(mergedNow, spec) !== containerHashOf(set.buckets, spec)
+		);
+	});
+	const dueSpecs = dueSecondarySpecs(set, now, primaryChanged, delegatedIds);
 	const fetched = await Promise.all(
 		dueSpecs.map(async (spec) => {
 			const bid = bucketIdOf(spec);
@@ -901,6 +657,11 @@ export async function doSync({
 				return null;
 			}
 		}),
+	);
+	// 容器驱动的清单更新：重拉清单本体并做内部更新检查（内部 diff 出的条目
+	// 会立即下载并记账，主流程随后的合并 diff 不会重复下载它们）
+	await Promise.all(
+		delegatedRefresh.map((spec) => refreshSpecBucket(spec).catch(() => false)),
 	);
 
 	/* ---- 第三阶段：装配新桶集合，产出合并视图 ---- */
@@ -940,9 +701,8 @@ export async function doSync({
 	const bustKeys = new Set(hashChanged);
 	const removed = Object.keys(local).filter((k) => !(k in remote));
 
-	// 旧资源不立即删除：还在缓存的旧 HTML 引用着它们，立刻删会让旧页面变成
-	// 「HTML 还在、JS/CSS 全 404」的死页 —— 页面 JS 一死就没人再触发 sync，
-	// 更新彻底停摆（死亡螺旋）。先进宽限期名单，到期后的下一次 sync 再真正删除。
+	// 旧资源不立即删除：见 graveyard.ts 的说明。先进宽限期名单，
+	// 到期后的下一次 sync 再真正删除。
 	await purgeRemoved();
 	if (removed.length) await deferRemoval(removed);
 
@@ -1026,68 +786,7 @@ export async function doSync({
 	return { updated, removed };
 }
 
-/* ============================ 旧资源宽限期（graveyard） ============================ */
-
-interface GraveyardEntry {
-	url: string;
-	ts: number;
-}
-
-let graveyardCache: GraveyardEntry[] | null = null;
-
-async function loadGraveyard(): Promise<GraveyardEntry[]> {
-	if (graveyardCache) return graveyardCache;
-	const v = await metaGetJSON<GraveyardEntry[]>(REMOVED_KEY);
-	graveyardCache = Array.isArray(v) ? v : [];
-	return graveyardCache;
-}
-
-async function saveGraveyard(list: GraveyardEntry[]): Promise<void> {
-	graveyardCache = list;
-	await metaPutJSON(REMOVED_KEY, list);
-}
-
-/** 每次 sync 开头调用：把宽限期已到的旧资源真正删掉 */
-async function purgeRemoved(): Promise<void> {
-	const list = await loadGraveyard();
-	if (!list.length) return;
-	const now = Date.now();
-	const keep: GraveyardEntry[] = [];
-	const cache = await getCache();
-	let changed = false;
-	for (const e of list) {
-		if (now - e.ts >= REMOVED_TTL_MS) {
-			await cache.delete(e.url).catch(() => false);
-			memDel(e.url);
-			changed = true;
-		} else {
-			keep.push(e);
-		}
-	}
-	if (changed) await saveGraveyard(keep);
-}
-
-/** 新移除的条目进入宽限期 */
-async function deferRemoval(keys: string[]): Promise<void> {
-	const list = await loadGraveyard();
-	const known = new Set(list.map((e) => e.url));
-	const now = Date.now();
-	let changed = false;
-	for (const k of keys) {
-		const url = absUrl(k);
-		if (!known.has(url)) {
-			list.push({ url, ts: now });
-			changed = true;
-		}
-	}
-	if (changed) await saveGraveyard(list);
-}
-
-/** 该 key 是否处于宽限期（清单已不登记、但老 HTML 仍引用的旧资源） */
-export async function isDeferredRemoved(key: string): Promise<boolean> {
-	const list = await loadGraveyard();
-	return list.some((e) => e.url === absUrl(key));
-}
+/* ============================ 补漏 / 内存预热 ============================ */
 
 /** 只补漏：清单里有但缓存缺失的文件 */
 export async function fillMissing(): Promise<{ filled: string[] }> {
@@ -1105,8 +804,6 @@ export async function fillMissing(): Promise<{ filled: string[] }> {
 	const filled = await downloadIntoCache(missing.map(absUrl), P.IDLE);
 	return { filled };
 }
-
-/* ============================ 内存预热 ============================ */
 
 export async function warmMemory(): Promise<{ warmed: number; bytes: number }> {
 	if (!prefs.memoryCache || !MEMORY_WARM_ON_INSTALL)

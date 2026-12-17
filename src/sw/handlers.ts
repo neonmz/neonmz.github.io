@@ -41,6 +41,7 @@ import {
 } from "./core";
 import { getErrorPage } from "./lang";
 import {
+	entryForUrl,
 	isDeferredRemoved,
 	isManifestReady,
 	manifestLookup,
@@ -74,17 +75,11 @@ const lockedArticlePath =
 	/^\/(?:posts|locked)\/[a-f0-9]{16}(?:\/index\.html|\/|\.json)?$/;
 
 /**
- * /mct/ 下的清单由页面 fetch() 加载，destination=empty 默认只走内存不落盘。
- * 这里把 JSON 当静态资源处理：Cache First + 后台按 TTL 刷新。
+ * 无 hash 条目（外部资源，hash 写占位符）未写 ttl= 时的默认再校验间隔。
+ * 有 hash 的条目不做独立检查 —— 更新完全跟随清单（sync 按 hash diff 重下载）。
+ * （通用化自原 /mct/*.json 的固定 6h TTL 逻辑）
  */
-const MCT_JSON_TTL_MS = 6 * 60 * 60 * 1000;
-function isMctJson(url: URL): boolean {
-	return (
-		url.origin === ORIGIN &&
-		url.pathname.startsWith("/mct/") &&
-		url.pathname.endsWith(".json")
-	);
-}
+const HASHLESS_DEFAULT_TTL_SEC = 6 * 60 * 60;
 
 export async function handleSameOrigin(
 	ctx: FetchCtx,
@@ -101,7 +96,6 @@ export async function handleSameOrigin(
 		/text\/html/i.test(req.headers.get("accept") || "");
 	const dest = acceptHtml ? "document" : String(req.destination);
 	const isNavigation = req.mode === "navigate" || acceptHtml;
-	const mctJsonGet = req.method === "GET" && isMctJson(url);
 
 	/* ---------------- 清单键解析（更新生效的关键） ---------------- */
 	/**
@@ -174,10 +168,18 @@ export async function handleSameOrigin(
 	}
 
 	/* ---------------- 接口类：只白嫖内存，不落盘 ---------------- */
+	/**
+	 * 通用化的 dest=empty 清单条目处理（取代原 /mct/*.json 专用逻辑）：
+	 * 清单登记的 dest=empty GET 请求不走「只白嫖内存」通道，与其它清单资源
+	 * 一样落盘缓存。无 hash 条目（外部资源）按 TTL 独立再校验；有 hash 条目
+	 * 跟随清单更新（hash 变化 → sync 重下载），不做独立检查。
+	 */
+	const emptyDestEntry =
+		dest === "empty" && req.method === "GET" && entry != null;
 	const apiLike =
 		!acceptHtml &&
-		PASSTHROUGH_DESTINATIONS.indexOf(String(req.destination)) >= 0 &&
-		!mctJsonGet;
+		PASSTHROUGH_DESTINATIONS.indexOf(dest) >= 0 &&
+		!emptyDestEntry;
 	if (apiLike) {
 		const m = await cacheMatch(cache, url, req as ReqLike, dest, {
 			memoryOnly: true,
@@ -220,59 +222,41 @@ export async function handleSameOrigin(
 	if (hit.res) {
 		// 命中缓存同样算「该组被触发」：其余成员可能还没落盘
 		kickGroup();
-		// pragma ttl：过期后 stale-while-revalidate
-		if (entry && entry.pragmas.ttl != null && !entry.pragmas.permanent) {
-			const key = cacheKeyOf(cacheTarget, dest);
-			const ttl = entry.pragmas.ttl;
-			const expiry = await readTtl(key);
-			if (expiry && expiry < Date.now()) {
-				ctx.waitUntil(
-					(async () => {
-						try {
-							const fresh = await scheduledFetch(
-								cacheTarget.href,
-								P.IDLE,
-								{ cache: cacheModeFor("normal") },
-								QUEUE_TIMEOUT_MS,
-							);
-							if (fresh && (fresh.ok || fresh.type === "opaque")) {
-								await cache.put(key, fresh.clone());
-								await writeTtl(key, ttl * 1000);
-								memFeed(key, fresh, dest);
-								markNetOk();
+		// 独立 TTL 再校验（stale-while-revalidate）：
+		//   - 无 hash 条目（外部资源）：更新不经过清单，按 ttl 独立检查，
+		//     未写 ttl= 时用默认间隔
+		//   - 有 hash 条目：跟随清单更新，不做独立检查；仅当显式写了 ttl=
+		//     pragma 时保留原有的 SWR 语义
+		if (entry && !entry.pragmas.permanent) {
+			const ttl =
+				entry.hash === ""
+					? (entry.pragmas.ttl ?? HASHLESS_DEFAULT_TTL_SEC)
+					: entry.pragmas.ttl;
+			if (ttl != null) {
+				const key = cacheKeyOf(cacheTarget, dest);
+				const expiry = await readTtl(key);
+				if (expiry && expiry < Date.now()) {
+					ctx.waitUntil(
+						(async () => {
+							try {
+								const fresh = await scheduledFetch(
+									cacheTarget.href,
+									P.IDLE,
+									{ cache: cacheModeFor("normal") },
+									QUEUE_TIMEOUT_MS,
+								);
+								if (fresh && (fresh.ok || fresh.type === "opaque")) {
+									await cache.put(key, fresh.clone());
+									await writeTtl(key, ttl * 1000);
+									memFeed(key, fresh, dest);
+									markNetOk();
+								}
+							} catch {
+								/* 后台刷新失败无所谓 */
 							}
-						} catch {
-							/* 后台刷新失败无所谓 */
-						}
-					})(),
-				);
-			}
-		}
-		// /mct/ 清单：用旧清单秒回，过期后后台刷新，下次切换主题就能看到新列表
-		if (mctJsonGet) {
-			const key = cacheKeyOf(cacheTarget, dest);
-			const expiry = await readTtl(key);
-			if (!expiry || expiry < Date.now()) {
-				ctx.waitUntil(
-					(async () => {
-						try {
-							const fresh = await scheduledFetch(
-								cacheTarget.href,
-								P.IDLE,
-								{ cache: "no-cache" },
-								QUEUE_TIMEOUT_MS,
-							);
-							if (fresh.ok) {
-								await cache.put(key, fresh.clone());
-								await writeTtl(key, MCT_JSON_TTL_MS);
-								memFeed(key, fresh, dest);
-								markNetOk();
-							}
-						} catch {
-							/* 刷新失败就用刚返回的旧清单 */
-						}
-					})(),
-				);
+						})(),
+					);
+				}
 			}
 		}
 		if (entry && entry.pragmas.status != null) {
@@ -330,8 +314,12 @@ export async function handleSameOrigin(
 		if (!entry.pragmas.nocache && res.ok && res.type === "basic") {
 			await cache.put(key, res.clone()).catch(() => undefined);
 			memFeed(key, res, dest);
-			if (entry.pragmas.ttl != null)
-				await writeTtl(key, entry.pragmas.ttl * 1000);
+			// 无 hash 条目：从现在起按 ttl（默认间隔）计时，用于独立再校验
+			const ttl =
+				entry.hash === ""
+					? (entry.pragmas.ttl ?? HASHLESS_DEFAULT_TTL_SEC)
+					: entry.pragmas.ttl;
+			if (ttl != null) await writeTtl(key, ttl * 1000);
 		}
 		if (lookup.key) noteSatisfied(lookup.key);
 		kickGroup();
@@ -345,17 +333,104 @@ export async function handleSameOrigin(
 		prefs.cacheOutsideManifest &&
 		res.ok &&
 		res.type === "basic" &&
-		(CACHEABLE_DESTINATIONS.has(dest) || mctJsonGet)
+		CACHEABLE_DESTINATIONS.has(dest)
 	) {
 		await cache.put(key, res.clone()).catch(() => undefined);
 		memFeed(key, res, dest);
-		if (mctJsonGet) await writeTtl(key, MCT_JSON_TTL_MS);
 	}
 	if (acceptHtml && res.ok && res.type === "basic") {
 		memFeed(cacheKeyOf(url, "document"), res, "document");
 	}
 
 	return done(res, "network");
+}
+
+/* ==================== 外部资源：清单登记的跨源请求按需缓存 ==================== */
+/**
+ * 外部清单（如 /hash/extern）里登记的跨源 URL，页面用 fetch() 请求
+ * （dest=empty，同 /mct/themes.json）：Cache First + 条目 ttl 后台再校验。
+ * 未登记的跨源请求原样放行（SW 里 fetch(req) ≈ 浏览器直连，行为不变）。
+ */
+export async function handleExternalFetch(
+	ctx: FetchCtx,
+	url: URL,
+	req: Request,
+): Promise<Response> {
+	const t0 = Date.now();
+	const href = url.href;
+	try {
+		const entry = await entryForUrl(manifestPathOf(href));
+		// 未登记 / 非 GET / nocache：不接管
+		if (!entry || req.method !== "GET" || entry.pragmas.nocache)
+			return fetch(req);
+
+		const cache = await getCache();
+		// 独立 TTL 再校验仅用于无 hash 条目（外部资源）；
+		// 有 hash 条目跟随清单更新（sync 按 hash diff 重下载），不做独立检查
+		const ttlMs =
+			entry.hash === ""
+				? (entry.pragmas.ttl ?? HASHLESS_DEFAULT_TTL_SEC) * 1000
+				: 0;
+
+		// 后台再校验：不阻塞当前响应，成功后覆盖缓存并续期
+		const revalidate = async (): Promise<void> => {
+			try {
+				const fresh = await scheduledFetch(
+					href,
+					P.IDLE,
+					{ cache: cacheModeFor("normal") },
+					QUEUE_TIMEOUT_MS,
+				);
+				if (fresh?.ok && fresh.type !== "opaque") {
+					await cache.put(href, fresh.clone()).catch(() => undefined);
+					if (ttlMs) await writeTtl(href, ttlMs);
+					markNetOk();
+				}
+			} catch {
+				/* 后台刷新失败就用刚返回的旧副本 */
+			}
+		};
+
+		const hit = await cache
+			.match(href, { ignoreVary: MATCH_IGNORE_VARY })
+			.catch(() => undefined);
+		if (hit) {
+			// 条目 ttl 过期 → stale-while-revalidate
+			if (ttlMs && !entry.pragmas.permanent) {
+				const expiry = await readTtl(href);
+				if (!expiry || expiry < Date.now()) ctx.waitUntil(revalidate());
+			}
+			const ms = Date.now() - t0;
+			mark("cache", ms, req.url, req.destination);
+			return hit;
+		}
+
+		const priority = priorityOf({ request: req, clientId: ctx.clientId });
+		const res = await scheduledFetch(
+			href,
+			priority,
+			{ cache: cacheModeFor("normal") },
+			queueTimeoutFor(priority),
+		);
+		markNetOk();
+		// 只缓存可读响应（cors/basic）；opaque 的 body 不可读，原样放行
+		if (res.ok && res.type !== "opaque") {
+			await cache.put(href, res.clone()).catch(() => undefined);
+			if (ttlMs) await writeTtl(href, ttlMs);
+		}
+		const ms = Date.now() - t0;
+		mark("network", ms, req.url, req.destination);
+		return res;
+	} catch {
+		markNetFail();
+		// 离线 / 网络失败：缓存里还有副本就用它，否则标准离线响应
+		const cache = await getCache();
+		const hit = await cache
+			.match(href, { ignoreVary: MATCH_IGNORE_VARY })
+			.catch(() => undefined);
+		if (hit) return hit;
+		return offlineResponse(req as ReqLike);
+	}
 }
 
 /* ==================== 「清单即全部」：未登记 → 直接 404 ==================== */

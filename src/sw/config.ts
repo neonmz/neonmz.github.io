@@ -171,6 +171,26 @@ export const MANIFEST_URLS: ManifestConfig = [
 		update: "on-primary",
 		ttl: 24 * 60 * 60 * 1000,
 	},
+	{
+		/**
+		 * 外部资源清单：登记跨源 URL（如 https://owo.imaegoo.com/owo.json）。
+		 * 条目 hash 写占位符（`0`、空串或 `,pragma` 开头均可），更新靠条目自身
+		 * ttl=<秒> pragma 的独立再校验（有 hash 的条目跟随清单，不做独立检查）。
+		 * 这些资源不参与预下载，由页面 fetch()（dest=empty）触发按需缓存。
+		 *
+		 * 若本清单文件被另一份清单以真实 hash 登记（public/ 下的文件会被
+		 * 构建流水线自动写进 /_hash），则本清单的 update 配置被忽略，
+		 * 刷新由容器清单的 hash 变化驱动（见 manifest.ts 容器托管）。
+		 *
+		 * scope 用 "https://"：只前缀匹配跨源 key，绝不影响同源 manifestOnly
+		 * 的就绪判定。
+		 */
+		url: "/hash/extern",
+		scope: "https://",
+		primary: false,
+		update: "periodic",
+		interval: 60 * 60 * 1000,
+	},
 ];
 
 /** 非主清单未指定 interval / ttl 时的默认值（ms） */
@@ -248,6 +268,16 @@ export const SYNC_INTERVAL_MS: number = 60 * 1000;
 
 /** 清单外同源静态资源是否按需缓存 */
 export const CACHE_OUTSIDE_MANIFEST = true;
+
+/* ------------------------------ 外部资源（跨源 dest=empty 请求按需缓存） ------------------------------ */
+
+/** 是否接管清单里登记的跨源请求（Cache First + 条目 ttl 后台再校验） */
+export const EXTERNAL_FETCH_ENABLED = true;
+/**
+ * 接管的跨源请求 destination。页面 JS 的 fetch()/XHR destination 是 "empty"
+ * （与 /mct/themes.json 的处理方式一致）；跨源图片走 opaque 通道，不在此列。
+ */
+export const EXTERNAL_FETCH_DESTINATIONS: string[] = ["empty"];
 
 /* ------------------------------ group 联动预取（清单 group= pragma） ------------------------------ */
 

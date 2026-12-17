@@ -1,0 +1,15 @@
+# 外部资源清单（跨源 URL 登记表）
+#
+# 行格式与 /_hash 一致：<url> <hash>[,<pragma>[,...]]
+#   - url 为绝对地址（跨源）；hash 用占位符 `0`（外部资源没有内容哈希，
+#     diff 永远不变，更新完全靠条目自身的 ttl 独立再校验）
+#   - ttl=<秒>：无 hash 条目的独立再校验间隔（未写时默认 6h）
+#   - 这些条目不参与 install/sync 预下载；页面 fetch()（dest=empty）请求时
+#     Cache First + 过期后后台再校验
+#
+# 本文件会被构建流水线自动登记进 /_hash（带真实 hash）：
+# 因此 SW 侧忽略下方 spec 的 update 配置，站点重新构建（本文件内容变化）
+# 即触发 SW 重读本清单并做内部更新检查。
+#
+# 示例：
+https://owo.imaegoo.com/owo.json 0,ttl=86400

@@ -13,6 +13,8 @@ import { LOCKED_RESOURCE_ROUTE } from "../utils/locked-asset-format";
 import {
 	CACHE_NAME,
 	CLAIM_ON_ACTIVATE,
+	EXTERNAL_FETCH_DESTINATIONS,
+	EXTERNAL_FETCH_ENABLED,
 	MANIFEST_ONLY_ENABLED,
 	META_CACHE_NAME,
 	OPAQUE_DESTINATIONS,
@@ -29,7 +31,11 @@ import {
 	perf,
 	sw,
 } from "./core";
-import { handleManifestMiss, handleSameOrigin } from "./handlers";
+import {
+	handleExternalFetch,
+	handleManifestMiss,
+	handleSameOrigin,
+} from "./handlers";
 import { ensureHeaderRules } from "./headers";
 import { currentLang, prefetchErrorPages } from "./lang";
 import { serveLockedAsset } from "./locked-assets";
@@ -214,6 +220,13 @@ sw.addEventListener("fetch", (event) => {
 			url,
 			priorityOf({ request: req, clientId: event.clientId }),
 		);
+	} else if (
+		EXTERNAL_FETCH_ENABLED &&
+		EXTERNAL_FETCH_DESTINATIONS.indexOf(dest) >= 0
+	) {
+		// 清单登记的跨源请求（页面 fetch()，dest=empty）：按需缓存；
+		// 未登记的原样放行（handler 内部 fetch(req) ≈ 浏览器直连）
+		p = handleExternalFetch(ctx, url, req);
 	} else {
 		return; // 其余跨域请求交给浏览器
 	}
