@@ -79,7 +79,7 @@ const className = Astro.props.class;
                     {translateTaxonomy("tag", tag, siteConfig.lang)}
                 </a>
             ))}
-            {!(tags && tags.length > 0) && <div class="transition text-50 text-sm font-medium">{i18n(I18nKey.noTags)}</div>}
+            {!(tags && tags.length > 0) && <div class="transition text-50 text-sm font-medium" data-i18n-key={I18nKey.noTags}>{i18n(I18nKey.noTags)}</div>}
         </div>
     </div>
 </div>
