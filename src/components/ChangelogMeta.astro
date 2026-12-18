@@ -1,20 +1,23 @@
 ---
 import I18nKey from "@i18n/i18nKey";
+import { translateTaxonomy } from "@i18n/taxonomy";
 import { i18n } from "@i18n/translation";
 import {
 	type ChangelogEntry,
+	changelogLangOf,
 	formatChangelogDate,
 	formatChangelogTime,
 	getChangelogTimestamp,
 } from "@utils/changelog";
 import { Icon } from "astro-icon/components";
+import { siteConfig } from "@/config";
 
 interface Props {
 	entry: ChangelogEntry;
 }
 
 const { entry } = Astro.props;
-const { version, type, pinned, date, time } = entry.data;
+const { version, type, pinned, date, time, category } = entry.data;
 
 function typeI18nKey(value: string | undefined): I18nKey | null {
 	switch (value) {
@@ -34,6 +37,8 @@ function typeI18nKey(value: string | undefined): I18nKey | null {
 }
 
 const versionText = version?.trim() ?? "";
+const categoryText = category?.trim() ?? "";
+const contentLang = changelogLangOf(entry) || siteConfig.lang;
 const typeKey = typeI18nKey(type);
 const dateText = formatChangelogDate(date);
 const timeText = formatChangelogTime(time);
@@ -49,6 +54,14 @@ const isoDateTime = new Date(getChangelogTimestamp(entry)).toISOString();
 				data-i18n-key={typeKey}
 			>
 				{i18n(typeKey)}
+			</span>
+		)
+	}
+	{
+		categoryText && (
+			<span class="changelog-category text-50">
+				<Icon name="material-symbols:folder-rounded" aria-hidden="true" />
+				<span data-taxonomy-kind="category" data-taxonomy-key={categoryText}>{translateTaxonomy("category", categoryText, contentLang)}</span>
 			</span>
 		)
 	}
@@ -137,6 +150,19 @@ const isoDateTime = new Date(getChangelogTimestamp(entry)).toISOString();
 
 	:global(.dark) .changelog-type--maintenance {
 		color: #cbd5e1;
+	}
+
+	.changelog-category {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+		font-size: 0.78rem;
+		font-weight: 500;
+	}
+
+	.changelog-category :global(svg) {
+		width: 0.9em;
+		height: 0.9em;
 	}
 
 	.changelog-pinned {

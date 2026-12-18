@@ -4,6 +4,7 @@ import path from "node:path";
 import ChangelogMeta from "@components/ChangelogMeta.astro";
 import ImageWrapper from "@components/misc/ImageWrapper.astro";
 import I18nKey from "@i18n/i18nKey";
+import { translateTaxonomy } from "@i18n/taxonomy";
 import { i18n } from "@i18n/translation";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import {
@@ -13,6 +14,7 @@ import {
 	getSortedChangelogEntries,
 } from "@utils/changelog";
 import { Icon } from "astro-icon/components";
+import { siteConfig } from "@/config";
 
 const entries = await getSortedChangelogEntries();
 const items = await Promise.all(
@@ -93,7 +95,7 @@ const items = await Promise.all(
 								{item.tags.length > 0 && (
 									<div class="changelog-card-tags">
 										{item.tags.map((tag) => (
-											<span class="changelog-card-tag">#{tag}</span>
+											<span class="changelog-card-tag">#<span data-taxonomy-kind="tag" data-taxonomy-key={tag}>{translateTaxonomy("tag", tag, siteConfig.lang)}</span></span>
 										))}
 									</div>
 								)}

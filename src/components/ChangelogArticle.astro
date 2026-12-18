@@ -7,6 +7,7 @@ import Markdown from "@components/misc/Markdown.astro";
 import MarkdownEnhancements from "@components/misc/MarkdownEnhancements.astro";
 import PostLanguageSwitch from "@components/PostLanguageSwitch.astro";
 import I18nKey from "@i18n/i18nKey";
+import { translateTaxonomy } from "@i18n/taxonomy";
 import { i18n } from "@i18n/translation";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
 import {
@@ -133,7 +134,7 @@ const minutes: number = remarkPluginFrontmatter.minutes ?? 0;
 				tags.length > 0 && (
 					<footer class="changelog-tags">
 						{tags.map((tag) => (
-							<span class="changelog-tag">#{tag}</span>
+							<span class="changelog-tag">#<span data-taxonomy-kind="tag" data-taxonomy-key={tag}>{translateTaxonomy("tag", tag, currentLang)}</span></span>
 						))}
 					</footer>
 				)

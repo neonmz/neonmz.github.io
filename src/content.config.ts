@@ -117,6 +117,8 @@ type ChangelogData = {
 	/** 封面图（同 posts.image）：支持 http(s)、/public 路径、bundle 内相对路径 */
 	image: string;
 	tags: string[];
+	/** 分类（同 posts.category）；展示时按 taxonomy 翻译 */
+	category: string | null;
 	type?: ChangelogType;
 	/** 置顶（重大版本） */
 	pinned: boolean;
@@ -159,6 +161,7 @@ const changelogSchema = z.object({
 	description: z.string().optional().default(""),
 	image: z.string().optional().default(""),
 	tags: z.array(z.string()).optional().default([]),
+	category: z.string().optional().nullable().default(""),
 	type: z
 		.enum(["feature", "fix", "improvement", "breaking", "maintenance"])
 		.optional(),
