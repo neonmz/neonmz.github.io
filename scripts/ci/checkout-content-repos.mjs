@@ -26,8 +26,9 @@
 //   "rules": [
 //     {
 //       "from": "posts",                    // file / directory / glob (*, **, ?)
-//       "to": "src/content/posts",          // destination directory (under src/content)
+//       "to": "src/content/posts",          // destination dir (src/content/ or .build-cache/)
 //       "mode": "copy",                     // copy | merge | replace (default: copy)
+//       "isolate": false,                   // optional: write to <to>/<ropeDir>/ per repo
 //       "as": "renamed.md",                 // optional rename (single-file rules only)
 //       "ignore": ["**/*.tmp"]              // optional rule-local ignore
 //     }
@@ -38,6 +39,12 @@
 //   copy    - add files; an existing path from another rule/repo is a hard error
 //   merge   - overlay files; existing paths are overwritten (last one wins)
 //   replace - clear the target directory first, then copy
+//
+// Isolation:
+//   With `"isolate": true` a rule writes into `<to>/<ropeDir>/`, so each repo
+//   owns a separate subtree under the same target (the first isolated rule
+//   for a target clears that target once before writing). `.rope` files are
+//   never written into an isolated directory because they are ignored.
 //
 // Ignore syntax is gitignore-like. Sources combine in order (last match wins):
 // config `ignore` → rule `ignore`.
@@ -67,11 +74,9 @@ import {
 import { dirname, join, relative, resolve, sep } from "node:path";
 
 const ROOT = resolve(process.cwd());
-const CONTENT_ROOT = resolve(ROOT, "src/content");
 const DEFAULT_TARGET = "src/content/posts";
 const TEMP_ROOT = resolve(ROOT, ".content-repos");
-const TAXONOMY_TARGET = ".build-cache/taxonomy";
-const TAXONOMY_ROOT = resolve(ROOT, TAXONOMY_TARGET);
+const ALLOWED_TARGET_ROOTS = ["src/content", ".build-cache"];
 const ROPE_CONFIG_FILE = ".rope.json";
 const ROPE_CONFIG_DIR = ".rope";
 const ALLOWED_RULE_MODES = new Set(["copy", "merge", "replace"]);
@@ -112,14 +117,15 @@ function normalizeTarget(target) {
 		.replace(/\\/g, "/")
 		.replace(/^\.\//, "")
 		.replace(/\/+$/, "");
-	if (normalized === TAXONOMY_TARGET) return normalized;
-	if (
-		!normalized ||
-		normalized.includes("..") ||
-		!(normalized === "src/content" || normalized.startsWith("src/content/"))
-	) {
+	const allowed =
+		normalized !== "" &&
+		!normalized.includes("..") &&
+		ALLOWED_TARGET_ROOTS.some(
+			(root) => normalized === root || normalized.startsWith(`${root}/`),
+		);
+	if (!allowed) {
 		throw new Error(
-			`Refusing to write outside src/content/ or ${TAXONOMY_TARGET}/: ${target}`,
+			`Refusing to write outside ${ALLOWED_TARGET_ROOTS.map((root) => `${root}/`).join(" or ")}: ${target}`,
 		);
 	}
 	return normalized;
@@ -127,17 +133,15 @@ function normalizeTarget(target) {
 
 /**
  * Resolve a rule target to an absolute directory.
- * Taxonomy rules write into `.build-cache/taxonomy/{rope}/` so every repo keeps
- * its own source directory and the site build can merge them.
+ * Isolated rules write into `<to>/<ropeDir>/` so every repo keeps its own
+ * subtree under the target directory.
  */
-function resolveRuleTarget(target, ropeDir) {
-	const normalized = normalizeTarget(target);
-	if (normalized === TAXONOMY_TARGET) {
-		return join(TAXONOMY_ROOT, ropeDir);
-	}
-	const full = resolve(ROOT, normalized);
-	if (full !== CONTENT_ROOT && !full.startsWith(CONTENT_ROOT + sep)) {
-		throw new Error(`Refusing to write outside src/content/: ${target}`);
+function resolveRuleTarget(rule, ropeDir) {
+	const base = resolve(ROOT, rule.to);
+	if (!rule.isolate) return base;
+	const full = join(base, ropeDir);
+	if (full !== base && !full.startsWith(base + sep)) {
+		throw new Error(`Refusing isolated target outside ${rule.to}: ${ropeDir}`);
 	}
 	return full;
 }
@@ -321,11 +325,14 @@ function validateRule(rule, index, label) {
 	}
 	if (rule.ignore !== undefined && !Array.isArray(rule.ignore))
 		throw new Error(`${at}.ignore must be an array of patterns`);
+	if (rule.isolate !== undefined && typeof rule.isolate !== "boolean")
+		throw new Error(`${at}.isolate must be a boolean`);
 	return {
 		...rule,
 		from,
 		to: normalizeTarget(rule.to),
 		mode,
+		isolate: rule.isolate === true,
 		as: rule.as === undefined ? undefined : normalizeFrom(rule.as),
 		ignore: (rule.ignore || []).map(String),
 	};
@@ -551,10 +558,6 @@ if (!repos.length) {
 	rmSync(TEMP_ROOT, { recursive: true, force: true });
 	mkdirSync(TEMP_ROOT, { recursive: true });
 
-	// Taxonomy overrides are regenerated on every checkout so removed repos do
-	// not leave stale translation files behind.
-	rmSync(TAXONOMY_ROOT, { recursive: true, force: true });
-
 	// Clear local src/content/posts before the first write into it so tracked
 	// legacy posts cannot collide. CLEAR_LOCAL_POSTS=0 keeps them for hybrid tests.
 	const shouldClearLocalPosts = !["0", "false", "no", "off"].includes(
@@ -565,6 +568,8 @@ if (!repos.length) {
 
 	/** target absolute path -> relative paths already written there */
 	const written = new Map();
+	/** absolute base targets already cleared for isolated rules this run */
+	const clearedIsolatedTargets = new Set();
 
 	for (const [index, item] of repos.entries()) {
 		const repository = String(item.repository);
@@ -581,7 +586,7 @@ if (!repos.length) {
 		const label = rope.id
 			? repoLabel(repository, rope.id)
 			: repoLabel(repository);
-		// Directory name for taxonomy sources: same hashed id used in log labels,
+		// Directory name for isolated rules: same hashed id used in log labels,
 		// falling back to the 1-based sorted repo index (`repo-<n>`).
 		const ropeDir =
 			hashRepoId(rope.id) ||
@@ -608,9 +613,21 @@ if (!repos.length) {
 		}
 
 		rope.rules.forEach((rule, ruleIndex) => {
-			const targetAbs = resolveRuleTarget(rule.to, ropeDir);
-			const targetLabel =
-				rule.to === TAXONOMY_TARGET ? `${TAXONOMY_TARGET}/${ropeDir}` : rule.to;
+			const baseAbs = resolve(ROOT, rule.to);
+			const targetAbs = resolveRuleTarget(rule, ropeDir);
+			const targetLabel = rule.isolate ? `${rule.to}/${ropeDir}` : rule.to;
+
+			if (rule.isolate && !clearedIsolatedTargets.has(baseAbs)) {
+				// Isolated targets are regenerated on every checkout so removed
+				// repos do not leave stale files behind.
+				rmSync(baseAbs, { recursive: true, force: true });
+				clearedIsolatedTargets.add(baseAbs);
+				for (const key of [...written.keys()]) {
+					if (key === baseAbs || key.startsWith(baseAbs + sep)) {
+						written.delete(key);
+					}
+				}
+			}
 
 			if (
 				targetAbs === postsTargetAbs &&
