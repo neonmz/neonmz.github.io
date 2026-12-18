@@ -237,6 +237,7 @@
 	"IMAGE_UPLOAD_FAILED_NO_CONF": "管理者が画像配信サービスを設定していません",
 	"IMAGE_UPLOAD_PLEASE_WAIT": "画像のアップロードが完了するまでお待ちください",
 	"SUBMIT_SENDING": "送信中",
+	"SUBMIT_EMOTION_LOADING": "読み込み中...",
 	"TIMEAGO_DAYS": "日前",
 	"TIMEAGO_HOURS": "時間前",
 	"TIMEAGO_MINUTES": "分前",

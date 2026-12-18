@@ -237,6 +237,7 @@
 	"IMAGE_UPLOAD_FAILED_NO_CONF": "Quản trị viên chưa cấu hình dịch vụ lưu trữ ảnh",
 	"IMAGE_UPLOAD_PLEASE_WAIT": "Đang tải ảnh lên, vui lòng chờ rồi thử lại",
 	"SUBMIT_SENDING": "Đang gửi",
+	"SUBMIT_EMOTION_LOADING": "Đang tải...",
 	"TIMEAGO_DAYS": "ngày trước",
 	"TIMEAGO_HOURS": "giờ trước",
 	"TIMEAGO_MINUTES": "phút trước",

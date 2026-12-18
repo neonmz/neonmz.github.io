@@ -237,6 +237,7 @@
 	"IMAGE_UPLOAD_FAILED_NO_CONF": "블로거가 이미지 호스팅 서비스를 설정하지 않았습니다.",
 	"IMAGE_UPLOAD_PLEASE_WAIT": "이미지 업로드 중입니다. 잠시 후 다시 시도해주세요.",
 	"SUBMIT_SENDING": "등록 중",
+	"SUBMIT_EMOTION_LOADING": "불러오는 중...",
 	"TIMEAGO_DAYS": "일 전",
 	"TIMEAGO_HOURS": "시간 전",
 	"TIMEAGO_MINUTES": "분 전",

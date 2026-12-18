@@ -237,6 +237,7 @@
 	"IMAGE_UPLOAD_FAILED_NO_CONF": "Admin hech qanday rasm xizmatini sozlamagan",
 	"IMAGE_UPLOAD_PLEASE_WAIT": "Rasm yuklanmoqda, keyinroq qayta urinib ko'ring",
 	"SUBMIT_SENDING": "Yuborilmoqda",
+	"SUBMIT_EMOTION_LOADING": "Yuklanmoqda...",
 	"TIMEAGO_DAYS": "kun oldin",
 	"TIMEAGO_HOURS": "soat oldin",
 	"TIMEAGO_MINUTES": "daqiqa oldin",

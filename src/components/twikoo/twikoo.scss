@@ -1366,6 +1366,32 @@
 	display: flex;
 	align-items: center;
 }
+/*
+ * 表情按钮容器：包裹按钮与懒加载占位面板。
+ * 不能设 position，否则内部绝对定位的 .OwO-body 会相对这个 1.25em 宽的容器定位；
+ * 保持 static 才能继续相对 .tk-row.actions 定位（与真实表情面板一致）。
+ */
+.twikoo .tk-owo-root {
+	display: flex;
+	align-items: center;
+}
+.twikoo .tk-owo-loading-inner {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 88px;
+	padding: 0 16px;
+	font-size: 0.875rem;
+}
+.twikoo .tk-owo-loading-spinner {
+	display: inline-flex;
+	align-items: center;
+}
+.twikoo .tk-owo-loading-spinner svg {
+	width: 20px;
+	height: 20px;
+}
 .twikoo .tk-submit-action-icon {
 	align-self: center;
 	display: inline-block;

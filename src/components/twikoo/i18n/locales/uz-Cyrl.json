@@ -237,6 +237,7 @@
 	"IMAGE_UPLOAD_FAILED_NO_CONF": "Админ ҳеч қандай расм хизмати созламаган",
 	"IMAGE_UPLOAD_PLEASE_WAIT": "Расм юкланмоқда, кейинроқ қайта уриниб кўринг",
 	"SUBMIT_SENDING": "Юборилмоқда",
+	"SUBMIT_EMOTION_LOADING": "Юкланмоқда...",
 	"TIMEAGO_DAYS": "кун олдин",
 	"TIMEAGO_HOURS": "соат олдин",
 	"TIMEAGO_MINUTES": "дақиқа олдин",

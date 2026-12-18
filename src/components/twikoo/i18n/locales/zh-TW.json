@@ -237,6 +237,7 @@
 	"IMAGE_UPLOAD_FAILED_NO_CONF": "博主未配置圖床服務",
 	"IMAGE_UPLOAD_PLEASE_WAIT": "圖片上傳中，請稍候再傳送",
 	"SUBMIT_SENDING": "正在傳送",
+	"SUBMIT_EMOTION_LOADING": "載入中...",
 	"TIMEAGO_DAYS": "天前",
 	"TIMEAGO_HOURS": "小時前",
 	"TIMEAGO_MINUTES": "分鐘前",

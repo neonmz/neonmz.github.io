@@ -237,6 +237,7 @@
 	"IMAGE_UPLOAD_FAILED_NO_CONF": "The blogger has not configured any image bed service",
 	"IMAGE_UPLOAD_PLEASE_WAIT": "Uploading image, please try again later",
 	"SUBMIT_SENDING": "Sending",
+	"SUBMIT_EMOTION_LOADING": "Loading...",
 	"TIMEAGO_DAYS": "days ago",
 	"TIMEAGO_HOURS": "hours ago",
 	"TIMEAGO_MINUTES": "minutes ago",

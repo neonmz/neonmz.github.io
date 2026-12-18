@@ -237,6 +237,7 @@
 	"IMAGE_UPLOAD_FAILED_NO_CONF": "Admin belum mengatur layanan penyimpanan gambar",
 	"IMAGE_UPLOAD_PLEASE_WAIT": "Gambar sedang diunggah, tunggu sebentar",
 	"SUBMIT_SENDING": "Mengirim",
+	"SUBMIT_EMOTION_LOADING": "Memuat...",
 	"TIMEAGO_DAYS": "hari lalu",
 	"TIMEAGO_HOURS": "jam lalu",
 	"TIMEAGO_MINUTES": "menit lalu",

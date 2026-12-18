@@ -53,12 +53,19 @@ export default class OwO {
 	packages!: string[];
 	/** 悬停图片预览容器 */
 	preview!: HTMLDivElement;
+	/** 面板 DOM 构建完成（`init` 执行完成时 resolve） */
+	readonly ready: Promise<void>;
+	/** 触发 ready 的 resolve 函数 */
+	private resolveReady!: () => void;
 
 	/**
 	 * 构造表情面板（DOM 构建延后一个宏任务，等待容器完成渲染）。
 	 * @param option 构造选项
 	 */
 	constructor(option: OwoOptions) {
+		this.ready = new Promise<void>((resolve) => {
+			this.resolveReady = resolve;
+		});
 		for (const [key, value] of Object.entries(DEFAULT_OPTION)) {
 			if (value && !(option as unknown as Record<string, unknown>)[key]) {
 				(option as unknown as Record<string, unknown>)[key] = value;
@@ -189,6 +196,7 @@ export default class OwO {
 		}
 
 		this.tab(0);
+		this.resolveReady();
 	}
 
 	/**

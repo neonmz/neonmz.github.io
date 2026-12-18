@@ -39,17 +39,41 @@
     </div>
     <div class="tk-row actions">
       <div class="tk-row-actions-start">
-        <!-- 表情按钮：首屏先渲染图标，随后由 OwO 面板以同样的 logo 接管容器内容 -->
-        <!-- 图标为构建期内联的 fontawesome 官方 SVG，非运行时用户数据 -->
-        <!-- eslint-disable vue/no-v-html -->
         <div
           v-show="config.SHOW_EMOTION === 'true'"
-          ref="owoRef"
           v-clickoutside="closeOwo"
-          class="tk-submit-action-icon OwO"
-          v-html="emotionIcon"
-        ></div>
-        <!-- eslint-enable vue/no-v-html -->
+          class="tk-owo-root"
+        >
+          <!-- 表情按钮：首屏只渲染图标，首次点击时才加载 OwO 数据并初始化面板 -->
+          <!-- 图标为构建期内联的 fontawesome 官方 SVG，非运行时用户数据 -->
+          <!-- eslint-disable vue/no-v-html -->
+          <div
+            ref="owoRef"
+            class="tk-submit-action-icon OwO"
+            v-html="emotionIcon"
+            @click="onOwoClick"
+          ></div>
+          <!-- eslint-enable vue/no-v-html -->
+          <!-- 首次加载表情数据期间的面板占位：复用 OwO 面板的定位与主题样式 -->
+          <div
+            v-if="owoLoading"
+            class="OwO OwO-open tk-owo-loading"
+            role="status"
+            aria-live="polite"
+          >
+            <div class="OwO-body">
+              <div class="tk-owo-loading-inner">
+                <TkIcon
+                  name="spinner"
+                  class="tk-loading-spinner__circle tk-owo-loading-spinner"
+                />
+                <span class="tk-loading-text">{{
+                  t("SUBMIT_EMOTION_LOADING")
+                }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
         <div v-show="showImage" class="tk-submit-action-icon" @click="openSelectImage">
           <TkIcon name="image-regular" />
         </div>
@@ -215,6 +239,8 @@ watch(error, (value) => {
 });
 /** OwO 面板实例 */
 const owo = ref<OwO | null>(null);
+/** 表情面板是否处于首次加载中（控制面板内的「加载中...」占位） */
+const owoLoading = ref(false);
 /** 正文 Markdown 源文本 */
 const comment = ref("");
 /** 正文预览 HTML */
@@ -300,7 +326,7 @@ function initDraft(): void {
 	if (!comment.value && draft) comment.value = draft;
 }
 
-/** 初始化 OwO 表情面板（`SHOW_EMOTION=true` 时；1.x initOwo 对齐） */
+/** 初始化 OwO 表情面板（`SHOW_EMOTION=true` 时；首次点击表情按钮才调用） */
 async function initOwo(): Promise<void> {
 	if (props.config.SHOW_EMOTION !== "true") return;
 	const odata: OwoData = await initOwoEmotions(
@@ -319,9 +345,39 @@ async function initOwo(): Promise<void> {
 	});
 }
 
-/** 点击 OwO 面板外部时收起（1.x v-clickoutside 等价物） */
+/** 表情面板是否正在初始化（防止加载期间重复点击触发多次请求） */
+let owoInitializing = false;
+/** 加载完成后是否自动展开面板（加载期间点击外部会取消） */
+let owoOpenPending = false;
+
+/** 首次点击表情按钮：立即展开加载占位，数据就绪后切换为真实表情面板 */
+async function onOwoClick(): Promise<void> {
+	// 已初始化后点击由 OwO 自身的 logo 监听切换面板
+	if (owo.value || owoInitializing) return;
+	owoInitializing = true;
+	owoOpenPending = true;
+	owoLoading.value = true;
+	try {
+		await initOwo();
+		if (!owo.value) return;
+		await owo.value.ready;
+		if (owoOpenPending) owo.value.toggle();
+	} catch (e) {
+		logger.error("表情面板初始化失败", e);
+	} finally {
+		owoInitializing = false;
+		owoOpenPending = false;
+		owoLoading.value = false;
+	}
+}
+
+/** 点击面板外部时收起（加载中则隐藏占位并取消自动展开） */
 function closeOwo(): void {
 	if (owo.value?.container.classList.contains("OwO-open")) owo.value.toggle();
+	if (owoLoading.value) {
+		owoOpenPending = false;
+		owoLoading.value = false;
+	}
 }
 
 /**
@@ -1068,12 +1124,6 @@ function initCaptcha(): void {
 }
 
 watch(
-	() => props.config.SHOW_EMOTION,
-	() => {
-		void initOwo();
-	},
-);
-watch(
 	() => props.config.COMMENT_BG_IMG,
 	() => {
 		onBgImgChange();
@@ -1108,7 +1158,6 @@ onMounted(() => {
 	textarea.value?.addEventListener("paste", onPaste);
 	onBgImgChange();
 	initCaptcha();
-	void initOwo();
 });
 
 onUnmounted(() => {
