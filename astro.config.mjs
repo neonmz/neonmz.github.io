@@ -21,23 +21,24 @@ import remarkGithubAdmonitionsToDirectives from "remark-github-admonitions-to-di
 import remarkMath from "remark-math";
 import remarkSectionize from "remark-sectionize";
 import { lockedImageOutputs } from "./scripts/locked-image-outputs.mjs";
-import { discoverLockedSlugs } from "./scripts/locked-manifest.mjs";
+import { discoverLockedPosts } from "./scripts/locked-manifest.mjs";
 import { taxonomySourcesPlugin } from "./scripts/taxonomy-sources.mjs";
 import { expressiveCodeConfig } from "./src/config.ts";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge.ts";
-// EC 配置的构建/客户端共用部分（客户端渲染器见 src/utils/ec-render.ts）
-import {
-	EC_DEFAULT_PROPS,
-	EC_STYLE_OVERRIDES,
-	ecThemeCssSelector,
-} from "./src/utils/ec-shared.ts";
 import { AdmonitionComponent } from "./src/plugins/rehype-component-admonition.mjs";
 import { GithubCardComponent } from "./src/plugins/rehype-component-github-card.mjs";
 import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype.js";
 import { remarkExcerpt } from "./src/plugins/remark-excerpt.js";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
 import { remarkResource } from "./src/plugins/remark-resource.mjs";
+import { getContentSection } from "./src/utils/content-sections.ts";
+// EC 配置的构建/客户端共用部分（客户端渲染器见 src/utils/ec-render.ts）
+import {
+	EC_DEFAULT_PROPS,
+	EC_STYLE_OVERRIDES,
+	ecThemeCssSelector,
+} from "./src/utils/ec-shared.ts";
 
 // const site =
 // 	process.env.SITE ||
@@ -50,7 +51,10 @@ import { remarkResource } from "./src/plugins/remark-resource.mjs";
 // 	(process.env.GITHUB_ACTIONS === "true" ? "/blog" : "/");
 
 const site = "https://neonmz.github.io";
-const lockedPostSlugs = new Set(discoverLockedSlugs());
+const lockedPosts = discoverLockedPosts().map((entry) => ({
+	...entry,
+	basePath: getContentSection(entry.section).basePath,
+}));
 
 // https://astro.build/config
 export default defineConfig({
@@ -82,10 +86,7 @@ export default defineConfig({
 		}),
 		expressiveCode({
 			// 第一套是浅色主题（作为基础主题输出到 :root），第二套是深色主题
-			themes: [
-				expressiveCodeConfig.themeLight,
-				expressiveCodeConfig.themeDark,
-			],
+			themes: [expressiveCodeConfig.themeLight, expressiveCodeConfig.themeDark],
 			// 站点自己用 html.dark 切换，不跟随 prefers-color-scheme，
 			// 否则系统配色和手动切换会打架（第二套主题的变量会错位）
 			useDarkModeMediaQuery: false,
@@ -121,8 +122,12 @@ export default defineConfig({
 			filter: (page) => {
 				if (page.startsWith(site + "/http/")) return false;
 				if (page.startsWith(site + "/locked-source/")) return false;
-				for (const slug of lockedPostSlugs) {
-					if (page.startsWith(site + "/posts/" + slug + "/")) return false;
+				for (const entry of lockedPosts) {
+					if (
+						page.startsWith(site + entry.basePath + "/" + entry.urlSlug + "/")
+					) {
+						return false;
+					}
 				}
 				return true;
 			},

@@ -18,6 +18,13 @@ export type SiteConfig = {
 		| "tr"
 		| "id";
 
+	/**
+	 * 站点全局时区，用于 Changelog 等内容的 date + time 排序。
+	 * 支持 UTC 偏移（"+08:00" / "+0800" / "Z"）或 IANA 时区名（"Asia/Shanghai"）。
+	 * 内容里的 time 字段未显式携带时区时，会按这里的时区解释。
+	 */
+	timezone: string;
+
 	themeColor: {
 		hue: number;
 		fixed: boolean;

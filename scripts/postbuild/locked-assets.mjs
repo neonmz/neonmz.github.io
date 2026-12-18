@@ -22,6 +22,7 @@ import {
 import { pathToFileURL } from "node:url";
 import { parse, parseFragment, serialize } from "parse5";
 import values from "postcss-value-parser";
+import { contentRootOf } from "../../src/utils/content-sections.ts";
 import {
 	isLockedInlineType,
 	LOCKED_CHUNK_BYTES,
@@ -32,7 +33,6 @@ import {
 	lockedMimeType,
 } from "../../src/utils/locked-asset-format.ts";
 import { imageOutputsPath } from "../locked-image-outputs.mjs";
-import { POSTS_ROOT } from "../locked-manifest.mjs";
 import { readResourceManifest } from "../resource-manifest.mjs";
 
 const mediaTags = new Set([
@@ -387,16 +387,14 @@ export async function prepareLockedAssets(dist, entries) {
 	const remove = new Set();
 
 	for (const entry of entries) {
-		// The image component can emit unreferenced imports from a post bundle.
+		const sectionRoot = contentRootOf(entry.section ?? "posts");
+		// The image component can emit unreferenced imports from a bundle.
 		// Include its files when checking for byte-for-byte public copies.
-		if (
-			/^_?index\.mdx?$/i.test(basename(entry.file)) &&
-			dirname(entry.file) !== "."
-		) {
-			const bundle = join(POSTS_ROOT, dirname(entry.file));
+		if (dirname(entry.file) !== ".") {
+			const bundle = join(sectionRoot, dirname(entry.file));
 			for await (const name of filesIn(bundle)) {
 				if (/\.mdx?$/i.test(name)) continue;
-				const file = await fileAt(POSTS_ROOT, join(bundle, name));
+				const file = await fileAt(sectionRoot, join(bundle, name));
 				if (file) localSources.add(file);
 			}
 		}
@@ -430,8 +428,8 @@ export async function prepareLockedAssets(dist, entries) {
 			if (!source && relativeUrl) {
 				const decoded = decodeURIComponent(value.split(/[?#]/, 1)[0]);
 				source = await fileAt(
-					POSTS_ROOT,
-					resolve(POSTS_ROOT, dirname(entry.file), decoded),
+					sectionRoot,
+					resolve(sectionRoot, dirname(entry.file), decoded),
 				);
 			}
 			if (mode === "link" && !source && !relativeUrl) continue;

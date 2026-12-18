@@ -1,0 +1,21 @@
+---
+// Temporary build output: Astro renders the full changelog entry here, then
+// postbuild encrypt-locked.mjs encrypts this HTML and deletes the page.
+import ChangelogArticle from "@components/ChangelogArticle.astro";
+import { getLockedChangelogs, hashedSlug } from "@utils/locked-posts";
+
+export async function getStaticPaths() {
+	const entries = await getLockedChangelogs();
+	return entries.map((entry) => ({
+		params: { hash: hashedSlug(entry.id) },
+		props: { entry },
+	}));
+}
+
+const { entry } = Astro.props;
+const hash = Astro.params.hash as string;
+// 临时页在 /locked-source/changelog/ 下，但加密载荷里要携带公开 URL
+const canonicalUrl = new URL(`/changelog/${hash}/`, Astro.url).toString();
+---
+
+<ChangelogArticle entry={entry} canonicalUrl={canonicalUrl} />

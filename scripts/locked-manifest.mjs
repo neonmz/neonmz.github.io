@@ -1,10 +1,10 @@
 // scripts/locked-manifest.mjs
-// Build-time bookkeeping for encrypted posts.
+// Build-time bookkeeping for encrypted entries (posts + changelog).
 //
-// All content repos (public or private) are checked out into src/content/posts.
-// Locked posts are selected by frontmatter, not by directory. Their public URL
-// uses a hash of the real slug; the mapping lives in .locked-manifest.json,
-// which is consumed by the encryption and SW-manifest postbuild steps.
+// Content sections are declared in src/utils/content-sections.ts. Locked entries
+// are selected by frontmatter, not by directory. Their public URL uses a hash of
+// the collection entry id; the mapping lives in .locked-manifest.json, which is
+// consumed by the encryption and SW-manifest postbuild steps.
 
 import { createHash } from "node:crypto";
 import {
@@ -15,9 +15,13 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
+import {
+	CONTENT_SECTIONS,
+	contentRootOf,
+} from "../src/utils/content-sections.ts";
 
 const MANIFEST_FILE = resolve(process.cwd(), ".locked-manifest.json");
-export const POSTS_ROOT = resolve(process.cwd(), "src/content/posts");
+export const POSTS_ROOT = contentRootOf("posts");
 const MD_EXTENSIONS = new Set([".md", ".mdx"]);
 
 /** @returns {{slug: string, urlSlug: string, algorithm: string, password: string, file: string, page: string, source: string, payload: string}[]} */
@@ -79,44 +83,64 @@ export function hashLockedSlug(slug) {
 }
 
 /**
+ * 近似 Astro glob loader 的 github-slugger 段规则（小写、空格转 -、去标点）。
+ * entry.id 必须与页面 getStaticPaths 里的 entry.id 完全一致，否则 hash 会对不上。
+ * @param {string} segment
+ */
+function slugSegment(segment) {
+	return segment
+		.toLowerCase()
+		.replace(/\s+/g, "-")
+		.replace(/[^\p{L}\p{N}\p{M}_-]+/gu, "");
+}
+
+/**
  * Minimal frontmatter scan used by prebuild and astro.config (sitemap filter).
  * Full validation still happens through the Astro content collection schema.
- * @returns {{slug: string, urlSlug: string, algorithm: string, password: string, draft: boolean, file: string}[]}
+ * @returns {{section: string, slug: string, urlSlug: string, algorithm: string, password: string, draft: boolean, file: string}[]}
  */
 export function discoverLockedPosts() {
 	const posts = [];
-	for (const file of walk(POSTS_ROOT)) {
-		const text = readFileSync(file, "utf8");
-		const match = /^---\s*\r?\n([\s\S]*?)\r?\n---/m.exec(text);
-		if (!match) continue;
+	for (const section of CONTENT_SECTIONS) {
+		const root = contentRootOf(section.name);
+		for (const file of walk(root)) {
+			const text = readFileSync(file, "utf8");
+			const match = /^---\s*\r?\n([\s\S]*?)\r?\n---/m.exec(text);
+			if (!match) continue;
 
-		let algorithm = "none";
-		let password = "";
-		let draft = false;
-		for (const line of match[1].split(/\r?\n/)) {
-			const a = /^algorithm:\s*(.*)$/.exec(line);
-			if (a) algorithm = scalar(a[1]);
-			const p = /^password:\s*(.*)$/.exec(line);
-			if (p) password = scalar(p[1]);
-			const d = /^draft:\s*(.*)$/.exec(line);
-			if (d) draft = scalar(d[1]).toLowerCase() === "true";
+			let algorithm = "none";
+			let password = "";
+			let draft = false;
+			for (const line of match[1].split(/\r?\n/)) {
+				const a = /^algorithm:\s*(.*)$/.exec(line);
+				if (a) algorithm = scalar(a[1]);
+				const p = /^password:\s*(.*)$/.exec(line);
+				if (p) password = scalar(p[1]);
+				const d = /^draft:\s*(.*)$/.exec(line);
+				if (d) draft = scalar(d[1]).toLowerCase() === "true";
+			}
+			if (!algorithm || algorithm === "none" || !password || draft) continue;
+
+			let id = relative(root, file).replace(/\\/g, "/");
+			id = id.replace(/\.(md|mdx)$/i, "");
+			if (id.endsWith("/index")) id = id.slice(0, -"/index".length);
+			if (id.endsWith("/_index")) id = id.slice(0, -"/_index".length);
+			if (!id) id = "index";
+			id = id
+				.split("/")
+				.map((segment) => slugSegment(segment))
+				.join("/");
+
+			posts.push({
+				section: section.name,
+				slug: id,
+				urlSlug: hashLockedSlug(id),
+				algorithm,
+				password,
+				file: relative(root, file).replace(/\\/g, "/"),
+				draft,
+			});
 		}
-		if (!algorithm || algorithm === "none" || !password || draft) continue;
-
-		let id = relative(POSTS_ROOT, file).replace(/\\/g, "/");
-		id = id.replace(/\.(md|mdx)$/i, "");
-		if (id.endsWith("/index")) id = id.slice(0, -"/index".length);
-		if (id.endsWith("/_index")) id = id.slice(0, -"/_index".length);
-		if (!id) id = "index";
-
-		posts.push({
-			slug: id,
-			urlSlug: hashLockedSlug(id),
-			algorithm,
-			password,
-			file: relative(POSTS_ROOT, file).replace(/\\/g, "/"),
-			draft,
-		});
 	}
 	return posts;
 }

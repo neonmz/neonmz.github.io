@@ -27,6 +27,10 @@ import {
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 import {
+	contentRootOf,
+	contentSectionOfFile,
+} from "../../src/utils/content-sections.ts";
+import {
 	isLockedInlineType,
 	LOCKED_DIRECTORY,
 	lockedMimeType,
@@ -46,7 +50,6 @@ import { prepareLockedAssets, sealAsset } from "./locked-assets.mjs";
 const DIST = resolve(process.argv[2] || "dist");
 const ROOT = process.cwd();
 const CONTENT_ROOT = resolve(ROOT, "src/content");
-const POSTS_ROOT = resolve(ROOT, "src/content/posts");
 const EXTERNAL_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
 const MARKDOWN = /\.mdx?$/i;
 const DIRECTIVE = /^[ \t]{0,3}::resource(?:\[([^\]\n]*)\])?\{([^}\n]*)\}/gm;
@@ -151,7 +154,7 @@ function* markdownFiles(dir) {
 
 const lockedPosts = new Map(
 	discoverLockedPosts().map((post) => [
-		resolve(POSTS_ROOT, post.file),
+		resolve(contentRootOf(post.section, ROOT), post.file),
 		post.password,
 	]),
 );
@@ -187,7 +190,9 @@ async function sealIndependentResources() {
 					`[encrypt-locked] 独立加密资源必须使用相对路径：${src}（${postFile}）`,
 				);
 			}
-			const source = resolveResourceFile(src, dirname(file), POSTS_ROOT);
+			const section = contentSectionOfFile(file, ROOT);
+			const contentRoot = contentRootOf(section?.name ?? "posts", ROOT);
+			const source = resolveResourceFile(src, dirname(file), contentRoot);
 			if (!source) {
 				throw new Error(
 					`[encrypt-locked] 找不到资源文件 "${src}"（${postFile}）`,

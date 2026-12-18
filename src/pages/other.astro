@@ -57,6 +57,22 @@ const bangumiDescription =
 				/>
 			</a>
 
+			<a class="other-card card-base text-90" href={url("/changelog/")}>
+				<div class="other-card-icon">
+					<Icon name="material-symbols:history-rounded" />
+				</div>
+				<div class="other-card-content">
+					<h2 data-i18n-key={I18nKey.changelog}>{i18n(I18nKey.changelog)}</h2>
+					<p class="text-50" data-i18n-key={I18nKey.changelogOtherDescription}>
+						{i18n(I18nKey.changelogOtherDescription)}
+					</p>
+				</div>
+				<Icon
+					class="other-card-enter"
+					name="material-symbols:chevron-right-rounded"
+				/>
+			</a>
+
 			{
 				MomentsConfig.enable && (
 					<a class="other-card card-base text-90" href={url("/moments/")}>

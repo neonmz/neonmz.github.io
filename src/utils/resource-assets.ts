@@ -106,15 +106,16 @@ export function resourceSourcePath(src: string): string {
 
 /**
  * Resolve a relative `src` exactly like the remark plugin does: next to the
- * markdown file first, then from the posts root.
+ * markdown file first, then from the owning content section root
+ * (src/content/posts or src/content/changelog).
  */
 export function resolveResourceFile(
 	src: string,
 	markdownDir: string | null,
-	postsRoot: string,
+	contentRoot: string,
 ): string | null {
 	const clean: string = resourceSourcePath(src);
-	for (const candidate of resourceCandidates(clean, markdownDir, postsRoot)) {
+	for (const candidate of resourceCandidates(clean, markdownDir, contentRoot)) {
 		if (resourceFileSize(candidate) !== null) return candidate;
 	}
 	return null;
@@ -123,11 +124,11 @@ export function resolveResourceFile(
 export function resourceCandidates(
 	clean: string,
 	markdownDir: string | null,
-	postsRoot: string,
+	contentRoot: string,
 ): string[] {
 	const all: string[] = [
 		...(markdownDir ? [resolve(markdownDir, clean)] : []),
-		resolve(postsRoot, clean),
+		resolve(contentRoot, clean),
 	];
 	return all.filter((candidate, index) => all.indexOf(candidate) === index);
 }

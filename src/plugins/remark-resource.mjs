@@ -47,6 +47,10 @@ import { siteConfig } from "../config.ts";
 import I18nKey from "../i18n/i18nKey.ts";
 import { getTranslation } from "../i18n/translation.ts";
 import {
+	contentRootOf,
+	contentSectionOfFile,
+} from "../utils/content-sections.ts";
+import {
 	isLockedInlineType,
 	lockedMimeType,
 } from "../utils/locked-asset-format.ts";
@@ -67,8 +71,13 @@ import {
 } from "../utils/resource-text.ts";
 
 const EXTERNAL_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
-const POSTS_ROOT = resolve(process.cwd(), "src/content/posts");
 const PUBLIC_ROOT = resolve(process.cwd(), "public");
+
+/** 当前 markdown 所属内容分区的根目录（posts / changelog），用于相对资源回退解析 */
+function contentRootFor(directory) {
+	const section = contentSectionOfFile(directory ?? "", process.cwd());
+	return contentRootOf(section?.name ?? "posts");
+}
 
 const ICONS = {
 	download:
@@ -170,13 +179,14 @@ function resolveTarget({ src, directory, locked, dev, base }) {
 		return { href: withBase(base, src), size, external: false };
 	}
 
-	const file = resolveResourceFile(src, directory, POSTS_ROOT);
+	const contentRoot = contentRootFor(directory);
+	const file = resolveResourceFile(src, directory, contentRoot);
 	if (!file) {
 		throw new Error(
 			`[remark-resource] 找不到资源文件 "${src}"，已尝试：${resourceCandidates(
 				resourceSourcePath(src),
 				directory,
-				POSTS_ROOT,
+				contentRoot,
 			).join("、")}`,
 		);
 	}
@@ -629,13 +639,14 @@ export function remarkResource(options = {}) {
 						`[remark-resource] 独立加密资源必须使用相对路径：${src}`,
 					);
 				}
-				const sourceFile = resolveResourceFile(src, directory, POSTS_ROOT);
+				const contentRoot = contentRootFor(directory);
+				const sourceFile = resolveResourceFile(src, directory, contentRoot);
 				if (!sourceFile) {
 					throw new Error(
 						`[remark-resource] 找不到资源文件 "${src}"，已尝试：${resourceCandidates(
 							resourceSourcePath(src),
 							directory,
-							POSTS_ROOT,
+							contentRoot,
 						).join("、")}`,
 					);
 				}

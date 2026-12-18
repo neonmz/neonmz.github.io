@@ -72,7 +72,7 @@ import {
 } from "./serve";
 
 const lockedArticlePath =
-	/^\/(?:posts|locked)\/[a-f0-9]{16}(?:\/index\.html|\/|\.json)?$/;
+	/^\/(?:posts|changelog|locked)\/[a-f0-9]{16}(?:\/index\.html|\/|\.json)?$/;
 
 /**
  * 无 hash 条目（外部资源，hash 写占位符）未写 ttl= 时的默认再校验间隔。

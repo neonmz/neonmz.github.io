@@ -1,11 +1,12 @@
 // scripts/prebuild-locked.mjs
-// Reset the locked-post manifest, optionally clear this repo's local posts,
-// then seed the manifest from frontmatter in src/content/posts.
+// Reset the locked-entry manifest, then seed it from frontmatter in all
+// content sections (src/content/posts, src/content/changelog).
 //
 // CLEAR_LOCAL_POSTS=1 (or --clear-local-posts) makes this repo a pure framework:
 // src/content/posts is emptied before content repos are expected to populate it.
 
 import { rmSync } from "node:fs";
+import { getContentSection } from "../../src/utils/content-sections.ts";
 import { imageOutputsPath } from "../locked-image-outputs.mjs";
 import {
 	clearLockedManifest,
@@ -26,24 +27,28 @@ for (const post of posts) {
 			`Locked URL hash collision: ${post.slug} and ${byUrlSlug.get(post.urlSlug)} both map to ${post.urlSlug}`,
 		);
 	}
-	byUrlSlug.set(post.urlSlug, post.slug);
+	byUrlSlug.set(post.urlSlug, post.section);
 }
 
 writeLockedManifest(
-	posts.map((post) => ({
-		slug: post.slug,
-		urlSlug: post.urlSlug,
-		algorithm: post.algorithm,
-		password: post.password,
-		file: post.file,
-		page: `/posts/${post.urlSlug}/index.html`,
-		source: `/locked-source/${post.urlSlug}/index.html`,
-		payload: `/locked/${post.urlSlug}.json`,
-	})),
+	posts.map((post) => {
+		const section = getContentSection(post.section);
+		return {
+			section: post.section,
+			slug: post.slug,
+			urlSlug: post.urlSlug,
+			algorithm: post.algorithm,
+			password: post.password,
+			file: post.file,
+			page: `${section.basePath}/${post.urlSlug}/index.html`,
+			source: `${section.lockedSourceBase}/${post.urlSlug}/index.html`,
+			payload: `/locked/${post.urlSlug}.json`,
+		};
+	}),
 );
 
 console.log(
 	`[locked-posts] discovered ${posts.length} encrypted article(s): ${
-		posts.map((p) => `***->${p.urlSlug}`).join(", ") || "none"
+		posts.map((p) => `${p.section}/***->${p.urlSlug}`).join(", ") || "none"
 	}`,
 );

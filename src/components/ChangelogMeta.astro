@@ -1,0 +1,169 @@
+---
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import {
+	type ChangelogEntry,
+	formatChangelogDate,
+	formatChangelogTime,
+	getChangelogTimestamp,
+} from "@utils/changelog";
+import { Icon } from "astro-icon/components";
+
+interface Props {
+	entry: ChangelogEntry;
+}
+
+const { entry } = Astro.props;
+const { version, type, pinned, date, time } = entry.data;
+
+function typeI18nKey(value: string | undefined): I18nKey | null {
+	switch (value) {
+		case "feature":
+			return I18nKey.changelogTypeFeature;
+		case "fix":
+			return I18nKey.changelogTypeFix;
+		case "improvement":
+			return I18nKey.changelogTypeImprovement;
+		case "breaking":
+			return I18nKey.changelogTypeBreaking;
+		case "maintenance":
+			return I18nKey.changelogTypeMaintenance;
+		default:
+			return null;
+	}
+}
+
+const versionText = version?.trim() ?? "";
+const typeKey = typeI18nKey(type);
+const dateText = formatChangelogDate(date);
+const timeText = formatChangelogTime(time);
+const isoDateTime = new Date(getChangelogTimestamp(entry)).toISOString();
+---
+
+<div class="changelog-meta">
+	{versionText && <span class="changelog-version">{versionText}</span>}
+	{
+		typeKey && type && (
+			<span
+				class:list={["changelog-type", `changelog-type--${type}`]}
+				data-i18n-key={typeKey}
+			>
+				{i18n(typeKey)}
+			</span>
+		)
+	}
+	{
+		pinned && (
+			<span class="changelog-pinned" data-i18n-key={I18nKey.changelogPinned}>
+				<Icon name="material-symbols:keep-rounded" aria-hidden="true" />
+				{i18n(I18nKey.changelogPinned)}
+			</span>
+		)
+	}
+	<time class="changelog-date text-50" datetime={isoDateTime}>
+		<span>{dateText}</span>
+		{timeText && <span class="changelog-time">{timeText}</span>}
+	</time>
+</div>
+
+<style>
+	.changelog-meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.65rem;
+		font-size: 0.85rem;
+		line-height: 1.5;
+	}
+
+	.changelog-version {
+		padding: 0.1rem 0.6rem;
+		border-radius: 999px;
+		background: color-mix(in oklab, var(--primary) 14%, transparent);
+		color: var(--primary);
+		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+		font-size: 0.8rem;
+		font-weight: 700;
+		letter-spacing: 0.02em;
+	}
+
+	.changelog-type {
+		padding: 0.1rem 0.55rem;
+		border-radius: 999px;
+		font-size: 0.78rem;
+		font-weight: 600;
+	}
+
+	.changelog-type--feature {
+		color: #047857;
+		background: rgba(16, 185, 129, 0.14);
+	}
+
+	.changelog-type--fix {
+		color: #be123c;
+		background: rgba(244, 63, 94, 0.14);
+	}
+
+	.changelog-type--improvement {
+		color: #0369a1;
+		background: rgba(14, 165, 233, 0.14);
+	}
+
+	.changelog-type--breaking {
+		color: #b91c1c;
+		background: rgba(239, 68, 68, 0.16);
+	}
+
+	.changelog-type--maintenance {
+		color: #475569;
+		background: rgba(100, 116, 139, 0.16);
+	}
+
+	:global(.dark) .changelog-type--feature {
+		color: #6ee7b7;
+	}
+
+	:global(.dark) .changelog-type--fix {
+		color: #fda4af;
+	}
+
+	:global(.dark) .changelog-type--improvement {
+		color: #7dd3fc;
+	}
+
+	:global(.dark) .changelog-type--breaking {
+		color: #fca5a5;
+	}
+
+	:global(.dark) .changelog-type--maintenance {
+		color: #cbd5e1;
+	}
+
+	.changelog-pinned {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+		padding: 0.1rem 0.5rem;
+		border-radius: 999px;
+		background: color-mix(in oklab, var(--primary) 12%, transparent);
+		color: var(--primary);
+		font-size: 0.78rem;
+		font-weight: 600;
+	}
+
+	.changelog-pinned :global(svg) {
+		width: 0.9em;
+		height: 0.9em;
+	}
+
+	.changelog-date {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.4rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.changelog-time {
+		opacity: 0.85;
+	}
+</style>

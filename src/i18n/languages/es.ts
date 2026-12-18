@@ -9,6 +9,18 @@ export const es: Translation = {
 	[Key.linksDescription]: "Blogs de amigos y sitios recomendados",
 	[Key.other]: "Otros",
 	[Key.otherDescription]: "Más páginas y funciones del sitio",
+	[Key.changelog]: "Registro de cambios",
+	[Key.changelogDescription]:
+		"Historial de actualizaciones y cambios del sitio",
+	[Key.changelogOtherDescription]:
+		"Ver el historial de actualizaciones del sitio",
+	[Key.changelogEmpty]: "Aún no hay registros de cambios",
+	[Key.changelogPinned]: "Fijado",
+	[Key.changelogTypeFeature]: "Novedad",
+	[Key.changelogTypeFix]: "Corrección",
+	[Key.changelogTypeImprovement]: "Mejora",
+	[Key.changelogTypeBreaking]: "Cambio importante",
+	[Key.changelogTypeMaintenance]: "Mantenimiento",
 	[Key.controlPanel]: "Panel de control",
 	[Key.controlPanelDescription]:
 		"Ajusta caché, apariencia e idioma en este navegador",

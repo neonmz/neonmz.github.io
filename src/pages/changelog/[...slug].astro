@@ -1,0 +1,69 @@
+---
+import ChangelogArticle from "@components/ChangelogArticle.astro";
+import LockedPost from "@components/LockedPost.astro";
+import {
+	type ChangelogEntry,
+	getAllSortedChangelogEntries,
+	groupChangelogByTranslation,
+	pickChangelogRepresentative,
+} from "@utils/changelog";
+import { getLockedChangelogs, hashedSlug } from "@utils/locked-posts";
+
+export async function getStaticPaths() {
+	const [entries, lockedEntries] = await Promise.all([
+		getAllSortedChangelogEntries(),
+		getLockedChangelogs(),
+	]);
+	const publicIds = new Set(entries.map((entry) => entry.id));
+	const hashes = new Set<string>();
+
+	const paths: {
+		params: { slug: string };
+		props: { entry: ChangelogEntry; locked?: boolean; hash?: string };
+	}[] = [
+		...entries.map((entry) => ({
+			params: { slug: entry.id },
+			props: { entry, locked: false },
+		})),
+		...lockedEntries
+			.filter((entry) => !publicIds.has(entry.id))
+			.map((entry) => {
+				const hash = hashedSlug(entry.id);
+				if (hashes.has(hash)) {
+					throw new Error(`Locked URL hash collision for ${entry.id}: ${hash}`);
+				}
+				hashes.add(hash);
+				return {
+					params: { slug: hash },
+					props: { entry, locked: true, hash },
+				};
+			}),
+	];
+
+	/**
+	 * 多语言逻辑页：翻译组里没有 index.md 时，用默认语言版本补一个，
+	 * 保证直接访问 /changelog/{key}/ 也能出内容；SW / swup 会按访客语言切换版本。
+	 */
+	for (const [key, members] of groupChangelogByTranslation(entries)) {
+		if (members.length < 2) continue;
+		if (publicIds.has(key) || hashes.has(key)) continue;
+		const preferred = pickChangelogRepresentative(members);
+		if (!preferred) continue;
+		paths.push({ params: { slug: key }, props: { entry: preferred } });
+	}
+
+	return paths;
+}
+
+const {
+	entry,
+	locked = false,
+	hash = "",
+} = Astro.props as {
+	entry: ChangelogEntry;
+	locked?: boolean;
+	hash?: string;
+};
+---
+
+{locked ? <LockedPost hash={hash} /> : <ChangelogArticle entry={entry} />}

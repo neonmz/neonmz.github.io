@@ -20,6 +20,7 @@ export const siteConfig: SiteConfig = {
 	title: "ねおんのBlog",
 	subtitle: "Bonjour!",
 	lang: "zh_CN", // 语言代码, e.g. 'en', 'zh_CN', 'ja', etc.
+	timezone: "+08:00", // 全局时区：UTC 偏移（"+08:00" / "+0800" / "Z"）或 IANA 时区名（"Asia/Shanghai"）
 	themeColor: {
 		hue: 250, // Default hue for the theme color, from 0 to 360. e.g. red: 0, teal: 200, cyan: 250, pink: 345
 		fixed: false, // Hide the theme color picker for visitors

@@ -95,6 +95,92 @@ const specSchema = z.object({}) as z.ZodType<Record<string, never>>;
 
 const httpStatusSchema = z.object({}) as z.ZodType<Record<string, never>>;
 
+type ChangelogType =
+	"feature" | "fix" | "improvement" | "breaking" | "maintenance";
+
+type ChangelogData = {
+	/** 可选，缺省时标题回退为日期 */
+	version?: string;
+	/** 发布日期 */
+	date: Date;
+	/**
+	 * 可选时间，用于同一天内排序。支持：
+	 *   "16:40" / "16:40:30"
+	 *   "16:40+08:00" / "16:40:30+08:00" / "16:40Z" / "16:40+0800"
+	 * 未带时区时按 siteConfig.timezone 解释；缺省视为 00:00:00。
+	 */
+	time?: string;
+	/** 可选，缺省时展示日期 */
+	title?: string;
+	/** 摘要，与 posts 保持一致使用 description */
+	description: string;
+	/** 封面图（同 posts.image）：支持 http(s)、/public 路径、bundle 内相对路径 */
+	image: string;
+	tags: string[];
+	type?: ChangelogType;
+	/** 置顶（重大版本） */
+	pinned: boolean;
+	draft: boolean;
+	/** "none" for regular entries; locked entries use an encryption algorithm id. */
+	algorithm: string;
+	/** Plaintext only in the private repo; never rendered into the public site. */
+	password?: string;
+	/**
+	 * 语言代码；也可通过文件名（路径末段为语言代码）指定，如 2026-12-18/zh_CN.md。
+	 * 多语言条目只用 <lang>.md 命名（逻辑页自动合成）；不要用 index.md 兼任语言版本。
+	 */
+	lang: string;
+	/** 显式指定翻译组；留空则从文件路径推断 */
+	translationKey?: string;
+	/* For internal use */
+	languages: string[];
+	langVersions: {
+		lang: string;
+		slug: string;
+		title: string;
+		description: string;
+	}[];
+};
+
+const changelogTimePattern =
+	/^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?:Z|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)?$/;
+
+const changelogSchema = z.object({
+	version: z.string().optional(),
+	date: z.coerce.date(),
+	time: z
+		.string()
+		.regex(
+			changelogTimePattern,
+			"time 需为 HH:mm 或 HH:mm:ss，可附加 Z / +08:00 / +0800 时区",
+		)
+		.optional(),
+	title: z.string().optional(),
+	description: z.string().optional().default(""),
+	image: z.string().optional().default(""),
+	tags: z.array(z.string()).optional().default([]),
+	type: z
+		.enum(["feature", "fix", "improvement", "breaking", "maintenance"])
+		.optional(),
+	pinned: z.boolean().optional().default(false),
+	draft: z.boolean().optional().default(false),
+	algorithm: z.string().optional().default("none"),
+	password: z.string().optional(),
+	lang: z.string().optional().default(""),
+	translationKey: z.string().optional(),
+	languages: z.array(z.string()).default([]),
+	langVersions: z
+		.array(
+			z.object({
+				lang: z.string(),
+				slug: z.string(),
+				title: z.string(),
+				description: z.string().default(""),
+			}),
+		)
+		.default([]),
+}) as z.ZodType<ChangelogData>;
+
 const postsCollection = defineCollection({
 	loader: glob({
 		pattern: "**/[^_]*.{md,mdx}",
@@ -127,14 +213,24 @@ const httpStatusCollection = defineCollection({
 	schema: httpStatusSchema,
 }) as CollectionConfig<typeof httpStatusSchema, ReturnType<typeof glob>>;
 
+const changelogCollection = defineCollection({
+	loader: glob({
+		pattern: "**/[^_]*.{md,mdx}",
+		base: "./src/content/changelog",
+	}),
+	schema: changelogSchema,
+}) as CollectionConfig<typeof changelogSchema, ReturnType<typeof glob>>;
+
 export const collections: {
 	about: typeof aboutCollection;
 	posts: typeof postsCollection;
 	spec: typeof specCollection;
 	http: typeof httpStatusCollection;
+	changelog: typeof changelogCollection;
 } = {
 	about: aboutCollection,
 	posts: postsCollection,
 	spec: specCollection,
 	http: httpStatusCollection,
+	changelog: changelogCollection,
 };

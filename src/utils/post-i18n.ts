@@ -17,24 +17,26 @@
  * ========================================================================== */
 
 import { type CollectionEntry, getCollection } from "astro:content";
-import {
-	canonicalLang,
-	isLangCode,
-	orderLanguages,
-	sameLang,
-} from "@i18n/lang-core";
+import { isLangCode } from "@i18n/lang-core";
 import { siteConfig } from "@/config";
+import { getChangelogLanguageGroups, getChangelogUrl } from "./changelog";
+import {
+	collectEntryLanguages,
+	type EntryLanguagesPayload,
+	entryLangOf,
+	entryTranslationKeyOf,
+	groupEntriesByTranslation,
+	type LangVersion,
+	pickRepresentativeEntry as pickRepresentativeEntryBase,
+	sortLangVersions as sortLangVersionsBase,
+	splitEntryId,
+} from "./entry-i18n";
 import { getPostUrlBySlug, url } from "./url-utils";
 
 export type PostEntry = CollectionEntry<"posts">;
 
 /** 一篇文章的某个语言版本 */
-export interface PostLangVersion {
-	lang: string;
-	slug: string;
-	title: string;
-	description: string;
-}
+export type PostLangVersion = LangVersion;
 
 /** lang-index.json 的结构 */
 export interface LangIndex {
@@ -69,35 +71,15 @@ export function isPublicPost({ data }: Pick<PostEntry, "data">): boolean {
 
 /**
  * 从 entry.id 拆出「翻译组」和「语言」。
- * Astro 会把 `hello/index.md` 归一成 id `hello`，因此目录形式只会是 `hello/en`。
+ * 具体规则见 entry-i18n.ts（与 changelog 共用）。
  */
 export function splitPostId(id: string): { key: string; lang: string } {
-	const segments = id.split("/").filter(Boolean);
-	if (segments.length === 0) return { key: id, lang: "" };
-	const last = segments[segments.length - 1] as string;
-
-	// 目录形式：hello/en
-	if (segments.length > 1 && isLangCode(last)) {
-		return { key: segments.slice(0, -1).join("/"), lang: last };
-	}
-
-	// 后缀形式：hello.en（只认点分隔，避免把 hello-world 误判成语言）
-	const dot = last.lastIndexOf(".");
-	if (dot > 0 && isLangCode(last.slice(dot + 1))) {
-		return {
-			key: [...segments.slice(0, -1), last.slice(0, dot)].join("/"),
-			lang: last.slice(dot + 1),
-		};
-	}
-
-	return { key: id, lang: "" };
+	return splitEntryId(id);
 }
 
 /** 文章的翻译组键 */
 export function translationKeyOf(entry: PostEntry): string {
-	const explicit = entry.data.translationKey?.trim();
-	if (explicit) return explicit;
-	return splitPostId(entry.id).key;
+	return entryTranslationKeyOf(entry);
 }
 
 /**
@@ -106,41 +88,21 @@ export function translationKeyOf(entry: PostEntry): string {
  * 「未知」不参与语言匹配，只作为最后的兜底内容。
  */
 export function langOf(entry: PostEntry): string {
-	const declared = entry.data.lang?.trim();
-	if (declared) return declared;
-	return splitPostId(entry.id).lang;
+	return entryLangOf(entry);
 }
 
 /** 按翻译组聚合 */
 export function groupPostsByTranslation(
 	entries: readonly PostEntry[],
 ): Map<string, PostEntry[]> {
-	const groups = new Map<string, PostEntry[]>();
-	for (const entry of entries) {
-		const key = translationKeyOf(entry);
-		const bucket = groups.get(key);
-		if (bucket) bucket.push(entry);
-		else groups.set(key, [entry]);
-	}
-	return groups;
+	return groupEntriesByTranslation(entries);
 }
 
 /** 按站点默认语言的优先级排列语言版本 */
 export function sortLangVersions(
 	versions: readonly PostLangVersion[],
 ): PostLangVersion[] {
-	const byLang = new Map<string, PostLangVersion>();
-	for (const version of versions) {
-		const canon = canonicalLang(version.lang);
-		if (canon === "" || byLang.has(canon)) continue;
-		byLang.set(canon, version);
-	}
-	const ordered = orderLanguages(Array.from(byLang.keys()), siteConfig.lang, {
-		defaultLang: siteConfig.lang,
-	});
-	return ordered
-		.map((canon) => byLang.get(canon))
-		.filter((version): version is PostLangVersion => version !== undefined);
+	return sortLangVersionsBase(versions);
 }
 
 /**
@@ -150,61 +112,23 @@ export function sortLangVersions(
 export function pickRepresentativeEntry(
 	members: readonly PostEntry[],
 ): PostEntry | undefined {
-	if (members.length === 0) return undefined;
-	const preferred = sortLangVersions(
-		members.map((member) => ({
-			lang: langOf(member),
-			slug: member.id,
-			title: member.data.title,
-			description: member.data.description ?? "",
-		})),
-	)[0];
-	if (preferred) {
-		const hit = members.find((member) => member.id === preferred.slug);
-		if (hit) return hit;
-	}
-	return members[0];
-}
-
-interface CollectedLanguages {
-	languages: string[];
-	langVersions: PostLangVersion[];
+	return pickRepresentativeEntryBase(members, (member) => member.data.title);
 }
 
 /**
  * 收集结果按 entry.id 缓存。
  * Astro 的 getCollection 每次可能返回新的 entry 对象，不能只依赖「改第一次拿到的对象」。
  */
-const collectedByEntryId = new Map<string, CollectedLanguages>();
+const collectedByEntryId = new Map<string, EntryLanguagesPayload>();
 
 /** 收集每个翻译组的语言版本，结果按 entry.id 缓存 */
 export function collectPostLanguages(entries: readonly PostEntry[]): void {
 	collectedByEntryId.clear();
-	const groups = groupPostsByTranslation(entries);
-	for (const members of groups.values()) {
-		const collected: PostLangVersion[] = [];
-		for (const member of members) {
-			const lang = langOf(member);
-			if (!lang) continue;
-			if (collected.some((item) => sameLang(item.lang, lang))) continue;
-			collected.push({
-				lang,
-				slug: member.id,
-				title: member.data.title,
-				description: member.data.description ?? "",
-			});
-		}
-
-		const versions = sortLangVersions(collected);
-		const languages = versions.map((version) => version.lang);
-
-		for (const member of members) {
-			const payload = { languages, langVersions: versions };
-			collectedByEntryId.set(member.id, payload);
-			member.data.languages = languages;
-			member.data.langVersions = versions;
-		}
+	const payloads = collectEntryLanguages(entries, (entry) => entry.data.title);
+	for (const [id, payload] of payloads) {
+		collectedByEntryId.set(id, payload);
 	}
+	applyPostLanguages(entries);
 }
 
 /** 把收集结果回填到任意一批 entry（可能是 getCollection 重新生成的对象） */
@@ -284,6 +208,17 @@ export async function buildLangIndex(): Promise<LangIndex> {
 		}
 		if (Object.keys(versions).length > 0) {
 			register(getPostUrlBySlug(key), versions);
+		}
+	}
+
+	// 更新日志：/changelog/{key}/ → /changelog/{version}/
+	for (const group of await getChangelogLanguageGroups()) {
+		const versions: Record<string, string> = {};
+		for (const version of group.versions) {
+			versions[version.lang] = getChangelogUrl(version.slug);
+		}
+		if (Object.keys(versions).length > 0) {
+			register(getChangelogUrl(group.key), versions);
 		}
 	}
 

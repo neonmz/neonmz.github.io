@@ -21,6 +21,10 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import {
+	contentRootOf,
+	contentSectionOfFile,
+} from "../../src/utils/content-sections.ts";
+import {
 	RESOURCE_MANIFEST_VERSION,
 	resolveResourceFile,
 	resourceAssetFor,
@@ -32,7 +36,6 @@ import { resourceManifestPath } from "../resource-manifest.mjs";
 const DIST = process.argv[2] || "dist";
 const ROOT = process.cwd();
 const CONTENT_ROOT = resolve(ROOT, "src/content");
-const POSTS_ROOT = resolve(ROOT, "src/content/posts");
 const EXTERNAL_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
 const MARKDOWN = /\.mdx?$/i;
 const DIRECTIVE = /^[ \t]{0,3}::resource(?:\[[^\]\n]*\])?\{([^}\n]*)\}/gm;
@@ -40,7 +43,7 @@ const ATTRIBUTE = /([A-Za-z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s}]+))/g;
 
 const lockedPosts = new Map(
 	discoverLockedPosts().map((post) => [
-		resolve(POSTS_ROOT, post.file),
+		resolve(contentRootOf(post.section, ROOT), post.file),
 		post.password,
 	]),
 );
@@ -82,7 +85,9 @@ for (const file of markdownFiles(CONTENT_ROOT)) {
 		// Independently encrypted resources are sealed by encrypt-locked.mjs
 		// and must never be copied into the public /_astro/ directory.
 		if (password && (!postPassword || password !== postPassword)) continue;
-		const source = resolveResourceFile(src, dirname(file), POSTS_ROOT);
+		const section = contentSectionOfFile(file, ROOT);
+		const contentRoot = contentRootOf(section?.name ?? "posts", ROOT);
+		const source = resolveResourceFile(src, dirname(file), contentRoot);
 		if (!source) {
 			// The remark plugin fails the build on this; only reachable when a
 			// cached render skipped it.
