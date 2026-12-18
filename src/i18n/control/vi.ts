@@ -126,6 +126,22 @@ export const vi: Partial<Record<ControlKey, string>> = {
 	debugYes: "Có",
 	debugNo: "Không",
 	debugNotSupported: "Trình duyệt không hỗ trợ Service Worker",
+	debugBackendTitle: "Địa chỉ API backend",
+	debugBackendDesc:
+		"Ghi đè địa chỉ backend lúc build bằng địa chỉ tùy chỉnh. Chỉ lưu trên trình duyệt này; để trống để dùng giá trị mặc định. Có hiệu lực ngay với các yêu cầu tiếp theo.",
+	debugBackendAuth: "Backend đăng nhập / khóa",
+	debugBackendAuthDesc:
+		"Ghi đè URL gốc của API đăng nhập, tài khoản và khóa bài viết (nối thêm /api/...).",
+	debugBackendTwikoo: "Backend bình luận Twikoo",
+	debugBackendTwikooDesc:
+		"Ghi đè địa chỉ dùng cho phần bình luận và trang quản trị Twikoo.",
+	debugBackendCounter: "Backend bộ đếm MoeCounter",
+	debugBackendCounterDesc:
+		"Ghi đè địa chỉ API đếm lượt truy cập (có hiệu lực sau khi tải lại trang).",
+	debugBackendPlaceholder: "Để trống để dùng địa chỉ mặc định",
+	debugBackendReset: "Đặt lại",
+	debugBackendInvalid:
+		"Nhập địa chỉ bắt đầu bằng http:// hoặc https://, hoặc để trống để dùng mặc định.",
 	unitMinute: "phút",
 	unitHour: "giờ",
 	unitDay: "ngày",

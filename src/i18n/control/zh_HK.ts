@@ -76,6 +76,20 @@ export const zh_HK: Partial<Record<ControlKey, string>> = {
 	debugYes: "是",
 	debugNo: "否",
 	debugNotSupported: "目前瀏覽器不支援 Service Worker",
+	debugBackendTitle: "後端 API 位址",
+	debugBackendDesc:
+		"以自訂位址覆寫建置時的後端設定，僅儲存在本機瀏覽器，留空則使用預設位址；後續請求即時生效。",
+	debugBackendAuth: "登入／密鑰後端",
+	debugBackendAuthDesc:
+		"覆寫登入、帳戶與文章密鑰介面的 API 基礎位址（其後拼接 /api/...）。",
+	debugBackendTwikoo: "Twikoo 留言後端",
+	debugBackendTwikooDesc: "覆寫留言區與 Twikoo 管理端的請求位址。",
+	debugBackendCounter: "MoeCounter 計數後端",
+	debugBackendCounterDesc: "覆寫站點訪問量計數介面位址（重新整理頁面後生效）。",
+	debugBackendPlaceholder: "留空使用預設位址",
+	debugBackendReset: "恢復預設",
+	debugBackendInvalid:
+		"請輸入以 http:// 或 https:// 開頭的位址，留空可恢復預設。",
 	statusOnline: "線上",
 	statusOffline: "離線",
 	statusNetwork: "網絡",

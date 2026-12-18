@@ -128,9 +128,7 @@ import TkComment from "./TkComment.vue";
 import TkSubmit from "./TkSubmit.vue";
 
 /** 组件事件（1.x `$emit` 同名保留） */
-const emit = defineEmits<{
-	(e: "refreshed"): void;
-}>();
+const emit = defineEmits<(e: "refreshed") => void>();
 
 /** 列表加载中 */
 const loading = ref(true);

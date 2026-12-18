@@ -206,3 +206,26 @@ export type ExpressiveCodeConfig = {
 	/** 深色模式使用的代码高亮主题（必须是 dark 类型） */
 	themeDark: string;
 };
+
+export type TwikooConfig = {
+	/** 后端地址（HTTP 形态）或云开发 envId */
+	envId?: string;
+	/** 云函数名（缺省 twikoo） */
+	funcName?: string;
+	/** 挂载点选择器（缺省 #twikoo） */
+	el?: string;
+	/** 页面路径（缺省 location.pathname） */
+	path?: string;
+	/** 页面完整地址 */
+	href?: string;
+	/** 语言（缺省自动检测） */
+	lang?: string;
+	/**
+	 * 语言分片基址（缺省从主脚本自身 URL 推导）。
+	 * CDN / 子路径部署自动推导失准时可显式指定，如 `https://cdn.example.com/twikoo`。
+	 */
+	localeBaseUrl?: string;
+	useSiteCodeRenderer?: boolean;
+	/** 其他前端配置项（管理面板透传） */
+	[key: string]: unknown;
+};

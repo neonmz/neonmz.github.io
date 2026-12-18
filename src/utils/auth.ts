@@ -10,6 +10,7 @@
 
 import { get, type Writable, writable } from "svelte/store";
 import { authConfig } from "@/config";
+import { resolveBackendAddress } from "@/utils/backend-override";
 
 export interface AuthUser {
 	id: string;
@@ -84,8 +85,9 @@ function setSession(nextToken: string | null, nextUser: AuthUser | null): void {
 }
 
 function apiUrl(path: string): string {
-	if (!authConfig.apiBase) throw new Error("API base is not configured");
-	return `${authConfig.apiBase}${path}`;
+	const base = resolveBackendAddress("auth", authConfig.apiBase);
+	if (!base) throw new Error("API base is not configured");
+	return `${base}${path}`;
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

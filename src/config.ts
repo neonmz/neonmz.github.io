@@ -13,6 +13,7 @@ import type {
 	NavBarConfig,
 	ProfileConfig,
 	SiteConfig,
+	TwikooConfig,
 } from "./types/config";
 import { LinkPreset } from "./types/config";
 
@@ -303,6 +304,16 @@ export const expressiveCodeConfig: ExpressiveCodeConfig = {
 	// 主题的切换由 astro.config.mjs 里的 themeCssSelector 绑定到 .dark class 完成。
 	themeLight: "github-light",
 	themeDark: "github-dark",
+};
+
+/** Twikoo 评论区配置（仅纯配置项；运行时扩展钩子如 codeRenderer 在 twikoo 运行时挂载） */
+export const twikooConfig: TwikooConfig = {
+	envId: import.meta.env.PUBLIC_TWIKOO_ENVID, // 腾讯云环境填 envId；Vercel 环境填地址（https://xxx.vercel.app）
+	el: "#comments", // 容器元素
+	useSiteCodeRenderer: true,
+	// region: 'ap-guangzhou', // 环境地域，默认为 ap-shanghai，腾讯云环境填 ap-shanghai 或 ap-guangzhou；Vercel 环境不填
+	// path: location.pathname, // 用于区分不同文章的自定义 js 路径，如果您的文章路径不是 location.pathname，需传此参数
+	// lang: 'zh-CN', // 用于手动设定评论区语言，支持的语言列表 https://github.com/twikoojs/twikoo/blob/main/packages/client/src/i18n/index.ts
 };
 
 /**

@@ -134,6 +134,22 @@ export const en = {
 	debugYes: "Yes",
 	debugNo: "No",
 	debugNotSupported: "Service Worker is not supported",
+	debugBackendTitle: "Backend API addresses",
+	debugBackendDesc:
+		"Override the build-time backend addresses with custom values. Stored only in this browser; leave blank to use the defaults. Applies to subsequent requests immediately.",
+	debugBackendAuth: "Sign-in / keys backend",
+	debugBackendAuthDesc:
+		"Overrides the API base for sign-in, account, and article key endpoints (paths like /api/... are appended).",
+	debugBackendTwikoo: "Twikoo comment backend",
+	debugBackendTwikooDesc:
+		"Overrides the endpoint used by the comment section and Twikoo admin.",
+	debugBackendCounter: "MoeCounter endpoint",
+	debugBackendCounterDesc:
+		"Overrides the site visit counter endpoint (takes effect after reload).",
+	debugBackendPlaceholder: "Leave blank to use the default",
+	debugBackendReset: "Reset",
+	debugBackendInvalid:
+		"Enter an address starting with http:// or https://, or leave blank to use the default.",
 
 	unitMinute: "min",
 	unitHour: "h",

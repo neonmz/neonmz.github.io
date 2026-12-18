@@ -118,6 +118,20 @@ export const th: Partial<Record<ControlKey, string>> = {
 	debugYes: "ใช่",
 	debugNo: "ไม่",
 	debugNotSupported: "เบราว์เซอร์นี้ไม่รองรับ Service Worker",
+	debugBackendTitle: "ที่อยู่ API ของแบ็กเอนด์",
+	debugBackendDesc:
+		"แทนที่ที่อยู่แบ็กเอนด์ที่ตั้งไว้ตอนสร้างด้วยที่อยู่กำหนดเอง เก็บไว้ในเบราว์เซอร์นี้เท่านั้น เว้นว่างไว้เพื่อใช้ค่าเริ่มต้น มีผลกับการร้องขอถัดไปทันที",
+	debugBackendAuth: "แบ็กเอนด์เข้าสู่ระบบ / คีย์",
+	debugBackendAuthDesc:
+		"แทนที่ URL ฐานของ API เข้าสู่ระบบ บัญชี และคีย์บทความ (จะต่อท้ายด้วย /api/...)",
+	debugBackendTwikoo: "แบ็กเอนด์ความคิดเห็น Twikoo",
+	debugBackendTwikooDesc: "แทนที่ที่อยู่ที่ใช้โดยส่วนความคิดเห็นและหน้าจัดการ Twikoo",
+	debugBackendCounter: "แบ็กเอนด์ตัวนับ MoeCounter",
+	debugBackendCounterDesc: "แทนที่ที่อยู่ API ตัวนับผู้เข้าชมเว็บไซต์ (มีผลหลังโหลดหน้าใหม่)",
+	debugBackendPlaceholder: "เว้นว่างเพื่อใช้ที่อยู่เริ่มต้น",
+	debugBackendReset: "คืนค่าเริ่มต้น",
+	debugBackendInvalid:
+		"กรอกที่อยู่ที่ขึ้นต้นด้วย http:// หรือ https:// หรือเว้นว่างเพื่อใช้ค่าเริ่มต้น",
 	unitMinute: "นาที",
 	unitHour: "ชม.",
 	unitDay: "วัน",

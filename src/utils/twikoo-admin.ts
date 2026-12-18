@@ -2,12 +2,13 @@
  * Twikoo 管理端 API 客户端（HTTP 形态，对应 ../twikoo 后端）。
  *
  * 协议（与 Twikoo 1.x/2.x 一致）：
- *  - POST JSON 到 twikooOptions.envId，载荷 `{ accessToken, event, ...data, envId }`；
+ *  - POST JSON 到 twikooConfig.envId，载荷 `{ accessToken, event, ...data, envId }`；
  *  - 管理密码载荷 = md5(明文)，同时作为 accessToken 存 localStorage `twikoo-access-token`；
  *  - 响应 `code !== 0` 视为业务错误，message 直接展示。
  */
 import md5 from "blueimp-md5";
-import { twikooOptions } from "@/components/twikoo/config";
+import { twikooConfig } from "@/config";
+import { resolveBackendAddress } from "@/utils/backend-override";
 
 const TOKEN_KEY = "twikoo-access-token";
 
@@ -76,7 +77,7 @@ async function call<T extends Record<string, unknown>>(
 	event: string,
 	data: Record<string, unknown> = {},
 ): Promise<T> {
-	const url = twikooOptions.envId;
+	const url = resolveBackendAddress("twikoo", twikooConfig.envId ?? "");
 	if (!url) throw new TwikooAdminError("Twikoo 后端地址未配置");
 	const accessToken = getTwikooToken();
 	let response: Response;

@@ -11,7 +11,9 @@
  *   跨域拦截的可能性由展示层文案（ERROR_NETWORK_DESC）说明。
  */
 
-import { twikooOptions } from "../config";
+import { twikooConfig } from "@/config";
+import { resolveBackendAddress } from "@/utils/backend-override";
+import { enhanceCodeBlocks } from "@/utils/ec-render";
 import { fetchText, TwikooFetchTimeoutError } from "./http";
 
 /** TwikooError kind 八分类（分类表；CORS 仅为兼容保留，实际不再抛出）*/
@@ -158,7 +160,13 @@ export type TcbInstance = { app: TcbApp; auth?: TcbAuth } | null;
 /** 全局应用状态（view 渲染时注入；Options API 全局属性对齐）*/
 const appState: { tcb: TcbInstance; options: Record<string, unknown> } = {
 	tcb: null,
-	options: twikooOptions,
+	// 站点运行时默认选项：主 config 只放纯配置，Expressive Code 渲染器在这里挂载
+	options: {
+		...twikooConfig,
+		...(twikooConfig.useSiteCodeRenderer
+			? { codeRenderer: enhanceCodeBlocks }
+			: {}),
+	},
 };
 
 /**
@@ -277,12 +285,14 @@ export async function call(
 	data: Record<string, unknown> = {},
 ): Promise<Record<string, unknown>> {
 	const activeTcb = tcb ?? appState.tcb;
-	const envId: string | undefined =
+	const configuredEnvId =
 		typeof data.envId === "string"
 			? data.envId
 			: typeof appState.options.envId === "string"
 				? appState.options.envId
-				: undefined;
+				: "";
+	// Debug 页可运行时覆盖 Twikoo 后端地址；覆盖为空时沿用构建配置
+	const envId = resolveBackendAddress("twikoo", configuredEnvId);
 	const funcName: string =
 		typeof data.funcName === "string"
 			? data.funcName
@@ -295,7 +305,7 @@ export async function call(
 			data: { event, ...data },
 		});
 	}
-	if (typeof envId === "string" && isUrl(envId)) {
+	if (isUrl(envId)) {
 		return await httpCall(envId, { event, ...data });
 	}
 	throw new Error("缺少 envId 配置 - https://twikoo.js.org");

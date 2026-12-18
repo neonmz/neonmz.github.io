@@ -123,6 +123,20 @@ export const zh_CN: Partial<Record<ControlKey, string>> = {
 	debugYes: "是",
 	debugNo: "否",
 	debugNotSupported: "当前浏览器不支持 Service Worker",
+	debugBackendTitle: "后端 API 地址",
+	debugBackendDesc:
+		"用自定义地址覆盖构建时的后端配置，仅保存在本机浏览器，留空则使用默认地址；后续请求立即生效。",
+	debugBackendAuth: "登录 / 密钥后端",
+	debugBackendAuthDesc:
+		"覆盖登录、账户与文章密钥接口的 API 基础地址（其后拼接 /api/...）。",
+	debugBackendTwikoo: "Twikoo 评论后端",
+	debugBackendTwikooDesc: "覆盖评论区与 Twikoo 管理端的请求地址。",
+	debugBackendCounter: "MoeCounter 计数后端",
+	debugBackendCounterDesc: "覆盖站点访问量计数接口地址（刷新页面后生效）。",
+	debugBackendPlaceholder: "留空使用默认地址",
+	debugBackendReset: "恢复默认",
+	debugBackendInvalid:
+		"请输入以 http:// 或 https:// 开头的地址，留空可恢复默认。",
 
 	unitMinute: "分钟",
 	unitHour: "小时",

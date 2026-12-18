@@ -131,6 +131,22 @@ export const es: Partial<Record<ControlKey, string>> = {
 	debugYes: "Sí",
 	debugNo: "No",
 	debugNotSupported: "Service Worker no compatible",
+	debugBackendTitle: "Direcciones de la API del backend",
+	debugBackendDesc:
+		"Sustituye las direcciones del backend configuradas en la compilación. Solo se guarda en este navegador; déjalo vacío para usar los valores predeterminados. Se aplica de inmediato a las siguientes peticiones.",
+	debugBackendAuth: "Backend de inicio de sesión / claves",
+	debugBackendAuthDesc:
+		"Sustituye la URL base de la API de inicio de sesión, cuenta y claves de artículos (se añaden rutas como /api/...).",
+	debugBackendTwikoo: "Backend de comentarios Twikoo",
+	debugBackendTwikooDesc:
+		"Sustituye la dirección usada por los comentarios y la administración de Twikoo.",
+	debugBackendCounter: "Backend del contador MoeCounter",
+	debugBackendCounterDesc:
+		"Sustituye la dirección de la API del contador de visitas (se aplica tras recargar).",
+	debugBackendPlaceholder: "Déjalo vacío para usar la dirección predeterminada",
+	debugBackendReset: "Restablecer",
+	debugBackendInvalid:
+		"Introduce una dirección que empiece por http:// o https://; déjalo vacío para usar el valor predeterminado.",
 	unitMinute: "min",
 	unitHour: "h",
 	unitDay: "d",

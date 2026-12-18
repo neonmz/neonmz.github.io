@@ -128,6 +128,22 @@ export const id: Partial<Record<ControlKey, string>> = {
 	debugYes: "Ya",
 	debugNo: "Tidak",
 	debugNotSupported: "Service Worker tidak didukung",
+	debugBackendTitle: "Alamat API backend",
+	debugBackendDesc:
+		"Timpa alamat backend saat build dengan alamat khusus. Hanya disimpan di browser ini; kosongkan untuk memakai nilai default. Berlaku langsung untuk permintaan berikutnya.",
+	debugBackendAuth: "Backend masuk / kunci",
+	debugBackendAuthDesc:
+		"Timpa URL dasar API masuk, akun, dan kunci artikel (ditambah path seperti /api/...).",
+	debugBackendTwikoo: "Backend komentar Twikoo",
+	debugBackendTwikooDesc:
+		"Timpa alamat yang dipakai bagian komentar dan admin Twikoo.",
+	debugBackendCounter: "Backend penghitung MoeCounter",
+	debugBackendCounterDesc:
+		"Timpa alamat API penghitung kunjungan situs (berlaku setelah halaman dimuat ulang).",
+	debugBackendPlaceholder: "Kosongkan untuk memakai alamat default",
+	debugBackendReset: "Atur ulang",
+	debugBackendInvalid:
+		"Masukkan alamat yang diawali http:// atau https://, atau kosongkan untuk memakai default.",
 	unitMinute: "mnt",
 	unitHour: "j",
 	unitDay: "h",

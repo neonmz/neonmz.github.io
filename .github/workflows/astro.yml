@@ -66,6 +66,10 @@ jobs:
 
       # 构建 Astro
       - name: Build with Astro
+        env:
+          PUBLIC_TWIKOO_ENVID: ${{ vars.TWIKOO_ENVID }}
+          PUBLIC_COUNTER_ENDPOINT: ${{ vars.COUNTER_ENDPOINT }}
+          PUBLIC_AUTH_API_BASE: ${{ vars.AUTH_API_BASE }}
         run: pnpm build
         working-directory: ${{ env.BUILD_PATH }}
 

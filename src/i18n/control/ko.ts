@@ -126,6 +126,22 @@ export const ko: Partial<Record<ControlKey, string>> = {
 	debugYes: "예",
 	debugNo: "아니요",
 	debugNotSupported: "Service Worker를 지원하지 않습니다",
+	debugBackendTitle: "백엔드 API 주소",
+	debugBackendDesc:
+		"빌드 시 백엔드 설정을 사용자 지정 주소로 덮어씁니다. 이 브라우저에만 저장되며 비워 두면 기본값을 사용합니다. 이후 요청부터 즉시 적용됩니다.",
+	debugBackendAuth: "로그인 / 키 백엔드",
+	debugBackendAuthDesc:
+		"로그인, 계정, 문서 키 API의 베이스 주소를 덮어씁니다(뒤에 /api/... 경로가 붙습니다).",
+	debugBackendTwikoo: "Twikoo 댓글 백엔드",
+	debugBackendTwikooDesc:
+		"댓글 영역과 Twikoo 관리 화면의 요청 주소를 덮어씁니다.",
+	debugBackendCounter: "MoeCounter 카운터 백엔드",
+	debugBackendCounterDesc:
+		"사이트 방문 수 카운터 API 주소를 덮어씁니다(페이지를 새로고침한 후 적용).",
+	debugBackendPlaceholder: "비워 두면 기본 주소 사용",
+	debugBackendReset: "기본값으로",
+	debugBackendInvalid:
+		"http:// 또는 https://로 시작하는 주소를 입력하세요. 비워 두면 기본값으로 돌아갑니다.",
 	unitMinute: "분",
 	unitHour: "시간",
 	unitDay: "일",

@@ -131,6 +131,22 @@ export const tr: Partial<Record<ControlKey, string>> = {
 	debugYes: "Evet",
 	debugNo: "Hayır",
 	debugNotSupported: "Service Worker desteklenmiyor",
+	debugBackendTitle: "Arka uç API adresleri",
+	debugBackendDesc:
+		"Derleme sırasındaki arka uç adreslerini özel adreslerle geçersiz kılın. Yalnızca bu tarayıcıda saklanır; varsayılanı kullanmak için boş bırakın. Sonraki isteklerde hemen geçerli olur.",
+	debugBackendAuth: "Giriş / anahtar arka ucu",
+	debugBackendAuthDesc:
+		"Giriş, hesap ve makale anahtarı API'lerinin temel adresini geçersiz kılar (arkasına /api/... eklenir).",
+	debugBackendTwikoo: "Twikoo yorum arka ucu",
+	debugBackendTwikooDesc:
+		"Yorum bölümü ve Twikoo yönetiminin kullandığı adresi geçersiz kılar.",
+	debugBackendCounter: "MoeCounter sayaç arka ucu",
+	debugBackendCounterDesc:
+		"Site ziyaret sayacı API adresini geçersiz kılar (sayfa yenilendikten sonra geçerli olur).",
+	debugBackendPlaceholder: "Varsayılan adresi kullanmak için boş bırakın",
+	debugBackendReset: "Sıfırla",
+	debugBackendInvalid:
+		"http:// veya https:// ile başlayan bir adres girin; varsayılana dönmek için boş bırakın.",
 	unitMinute: "dk",
 	unitHour: "sa",
 	unitDay: "g",

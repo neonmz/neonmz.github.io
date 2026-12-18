@@ -132,6 +132,22 @@ export const ja: Partial<Record<ControlKey, string>> = {
 	debugYes: "はい",
 	debugNo: "いいえ",
 	debugNotSupported: "このブラウザは Service Worker に対応していません",
+	debugBackendTitle: "バックエンド API アドレス",
+	debugBackendDesc:
+		"ビルド時のバックエンド設定をカスタムアドレスで上書きします。このブラウザにのみ保存され、空欄なら既定値を使用します。以降のリクエストから即時反映されます。",
+	debugBackendAuth: "ログイン / キー API",
+	debugBackendAuthDesc:
+		"ログイン・アカウント・記事キー API のベース URL を上書きします（後ろに /api/... を付加）。",
+	debugBackendTwikoo: "Twikoo コメント API",
+	debugBackendTwikooDesc:
+		"コメント欄と Twikoo 管理画面が使用するリクエスト先を上書きします。",
+	debugBackendCounter: "MoeCounter カウンター API",
+	debugBackendCounterDesc:
+		"サイトの訪問数カウンター API の URL を上書きします（ページ再読み込み後に反映）。",
+	debugBackendPlaceholder: "空欄で既定のアドレスを使用",
+	debugBackendReset: "既定に戻す",
+	debugBackendInvalid:
+		"http:// または https:// で始まるアドレスを入力してください。空欄にすると既定に戻ります。",
 
 	unitMinute: "分",
 	unitHour: "時間",
