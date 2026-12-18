@@ -27,7 +27,6 @@ import {
 	on as busOn,
 	EVENT_SHOW_ADMIN_ENTRY,
 } from "./utils/bus";
-import { resetLazyLoadStatus } from "./utils/http.ts";
 
 /** 管理面板是否展开 */
 const showAdmin = ref(false);
@@ -43,7 +42,6 @@ function onShowAdminEntry(show: unknown): void {
 }
 
 onMounted(() => {
-	resetLazyLoadStatus(location.pathname);
 	busOn(EVENT_SHOW_ADMIN_ENTRY, onShowAdminEntry);
 });
 

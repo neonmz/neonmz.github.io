@@ -11,7 +11,7 @@
   - 公开配置同时写入共享 `serverConfig`（`TkComment` 判定 `IS_ADMIN`/`LIGHTBOX` 用）。
 -->
 <template>
-  <div class="tk-comments">
+  <div ref="commentsRootRef" class="tk-comments">
     <TkSubmit :config="config" @load="initComments" @error="onError" />
     <div v-loading="loading" class="tk-comments-container">
       <div class="tk-comments-title">
@@ -126,6 +126,7 @@ import {
 import { off as busOff, on as busOn, EVENT_CONFIG_UPDATED } from "../utils/bus";
 import { vLoading } from "../utils/directives";
 import { setServerConfig } from "../utils/state";
+import { type VisibleWait, waitForVisible } from "../utils/wait";
 import TkComment from "./TkComment.vue";
 import TkSubmit from "./TkSubmit.vue";
 
@@ -182,6 +183,10 @@ const showSearch = ref(false);
 const requestVersion = ref(0);
 /** 搜索输入框引用 */
 const searchInputRef = ref<{ focus(): void }>();
+/** 评论区根节点（懒加载观察的兜底目标） */
+const commentsRootRef = ref<HTMLElement>();
+/** 首屏懒加载等待句柄（组件卸载时取消） */
+let visibleWait: VisibleWait | null = null;
 
 /** 拉取公开配置并写入共享 serverConfig（1.x initConfig 对齐；失败仅告警不阻断列表加载） */
 async function initConfig(): Promise<void> {
@@ -198,8 +203,7 @@ async function initConfig(): Promise<void> {
 }
 
 /**
- * 完篇阅读量：与 GET_CONFIG 共用同一条可视门控的 call() 通道
- * （utils/http.ts 的 fetchText 会等到 #twikoo 进入视口才真正发请求）。
+ * 完篇阅读量：与 GET_CONFIG 一同在评论区接近视口后触发。
  * 只自增当前 URL 计数（scope:'url'），不碰站点总量，结果广播给 MoeCounter。
  */
 async function initViewCount(): Promise<void> {
@@ -454,16 +458,40 @@ function onConfigRefresh(): void {
 	void refreshPreservingState();
 }
 
+/**
+ * 解析懒加载观察目标：优先使用全局配置的 `el` 选择器（兼容自定义挂载点），
+ * 缺失或选择器无效时回退到评论区根节点。
+ * @returns 观察目标元素
+ */
+function resolveLazyTarget(): Element | null {
+	const root = commentsRootRef.value ?? null;
+	const selector = getAppState().options.el;
+	if (typeof selector !== "string" || !selector) return root;
+	try {
+		return document.querySelector(selector) ?? root;
+	} catch (e) {
+		logger.warn("评论懒加载选择器无效", e);
+		return root;
+	}
+}
+
 onMounted(() => {
-	void initConfig();
-	void initViewCount();
-	void initComments();
+	// 评论区接近视口后才发起首屏请求（HTTP / 云开发通道统一受控；提前 100px 触发）
+	visibleWait = waitForVisible(resolveLazyTarget(), "100px 0px");
+	void visibleWait.promise.then((visible) => {
+		if (!visible) return;
+		void initConfig();
+		void initViewCount();
+		void initComments();
+	});
 	// 保存配置后同步刷新配置和评论可见性（1.x app.$on('configUpdated') 等价物）
 	busOn(EVENT_CONFIG_UPDATED, onConfigUpdated);
 	busOn(EVENT_CONFIG_UPDATED, onConfigRefresh);
 });
 
 onUnmounted(() => {
+	visibleWait?.cancel();
+	visibleWait = null;
 	busOff(EVENT_CONFIG_UPDATED, onConfigUpdated);
 	busOff(EVENT_CONFIG_UPDATED, onConfigRefresh);
 });

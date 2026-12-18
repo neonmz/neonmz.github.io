@@ -1,11 +1,15 @@
-import { twikooOptions } from "../config";
-import { AsyncCondition } from "./wait";
-
-/** 请求因超过时限被主动中止，与网络失败或跨域拦截区分。 */
+/**
+ * 请求因超过时限被主动中止，与网络失败或跨域拦截区分。
+ */
 export class TwikooFetchTimeoutError extends Error {}
 
-/** 拉取响应及文本，30 秒时限覆盖等待响应头和读取响应体的全过程。 */
-export async function fetchTextOri(
+/**
+ * 拉取响应及文本，30 秒时限覆盖等待响应头和读取响应体的全过程。
+ * @param url 请求地址
+ * @param options fetch 选项
+ * @returns 响应对象与响应文本
+ */
+export async function fetchText(
 	url: string,
 	options: RequestInit = {},
 ): Promise<{ response: Response; text: string }> {
@@ -25,62 +29,4 @@ export async function fetchTextOri(
 	} finally {
 		clearTimeout(timer);
 	}
-}
-
-// let fetchTextEntry = fetchTextWait;
-
-const cond = new AsyncCondition();
-cond.setResetCallback(observe_el);
-
-async function fetchTextWait(
-	url: string,
-	options: RequestInit = {},
-): Promise<{ response: Response; text: string }> {
-	await cond.wait(location.pathname).catch((reason: Error) => {
-		if (reason.message === "Page changed")
-			throw new TwikooFetchTimeoutError("Page changed");
-		throw reason;
-	});
-	return await fetchTextOri(url, options);
-}
-
-let el: HTMLDivElement | null;
-
-const observer = new IntersectionObserver(
-	(entries) => {
-		entries.forEach((entry) => {
-			if (entry.isIntersecting) {
-				cond.notify();
-				observer.unobserve(entry.target);
-				el = null;
-			}
-		});
-	},
-	{
-		rootMargin: "100px 0px",
-	},
-);
-const opt = twikooOptions;
-
-function observe_el() {
-	if (el) observer.unobserve(el);
-	el = document.querySelector((opt.el as string) || "#twikoo");
-
-	if (!el) {
-		cond.reject(new Error(`Twikoo container not found: ${opt.el}`));
-	} else {
-		observer.observe(el);
-	}
-}
-
-export async function fetchText(
-	url: string,
-	options: RequestInit = {},
-): Promise<{ response: Response; text: string }> {
-	return await fetchTextWait(url, options);
-}
-
-export function resetLazyLoadStatus(path: string): void {
-	cond.reset(path);
-	observe_el();
 }

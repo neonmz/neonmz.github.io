@@ -1,57 +1,77 @@
-export class AsyncCondition {
-	private _resolves: Array<() => void> = [];
-	private _rejects: Array<(reason: Error) => void> = [];
-	private _flag = false;
-	private _error: Error | null = null;
-	private _path = "";
-	private _cb: (() => void) | undefined;
+/**
+ * 评论区首屏懒加载门控：等待目标元素接近视口后再发起评论请求。
+ *
+ * 以「等待可见」的 Promise 形式提供给组件显式调用，不侵入底层请求函数；
+ * 因此 HTTP 与云开发通道都能统一受控。单页应用换页时新等待会取消上一个观察，
+ * 避免 Swup 替换 DOM 后遗留 IntersectionObserver。
+ */
 
-	wait(path: string): Promise<void> {
-		if (!this._path) this._path = path;
-		else this.reset(path);
+/** 可见性等待句柄 */
+export interface VisibleWait {
+	/** 进入视口时 resolve(true)，被取消时 resolve(false) */
+	promise: Promise<boolean>;
+	/** 取消观察（组件卸载 / 被新的等待接管） */
+	cancel(): void;
+}
 
-		if (this._flag) {
-			return Promise.resolve();
-		}
-		if (this._error) {
-			return Promise.reject(this._error);
-		}
+/** 当前活跃的等待（同一时间只保留最新评论区的观察） */
+let activeWait: VisibleWait | null = null;
 
-		return new Promise<void>((resolve, reject) => {
-			this._resolves.push(resolve);
-			this._rejects.push(reject);
-		});
+/**
+ * 等待目标元素进入视口（可提前 rootMargin 触发）。
+ * @param target 被观察元素；缺失或环境不支持时立即放行
+ * @param rootMargin 视口提前量（默认 `"100px 0px"`）
+ * @returns 可取消的等待句柄
+ */
+export function waitForVisible(
+	target: Element | null,
+	rootMargin = "100px 0px",
+): VisibleWait {
+	activeWait?.cancel();
+
+	if (!target || typeof IntersectionObserver === "undefined") {
+		const immediate: VisibleWait = {
+			promise: Promise.resolve(true),
+			cancel: () => {},
+		};
+		activeWait = immediate;
+		return immediate;
 	}
 
-	notify(): void {
-		this._flag = true;
-		this._resolves.forEach((r) => void r());
-		this._resolves = [];
-		this._rejects = [];
-	}
+	let observer: IntersectionObserver | null = null;
+	let settled = false;
+	let resolvePromise: (visible: boolean) => void = () => {};
+	let wait: VisibleWait;
 
-	reject(reason: Error): void {
-		this._error = reason;
-		this._rejects.forEach((r) => void r(reason));
-		this._rejects = [];
-		this._resolves = [];
-	}
+	const promise = new Promise<boolean>((resolve) => {
+		resolvePromise = resolve;
+	});
 
-	reset(path: string): void {
-		if (path === this._path) return;
-		if (this._rejects.length) {
-			const reason = new Error("Page changed");
-			this._rejects.forEach((r) => void r(reason));
-		}
-		this._flag = false;
-		this._error = null;
-		this._resolves = [];
-		this._rejects = [];
-		this._path = "";
-		if (this._cb) this._cb();
-	}
+	/**
+	 * 结束等待并清理观察。
+	 * @param visible 是否进入视口
+	 */
+	const finish = (visible: boolean): void => {
+		if (settled) return;
+		settled = true;
+		observer?.disconnect();
+		observer = null;
+		if (activeWait === wait) activeWait = null;
+		resolvePromise(visible);
+	};
 
-	setResetCallback(cb: () => void): void {
-		this._cb = cb;
-	}
+	wait = {
+		promise,
+		cancel: () => finish(false),
+	};
+
+	observer = new IntersectionObserver(
+		(entries) => {
+			if (entries.some((entry) => entry.isIntersecting)) finish(true);
+		},
+		{ rootMargin },
+	);
+	activeWait = wait;
+	observer.observe(target);
+	return wait;
 }
