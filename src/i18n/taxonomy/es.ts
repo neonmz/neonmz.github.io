@@ -9,6 +9,8 @@ export const es: TaxonomyTable = {
 		customization: "Personalización",
 		video: "Vídeo",
 		i18n: "i18n",
+		site: "Sitio",
+		changelog: "Registro de cambios",
 	},
 	category: {
 		examples: "Ejemplos",

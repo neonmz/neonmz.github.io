@@ -52,7 +52,11 @@ export async function getStaticPaths() {
 		paths.push({ params: { slug: key }, props: { entry: preferred } });
 	}
 
-	return paths;
+	// Reserved paths belong to /changelog/ list, pagination and archive routes.
+	const isReservedSlug = (slug: string) =>
+		slug === "archive" || slug === "page" || slug.startsWith("page/");
+
+	return paths.filter(({ params }) => !isReservedSlug(params.slug));
 }
 
 const {

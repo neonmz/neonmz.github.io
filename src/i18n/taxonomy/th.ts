@@ -9,6 +9,8 @@ export const th: TaxonomyTable = {
 		customization: "การปรับแต่ง",
 		video: "วิดีโอ",
 		i18n: "i18n",
+		site: "เว็บไซต์",
+		changelog: "บันทึกการอัปเดต",
 	},
 	category: {
 		examples: "ตัวอย่าง",

@@ -8,9 +8,10 @@ interface Props {
 	class?: string;
 	style?: string;
 	basePath?: string;
+	firstPageUrl?: string;
 }
 
-const { page, style, basePath = "/" } = Astro.props;
+const { page, style, basePath = "/", firstPageUrl } = Astro.props;
 
 const HIDDEN = -1;
 
@@ -48,7 +49,7 @@ if (r < page.lastPage) pages.push(page.lastPage);
 
 const getPageUrl = (p: number) => {
 	const normalizedBase = basePath.endsWith("/") ? basePath : `${basePath}/`;
-	if (p === 1) return normalizedBase;
+	if (p === 1) return firstPageUrl ?? normalizedBase;
 	return `${normalizedBase}${p}/`;
 };
 

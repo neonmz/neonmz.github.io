@@ -9,14 +9,16 @@ import {
 	formatChangelogTime,
 	getChangelogTimestamp,
 } from "@utils/changelog";
+import { getChangelogCategoryUrl } from "@utils/url-utils";
 import { Icon } from "astro-icon/components";
 import { siteConfig } from "@/config";
 
 interface Props {
 	entry: ChangelogEntry;
+	linkCategory?: boolean;
 }
 
-const { entry } = Astro.props;
+const { entry, linkCategory = false } = Astro.props;
 const { version, type, pinned, date, time, category } = entry.data;
 
 function typeI18nKey(value: string | undefined): I18nKey | null {
@@ -61,7 +63,11 @@ const isoDateTime = new Date(getChangelogTimestamp(entry)).toISOString();
 		categoryText && (
 			<span class="changelog-category text-50">
 				<Icon name="material-symbols:folder-rounded" aria-hidden="true" />
-				<span data-taxonomy-kind="category" data-taxonomy-key={categoryText}>{translateTaxonomy("category", categoryText, contentLang)}</span>
+				{linkCategory ? (
+					<a href={getChangelogCategoryUrl(categoryText)} data-taxonomy-kind="category" data-taxonomy-key={categoryText}>{translateTaxonomy("category", categoryText, contentLang)}</a>
+				) : (
+					<span data-taxonomy-kind="category" data-taxonomy-key={categoryText}>{translateTaxonomy("category", categoryText, contentLang)}</span>
+				)}
 			</span>
 		)
 	}
@@ -163,6 +169,17 @@ const isoDateTime = new Date(getChangelogTimestamp(entry)).toISOString();
 	.changelog-category :global(svg) {
 		width: 0.9em;
 		height: 0.9em;
+	}
+
+	.changelog-category a {
+		position: relative;
+		z-index: 2;
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.changelog-category a:hover {
+		color: var(--primary);
 	}
 
 	.changelog-pinned {

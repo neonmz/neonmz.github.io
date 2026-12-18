@@ -1,0 +1,34 @@
+---
+import ArchivePanel from "@components/ArchivePanel.svelte";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import {
+	changelogTranslationKeyOf,
+	getChangelogTitle,
+	getSortedChangelogEntries,
+} from "@utils/changelog";
+
+const entries = await getSortedChangelogEntries();
+const archiveEntries = entries.map((entry) => ({
+	slug: changelogTranslationKeyOf(entry),
+	data: {
+		title: getChangelogTitle(entry),
+		tags: entry.data.tags ?? [],
+		category: entry.data.category ?? "",
+		published: entry.data.date,
+		langVersions: (entry.data.langVersions ?? []).map((version) => ({
+			lang: version.lang,
+			title: version.title,
+		})),
+	},
+}));
+---
+
+<MainGridLayout title={i18n(I18nKey.archive)}>
+	<ArchivePanel
+		sortedPosts={archiveEntries}
+		entryPath="/changelog"
+		client:only="svelte"
+	/>
+</MainGridLayout>

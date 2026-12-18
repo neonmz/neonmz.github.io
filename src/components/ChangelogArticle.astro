@@ -17,7 +17,7 @@ import {
 	getChangelogTitle,
 	getChangelogUrl,
 } from "@utils/changelog";
-import { url } from "@utils/url-utils";
+import { getChangelogTagUrl, url } from "@utils/url-utils";
 import { Icon } from "astro-icon/components";
 import { siteConfig } from "@/config";
 
@@ -61,7 +61,7 @@ const minutes: number = remarkPluginFrontmatter.minutes ?? 0;
 				<span data-i18n-key={I18nKey.changelog}>{i18n(I18nKey.changelog)}</span>
 			</a>
 
-			<ChangelogMeta entry={entry} />
+			<ChangelogMeta entry={entry} linkCategory={true} />
 
 			<h1 class="changelog-article-title text-90">{title}</h1>
 			{description && <p class="changelog-article-desc text-50">{description}</p>}
@@ -134,7 +134,7 @@ const minutes: number = remarkPluginFrontmatter.minutes ?? 0;
 				tags.length > 0 && (
 					<footer class="changelog-tags">
 						{tags.map((tag) => (
-							<span class="changelog-tag">#<span data-taxonomy-kind="tag" data-taxonomy-key={tag}>{translateTaxonomy("tag", tag, currentLang)}</span></span>
+							<a class="changelog-tag" href={getChangelogTagUrl(tag)}>#<span data-taxonomy-kind="tag" data-taxonomy-key={tag}>{translateTaxonomy("tag", tag, currentLang)}</span></a>
 						))}
 					</footer>
 				)
@@ -248,6 +248,12 @@ const minutes: number = remarkPluginFrontmatter.minutes ?? 0;
 		background: color-mix(in oklab, var(--primary) 10%, transparent);
 		color: var(--primary);
 		font-size: 0.8rem;
+		text-decoration: none;
+		transition: color 0.2s ease;
+	}
+
+	.changelog-tag:hover {
+		color: var(--primary-hover, var(--primary));
 	}
 
 	@media (max-width: 640px) {

@@ -1,0 +1,296 @@
+---
+import { render } from "astro:content";
+import path from "node:path";
+import ChangelogMeta from "@components/ChangelogMeta.astro";
+import Pagination from "@components/control/Pagination.astro";
+import ImageWrapper from "@components/misc/ImageWrapper.astro";
+import I18nKey from "@i18n/i18nKey";
+import { translateTaxonomy } from "@i18n/taxonomy";
+import { i18n } from "@i18n/translation";
+import {
+	type ChangelogEntry,
+	changelogTranslationKeyOf,
+	getChangelogTitle,
+	getChangelogUrl,
+} from "@utils/changelog";
+import { getChangelogTagUrl, url } from "@utils/url-utils";
+import type { Page } from "astro";
+import { Icon } from "astro-icon/components";
+import { siteConfig } from "@/config";
+
+interface Props {
+	entries: ChangelogEntry[];
+	page: Page<ChangelogEntry>;
+}
+
+const { entries, page } = Astro.props;
+
+const items = await Promise.all(
+	entries.map(async (entry) => {
+		const slug = changelogTranslationKeyOf(entry);
+		const { remarkPluginFrontmatter } = await render(entry);
+		const langTexts = entry.data.langVersions.map((version) => ({
+			lang: version.lang,
+			title: version.title,
+			description: version.description,
+		}));
+		return {
+			entry,
+			title: getChangelogTitle(entry),
+			description:
+				entry.data.description?.trim() ||
+				remarkPluginFrontmatter.excerpt?.trim() ||
+				"",
+			tags: entry.data.tags ?? [],
+			image: entry.data.image?.trim() ?? "",
+			href: getChangelogUrl(slug),
+			langTextsAttr:
+				langTexts.length > 1 ? JSON.stringify(langTexts) : undefined,
+		};
+	}),
+);
+---
+
+<div class="changelog-page">
+	<section class="changelog-hero card-base">
+		<h1 class="changelog-title text-90" data-i18n-key={I18nKey.changelog}>
+			{i18n(I18nKey.changelog)}
+		</h1>
+		<p
+			class="changelog-description text-50"
+			data-i18n-key={I18nKey.changelogDescription}
+		>
+			{i18n(I18nKey.changelogDescription)}
+		</p>
+		<a
+			class="changelog-archive-link mt-4 inline-flex items-center gap-1.5 rounded-full border border-[var(--primary)] px-3 py-1 text-sm font-medium text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-[var(--card-bg)]"
+			href={url("/changelog/archive/")}
+		>
+			<Icon name="material-symbols:archive-rounded" aria-hidden="true" />
+			<span data-i18n-key={I18nKey.archive}>{i18n(I18nKey.archive)}</span>
+		</a>
+	</section>
+
+	{
+		items.length === 0 ? (
+			<section
+				class="changelog-empty card-base text-50"
+				data-i18n-key={I18nKey.changelogEmpty}
+			>
+				{i18n(I18nKey.changelogEmpty)}
+			</section>
+		) : (
+			<section class="changelog-list">
+				{items.map((item) => (
+					<div
+						class:list={[
+							"changelog-card",
+							"card-base",
+							"text-90",
+							{ "is-pinned": item.entry.data.pinned },
+						]}
+						data-post-lang-texts={item.langTextsAttr}
+					>
+						<a
+							class="changelog-card-overlay"
+							href={item.href}
+							aria-label={item.title}
+						></a>
+						<div class="changelog-card-main">
+							<ChangelogMeta entry={item.entry} linkCategory={true} />
+							<h2 class="changelog-card-title">
+								<span data-post-title>{item.title}</span>
+							</h2>
+							{item.description && (
+								<p class="changelog-card-desc text-50">
+									<span data-post-description>{item.description}</span>
+								</p>
+							)}
+								{item.tags.length > 0 && (
+									<div class="changelog-card-tags">
+										{item.tags.map((tag) => (
+											<a class="changelog-card-tag" href={getChangelogTagUrl(tag)}>#<span data-taxonomy-kind="tag" data-taxonomy-key={tag}>{translateTaxonomy("tag", tag, siteConfig.lang)}</span></a>
+										))}
+									</div>
+								)}
+						</div>
+						{item.image && (
+							<div class="changelog-card-cover">
+								<ImageWrapper
+									src={item.image}
+									basePath={path.join("content/changelog/", item.entry.id)}
+									alt={item.title}
+									class="w-full h-full"
+								/>
+							</div>
+						)}
+						<Icon
+							class="changelog-card-enter"
+							name="material-symbols:chevron-right-rounded"
+						/>
+					</div>
+				))}
+			</section>
+		)
+	}
+</div>
+<Pagination
+	class="mx-auto onload-animation mt-4"
+	page={page}
+	basePath="/changelog/page"
+	firstPageUrl={url("/changelog/")}
+	style={`animation-delay: calc(var(--content-delay) + ${entries.length * 50}ms)`}
+/>
+
+<style>
+	.changelog-page {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	.changelog-hero {
+		padding: 1.6rem;
+	}
+
+	.changelog-title {
+		margin: 0 0 0.5rem;
+		font-size: 2rem;
+		font-weight: 700;
+	}
+
+	.changelog-description {
+		margin: 0;
+	}
+
+	.changelog-archive-link :global(svg) {
+		width: 1rem;
+		height: 1rem;
+	}
+
+	.changelog-empty {
+		padding: 2.5rem 1.5rem;
+		text-align: center;
+	}
+
+	.changelog-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.9rem;
+	}
+
+	.changelog-card {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		padding: 1.2rem 1.4rem;
+		text-decoration: none;
+		transition:
+			transform 0.25s ease,
+			box-shadow 0.25s ease,
+			border-color 0.25s ease;
+	}
+
+	.changelog-card.is-pinned {
+		background:
+			linear-gradient(135deg, color-mix(in oklab, var(--primary) 10%, transparent), transparent 55%),
+			var(--card-bg);
+	}
+
+	.changelog-card:hover {
+		transform: translateY(-3px);
+		border-color: color-mix(in oklab, var(--primary) 45%, transparent);
+		box-shadow: 0 14px 35px rgba(0, 0, 0, 0.12);
+	}
+
+	.changelog-card-overlay {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+	}
+
+	.changelog-card-main {
+		position: relative;
+		min-width: 0;
+		flex: 1;
+	}
+
+	.changelog-card-title {
+		margin: 0.55rem 0 0.3rem;
+		font-size: 1.15rem;
+		font-weight: 700;
+		line-height: 1.4;
+	}
+
+	.changelog-card-desc {
+		margin: 0;
+		font-size: 0.92rem;
+		line-height: 1.55;
+	}
+
+	.changelog-card-tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin-top: 0.6rem;
+	}
+
+	.changelog-card-tag {
+		position: relative;
+		z-index: 2;
+		padding: 0.05rem 0.5rem;
+		border-radius: 999px;
+		background: color-mix(in oklab, var(--primary) 10%, transparent);
+		color: var(--primary);
+		font-size: 0.76rem;
+		line-height: 1.6;
+		text-decoration: none;
+		transition: color 0.2s ease;
+	}
+
+	.changelog-card-tag:hover {
+		color: var(--primary-hover, var(--primary));
+	}
+
+	.changelog-card-cover {
+		position: relative;
+		flex: 0 0 auto;
+		width: 8.5rem;
+		height: 5.4rem;
+		border-radius: 0.75rem;
+		overflow: hidden;
+	}
+
+	.changelog-card-enter {
+		position: relative;
+		flex: 0 0 auto;
+		width: 2rem;
+		height: 2rem;
+		color: var(--primary);
+		opacity: 0;
+		transform: translateX(-0.25rem);
+		transition:
+			opacity 0.25s ease,
+			transform 0.25s ease;
+	}
+
+	.changelog-card:hover .changelog-card-enter {
+		opacity: 1;
+		transform: translateX(0);
+	}
+
+	@media (max-width: 640px) {
+		.changelog-hero {
+			padding: 1.25rem;
+		}
+
+		.changelog-card {
+			padding: 1rem 1.1rem;
+		}
+
+		.changelog-card-cover {
+			display: none;
+		}
+	}
+</style>

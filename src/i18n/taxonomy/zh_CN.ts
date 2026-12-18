@@ -9,6 +9,8 @@ export const zh_CN: TaxonomyTable = {
 		customization: "自定义",
 		video: "视频",
 		i18n: "国际化",
+		site: "站点",
+		changelog: "更新日志",
 	},
 	category: {
 		examples: "示例",

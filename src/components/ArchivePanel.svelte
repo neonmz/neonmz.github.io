@@ -4,13 +4,15 @@ import { onMount } from "svelte";
 import { pickLanguage } from "@i18n/lang-core";
 import { translateTaxonomy } from "@i18n/taxonomy";
 import I18nKey from "../i18n/i18nKey";
-import { getPostUrlBySlug } from "../utils/url-utils";
+import { url } from "../utils/url-utils";
 import { language, translate } from "@/i18n/client";
 import { siteConfig } from "@/config";
 
 export let tags: string[] = [];
 export let categories: string[] = [];
 export let sortedPosts: Post[] = [];
+/** Detail-page path prefix: /posts for articles, /changelog for changelog entries. */
+export let entryPath = "/posts";
 
 interface PostLangVersion {
 	lang: string;
@@ -139,7 +141,7 @@ onMount(() => {
 
             {#each group.posts as post}
                 <a
-                        href={getPostUrlBySlug(post.slug)}
+                        href={url(`${entryPath}/${post.slug}/`)}
                         aria-label={getPostTitle(post, $language)}
                         class="group btn-plain !block h-10 w-full rounded-lg hover:text-[initial]"
                 >

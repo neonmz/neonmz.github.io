@@ -1,0 +1,25 @@
+---
+import ChangelogList from "@components/ChangelogList.astro";
+import { PAGE_SIZE } from "@constants/constants";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { getSortedChangelogEntries } from "@utils/changelog";
+import type { GetStaticPaths } from "astro";
+
+export const getStaticPaths = (async ({ paginate }) => {
+	const entries = await getSortedChangelogEntries();
+	const pages = paginate(entries, { pageSize: PAGE_SIZE });
+	// Page 1 is the static /changelog/ route; this route only builds /changelog/page/2/ onward.
+	return pages.filter(({ params }) => params.page !== undefined);
+}) satisfies GetStaticPaths;
+
+const { page } = Astro.props;
+---
+
+<MainGridLayout
+	title={i18n(I18nKey.changelog)}
+	description={i18n(I18nKey.changelogDescription)}
+>
+	<ChangelogList entries={page.data} page={page} />
+</MainGridLayout>

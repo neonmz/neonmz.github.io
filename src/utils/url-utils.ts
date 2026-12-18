@@ -35,6 +35,18 @@ export function getCategoryUrl(category: string | null): string {
 	return url(`/archive/?category=${encodeURIComponent(category.trim())}`);
 }
 
+export function getChangelogTagUrl(tag: string): string {
+	if (!tag.trim()) return url("/changelog/archive/");
+	return url(`/changelog/archive/?tag=${encodeURIComponent(tag.trim())}`);
+}
+
+export function getChangelogCategoryUrl(category: string | null): string {
+	if (!category?.trim()) return url("/changelog/archive/?uncategorized=true");
+	return url(
+		`/changelog/archive/?category=${encodeURIComponent(category.trim())}`,
+	);
+}
+
 export function getDir(path: string): string {
 	const lastSlashIndex = path.lastIndexOf("/");
 	if (lastSlashIndex < 0) {

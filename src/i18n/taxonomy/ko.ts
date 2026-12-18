@@ -9,6 +9,8 @@ export const ko: TaxonomyTable = {
 		customization: "사용자 지정",
 		video: "비디오",
 		i18n: "다국어",
+		site: "사이트",
+		changelog: "변경 로그",
 	},
 	category: {
 		examples: "예제",

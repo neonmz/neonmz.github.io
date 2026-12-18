@@ -9,6 +9,8 @@ export const ja: TaxonomyTable = {
 		customization: "カスタマイズ",
 		video: "動画",
 		i18n: "多言語化",
+		site: "サイト",
+		changelog: "更新履歴",
 	},
 	category: {
 		examples: "例",

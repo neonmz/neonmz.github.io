@@ -9,6 +9,8 @@ export const vi: TaxonomyTable = {
 		customization: "Tùy chỉnh",
 		video: "Video",
 		i18n: "i18n",
+		site: "Trang web",
+		changelog: "Nhật ký cập nhật",
 	},
 	category: {
 		examples: "Ví dụ",
