@@ -16,15 +16,44 @@ import { cacheModeFor } from "../net";
 import { EMPTY_PRAGMAS, parseManifest } from "./parse";
 import { getManifestSpecs, syncDynamicSpecs } from "./registry";
 
-/** 拉取单份清单的原文；非 2xx 直接抛错（由调用方决定失败范围） */
-export async function fetchManifestText(url: string): Promise<string> {
+/**
+ * 子清单文本缓存 key 前缀。父清单（如 /hash/_index）给出子清单的真实 hash，
+ * hash 相同则内容不变，可按「URL + hash」直接命中缓存，免去重复拉取。
+ */
+const SUBMANIFEST_CACHE_PREFIX = "/__submanifest__/";
+
+function submanifestCacheKey(url: string): string {
+	return `${SUBMANIFEST_CACHE_PREFIX}${encodeURIComponent(url)}`;
+}
+
+/**
+ * 拉取单份清单的原文；非 2xx 直接抛错（由调用方决定失败范围）。
+ * @param url 清单绝对 URL
+ * @param expectedHash 父清单登记的该清单 hash；传入且命中缓存时不发起网络请求
+ */
+export async function fetchManifestText(
+	url: string,
+	expectedHash?: string | null,
+): Promise<string> {
+	const hash = typeof expectedHash === "string" ? expectedHash.trim() : "";
+	const cacheKey = hash ? submanifestCacheKey(url) : "";
+	if (cacheKey) {
+		const cached = await metaGetJSON<{ hash?: unknown; text?: unknown }>(
+			cacheKey,
+		);
+		if (cached?.hash === hash && typeof cached.text === "string") {
+			return cached.text;
+		}
+	}
 	const res = await fetch(url, {
 		cache: cacheModeFor("manifest"),
 		credentials: "same-origin",
 		mode: "cors",
 	});
 	if (!res.ok) throw new Error(`manifest ${url} ${res.status}`);
-	return res.text();
+	const text = await res.text();
+	if (cacheKey) await metaPutJSON(cacheKey, { hash, text });
+	return text;
 }
 
 /** spec.url → 绝对 URL（桶 id） */
@@ -139,7 +168,9 @@ export function mergeBuckets(set: SourceSet): Manifest {
  */
 export async function fetchAllSpecBuckets(): Promise<Record<string, Manifest>> {
 	const ids = getManifestSpecs().map(bucketIdOf);
-	const results = await Promise.allSettled(ids.map(fetchManifestText));
+	const results = await Promise.allSettled(
+		ids.map((id) => fetchManifestText(id)),
+	);
 	const buckets: Record<string, Manifest> = Object.create(null);
 	results.forEach((r, i) => {
 		if (r.status === "fulfilled") buckets[ids[i]] = parseManifest(r.value);

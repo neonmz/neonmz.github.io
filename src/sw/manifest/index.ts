@@ -515,16 +515,58 @@ export function triggerGroupPrefetch(
 const scopeRunning = new Set<string>();
 const scopeLastTrigger = new Map<string, number>();
 
+/** 比较两份清单的单条 pragma 是否完全一致 */
+function samePragmas(
+	a: ManifestEntry["pragmas"],
+	b: ManifestEntry["pragmas"],
+): boolean {
+	return (
+		a.nocache === b.nocache &&
+		a.noprefetch === b.noprefetch &&
+		a.permanent === b.permanent &&
+		a.ttl === b.ttl &&
+		a.status === b.status &&
+		a.group === b.group &&
+		a.groupTrigger === b.groupTrigger &&
+		a.manifest === b.manifest &&
+		a.manifestScope === b.manifestScope
+	);
+}
+
+/** 比较两个清单桶内容（key / hash / pragma）是否一致 */
+function sameManifest(
+	a: Manifest | undefined,
+	b: Manifest | undefined,
+): boolean {
+	if (a === b) return true;
+	if (!a || !b) return false;
+	const ak = Object.keys(a);
+	const bk = Object.keys(b);
+	if (ak.length !== bk.length) return false;
+	for (const k of ak) {
+		const ea = a[k];
+		const eb = b[k];
+		if (!eb || ea.hash !== eb.hash) return false;
+		if (!samePragmas(ea.pragmas, eb.pragmas)) return false;
+	}
+	return true;
+}
+
 /**
  * 独立刷新一份清单：拉取 → 只替换自己的桶 → 重融合并视图。
- * 返回是否有条目更新；失败时抛错（由调用方吞掉）。
+ * 返回桶内容是否发生变化；失败时抛错（由调用方吞掉）。
  */
-async function refreshSpecBucket(spec: ManifestSpec): Promise<boolean> {
+async function refreshSpecBucket(
+	spec: ManifestSpec,
+	options: { broadcast?: boolean; expectedHash?: string | null } = {},
+): Promise<boolean> {
+	const shouldBroadcast = options.broadcast !== false;
 	const bid = bucketIdOf(spec);
-	const text = await fetchManifestText(bid);
+	const text = await fetchManifestText(bid, options.expectedHash);
 	const entries = parseManifest(text);
 	const set = await loadStoredSet();
 	const prev = set.buckets[bid];
+	const changed = !sameManifest(prev, entries);
 	const updated = Object.keys(entries).filter(
 		(k) => !prev?.[k] || prev[k].hash !== entries[k].hash,
 	);
@@ -534,17 +576,23 @@ async function refreshSpecBucket(spec: ManifestSpec): Promise<boolean> {
 	await saveSet(set);
 	// 该清单移除的条目进宽限期（到期后的下一次 sync 真正删除）
 	if (removedKeys.length) await deferRemoval(removedKeys);
-	if (updated.length) {
+	// 只有真正会下载落盘的条目才算更新（nocache / noprefetch / manifest 永不落盘，
+	// 与 doSync 末尾广播口径一致，避免多次/误报的全局更新推送）
+	const downloadable = updated.filter((k) => {
+		const pragmas = entries[k].pragmas;
+		return !pragmas.nocache && !pragmas.noprefetch && !pragmas.manifest;
+	});
+	if (shouldBroadcast && downloadable.length) {
 		broadcast({
 			type: "sw:update",
-			updated,
+			updated: downloadable,
 			removed: removedKeys,
-			hasEntryUpdate: updated.some(isEntryFile),
+			hasEntryUpdate: downloadable.some(isEntryFile),
 			initial: false,
 			manifest: spec.url,
 		});
 	}
-	return updated.length > 0;
+	return changed;
 }
 
 /**
@@ -713,22 +761,13 @@ export async function doSync({
 		primaryBuckets[primaryIds[i]] = parseManifest(primaryTexts[i]);
 	});
 
-	// 主清单是否发生更新（hash 变化 / 新增 / 移除 / 首次出现该桶）
+	// 主清单是否发生更新（hash / pragma 变化、新增、移除或首次出现该桶）
 	let primaryChanged = false;
 	for (const bid of Object.keys(primaryBuckets)) {
-		const prev = set.buckets[bid];
-		const next = primaryBuckets[bid];
-		if (!prev || Object.keys(prev).length !== Object.keys(next).length) {
+		if (!sameManifest(set.buckets[bid], primaryBuckets[bid])) {
 			primaryChanged = true;
 			break;
 		}
-		for (const k of Object.keys(next)) {
-			if (!prev[k] || prev[k].hash !== next[k].hash) {
-				primaryChanged = true;
-				break;
-			}
-		}
-		if (primaryChanged) break;
 	}
 
 	/* ---- 第二阶段：按各自 update 模式选定并拉取非主清单（互相独立，
@@ -767,23 +806,37 @@ export async function doSync({
 			}
 		}),
 	);
-	// 容器驱动的清单更新：重拉清单本体并做内部更新检查（内部 diff 出的条目
-	// 会立即下载并记账，主流程随后的合并 diff 不会重复下载它们）
-	await Promise.all(
-		delegatedRefresh.map((spec) => refreshSpecBucket(spec).catch(() => false)),
+	// 容器驱动的清单更新：重拉清单本体并做内部更新检查。
+	// 这里不单独广播：所有变更由下方合并 diff 后统一广播一次，避免一次 sync
+	// 对每个容器清单各推一次 sw:update、随后末尾再推一次。
+	const delegatedResults = await Promise.all(
+		delegatedRefresh.map((spec) =>
+			refreshSpecBucket(spec, {
+				broadcast: false,
+				expectedHash: containerHashOf(mergedNow, spec),
+			}).catch(() => false),
+		),
 	);
+	const delegatedChanged = delegatedResults.some(Boolean);
 
 	/* ---- 第三阶段：装配新桶集合，产出合并视图 ---- */
 	const buckets: Record<string, Manifest> = { ...set.buckets };
 	const stamps: Record<string, number> = { ...set.stamps };
+	let stampsDirty = false;
+	// 是否有任何桶内容（含 pragma）相对同步前发生变化；否则可跳过整轮缓存扫描
+	let manifestsChanged = primaryChanged || delegatedChanged;
 	for (const bid of Object.keys(primaryBuckets)) {
+		if (sameManifest(set.buckets[bid], primaryBuckets[bid])) continue;
 		buckets[bid] = primaryBuckets[bid];
 		stamps[bid] = now;
+		stampsDirty = true;
 	}
 	for (const f of fetched) {
 		if (!f) continue;
+		if (!sameManifest(set.buckets[f.bid], f.m)) manifestsChanged = true;
 		buckets[f.bid] = f.m;
 		stamps[f.bid] = now;
+		stampsDirty = true;
 	}
 
 	// 动态清单（manifest pragma）发现与拉取循环：
@@ -802,6 +855,8 @@ export async function doSync({
 		for (const bid of synced.removedBucketIds) {
 			delete buckets[bid];
 			delete stamps[bid];
+			manifestsChanged = true;
+			stampsDirty = true;
 		}
 		let fetchedDynamic = false;
 		for (const spec of getDynamicManifestSpecs()) {
@@ -813,9 +868,13 @@ export async function doSync({
 			const newHash = containerHashOf(buckets, spec);
 			if (hasBucket && newHash === oldHash) continue;
 			try {
-				const m = parseManifest(await fetchManifestText(bid));
+				const m = parseManifest(await fetchManifestText(bid, newHash));
+				if (!hasBucket || !sameManifest(buckets[bid], m)) {
+					manifestsChanged = true;
+				}
 				buckets[bid] = m;
 				stamps[bid] = now;
+				stampsDirty = true;
 				fetchedDynamic = true;
 			} catch (err) {
 				console.warn(`[sw] manifest ${bid} refresh failed, keep old`, err);
@@ -825,6 +884,15 @@ export async function doSync({
 	}
 
 	const remote = mergeBuckets({ buckets, stamps });
+	// 清单内容完全没变（最常见的定时检查场景）：跳过缓存全量扫描与 diff。
+	// 仍需落盘更新时间戳（如 periodic 清单到点重拉但内容未变），并清理宽限期。
+	if (!manifestsChanged) {
+		if (stampsDirty) await saveSet({ buckets, stamps });
+		resolveManifestReady?.();
+		resolveManifestReady = null;
+		await purgeRemoved();
+		return { updated: [], removed: [] };
+	}
 	// 先把新清单落盘并放行等待者：清单本身已经是可用的最新版本，
 	// 后面的批量下载失败也只是由下一次 sync 补齐，不该让前台干等。
 	await saveSet({ buckets, stamps });
