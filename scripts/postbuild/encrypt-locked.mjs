@@ -11,8 +11,10 @@
 //
 // Format must stay in sync with src/utils/locked-crypto.ts:
 // AES-256-GCM, PBKDF2-SHA-256, 250000 iterations, 16-byte salt, 12-byte IV.
-// The JSON payload keeps metadata only; raw ciphertext (with GCM tag) is
-// written next to it as `<name>.bin` (same folder, never base64-encoded).
+// Locked article HTML/JSON payloads are gzip-compressed before encryption when
+// that shrinks them, and their payload records `compression: "gzip"`. The JSON
+// payload keeps metadata only; raw ciphertext (with GCM tag) is written next to
+// it as `<name>.bin` (same folder, never base64-encoded).
 
 import {
 	existsSync,
@@ -23,6 +25,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { gzipSync } from "node:zlib";
 import {
 	isLockedInlineType,
 	LOCKED_DIRECTORY,
@@ -69,7 +72,16 @@ function arrayBuffer(bytes) {
 	);
 }
 
-async function encrypt(text, password, version) {
+async function encrypt(text, password, version, compress = false) {
+	let bytes = encoder.encode(text);
+	let compression;
+	if (compress) {
+		const gz = gzipSync(bytes, { level: 9 });
+		if (gz.length < bytes.length) {
+			bytes = new Uint8Array(gz);
+			compression = "gzip";
+		}
+	}
 	const salt = globalThis.crypto.getRandomValues(new Uint8Array(SALT_BYTES));
 	const iv = globalThis.crypto.getRandomValues(new Uint8Array(IV_BYTES));
 	const material = await globalThis.crypto.subtle.importKey(
@@ -94,7 +106,7 @@ async function encrypt(text, password, version) {
 	const ciphertext = await globalThis.crypto.subtle.encrypt(
 		{ name: "AES-GCM", iv: arrayBuffer(iv) },
 		key,
-		arrayBuffer(encoder.encode(text)),
+		arrayBuffer(bytes),
 	);
 	return {
 		payload: {
@@ -107,6 +119,7 @@ async function encrypt(text, password, version) {
 				salt: toBase64(salt),
 			},
 			iv: toBase64(iv),
+			...(compression ? { compression } : {}),
 		},
 		ciphertext: new Uint8Array(ciphertext),
 	};
@@ -259,8 +272,9 @@ for (const entry of entries) {
 				JSON.stringify({ html, assets: page.assets }),
 				entry.password,
 				2,
+				true,
 			)
-		: await encrypt(html, entry.password, 1);
+		: await encrypt(html, entry.password, 1, true);
 	const payloadPath = join(DIST, entry.payload.replace(/^\/+/, ""));
 	mkdirSync(dirname(payloadPath), { recursive: true });
 	writeFileSync(payloadPath, JSON.stringify(payload));

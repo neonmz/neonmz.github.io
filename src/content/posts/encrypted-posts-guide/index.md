@@ -45,6 +45,9 @@ sealed assets and payload are written under `/locked/`.
 - **IV:** 12 bytes, random per encryption
 - **Payload format:** a small `.json` metadata file plus a sibling `.bin` file
   holding the raw ciphertext and GCM tag (never base64-inlined)
+- **Compression:** article HTML/JSON payloads are gzip-compressed before
+  encryption when that reduces size; the payload records `compression: "gzip"`,
+  and older payloads without the field remain readable as-is
 - All derivation and decryption happens in the browser via WebCrypto; the
   password is never sent to a server.
 

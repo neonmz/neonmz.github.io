@@ -86,6 +86,9 @@ importers:
       expressive-code:
         specifier: ^0.44.3
         version: 0.44.3
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       hastscript:
         specifier: ^9.0.1
         version: 9.0.1

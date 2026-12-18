@@ -22,6 +22,8 @@ export interface LockedPayload {
 	algorithm: string;
 	kdf: LockedKdf;
 	iv: string;
+	/** Plaintext was gzip-compressed before encryption; absent for legacy payloads. */
+	compression?: "gzip";
 }
 
 export interface LockedContent {
@@ -107,6 +109,30 @@ function validatePayload(payload: LockedPayload): void {
 	if (algorithm !== LOCKED_ALGORITHM && algorithm !== "aes-gcm") {
 		throw new Error(LOCKED_DECRYPT_ERROR);
 	}
+	if (payload.compression !== undefined && payload.compression !== "gzip") {
+		throw new Error(LOCKED_DECRYPT_ERROR);
+	}
+}
+
+/**
+ * Inflate a gzip payload. Modern browsers use the native DecompressionStream;
+ * older engines lazily load fflate (a compact pure-JS inflater) as fallback.
+ */
+async function gunzip(
+	bytes: Uint8Array<ArrayBuffer>,
+): Promise<Uint8Array<ArrayBuffer>> {
+	if (typeof globalThis.DecompressionStream === "function") {
+		try {
+			const stream = new Blob([bytes])
+				.stream()
+				.pipeThrough(new DecompressionStream("gzip"));
+			return new Uint8Array(await new Response(stream).arrayBuffer());
+		} catch {
+			// Native stream unavailable/broken in this engine; try the fallback.
+		}
+	}
+	const { gunzipSync } = await import("fflate");
+	return new Uint8Array(gunzipSync(new Uint8Array(bytes)));
 }
 
 /** Ciphertext lives next to the JSON payload as `<name>.bin`. */
@@ -117,7 +143,10 @@ async function loadCiphertext(payloadUrl: string): Promise<Uint8Array> {
 	return new Uint8Array(await response.arrayBuffer());
 }
 
-/** Decrypt to plaintext HTML. The v2 document wrapping stays outside the try. */
+/**
+ * Decrypt to plaintext HTML/JSON, inflating gzip payloads when flagged. The v2
+ * document wrapping stays outside the try in the public decrypt functions.
+ */
 async function decryptHtml(
 	payload: LockedPayload,
 	key: CryptoKey,
@@ -128,7 +157,11 @@ async function decryptHtml(
 		key,
 		arrayBuffer(ciphertext),
 	);
-	return decoder.decode(plain);
+	const bytes =
+		payload.compression === "gzip"
+			? await gunzip(new Uint8Array(plain))
+			: new Uint8Array(plain);
+	return decoder.decode(bytes);
 }
 
 async function finish(payload: LockedPayload, html: string): Promise<string> {
