@@ -4,9 +4,15 @@ import { language } from "@/i18n/client";
 // @ts-expect-error virtual module
 import "virtual:iconify-bundle";
 import Icon from "@iconify/svelte";
-import { importPrefs, prefs, resetPrefs } from "@utils/prefs";
+import {
+	importPrefs,
+	prefs,
+	resetPrefs,
+	updatePrefs,
+} from "@utils/prefs";
 import Row from "./Row.svelte";
 import Section from "./Section.svelte";
+import Toggle from "./Toggle.svelte";
 
 let note = "";
 let json = "";
@@ -45,6 +51,17 @@ function reset(): void {
 	desc={ct("advancedDesc", $language)}
 >
 	<div class="text-90">
+		<Row
+			label={ct("showExtraPages", $language)}
+			desc={ct("showExtraPagesDesc", $language)}
+		>
+			<Toggle
+				checked={$prefs.showExtraPages}
+				label={ct("showExtraPages", $language)}
+				onchange={(v) => updatePrefs({ showExtraPages: v })}
+			/>
+		</Row>
+
 		<Row label={ct("storageNote", $language)}>
 			<div class="actions">
 				<button

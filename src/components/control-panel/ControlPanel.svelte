@@ -4,14 +4,15 @@ import { language } from "@/i18n/client";
 // @ts-expect-error virtual module
 import "virtual:iconify-bundle";
 import Icon from "@iconify/svelte";
-import { initPrefs } from "@utils/prefs";
+import { initPrefs, prefs } from "@utils/prefs";
 import { onMount } from "svelte";
 import SectionAdvanced from "./SectionAdvanced.svelte";
 import SectionAppearance from "./SectionAppearance.svelte";
 import SectionCache from "./SectionCache.svelte";
+import SectionDebug from "./SectionDebug.svelte";
 import SectionLanguage from "./SectionLanguage.svelte";
 
-type TabId = "cache" | "appearance" | "language" | "advanced";
+type TabId = "cache" | "debug" | "appearance" | "language" | "advanced";
 
 const tabs: { id: TabId; key: ControlKey; icon: string }[] = [
 	{
@@ -30,6 +31,11 @@ const tabs: { id: TabId; key: ControlKey; icon: string }[] = [
 		icon: "material-symbols:storage-rounded",
 	},
 	{
+		id: "debug",
+		key: "tabDebug",
+		icon: "material-symbols:bug-report-outline-rounded",
+	},
+	{
 		id: "advanced",
 		key: "tabAdvanced",
 		icon: "material-symbols:tune-rounded",
@@ -38,10 +44,16 @@ const tabs: { id: TabId; key: ControlKey; icon: string }[] = [
 
 let tab: TabId = "appearance";
 
+/** 需要额外设置才在侧栏露出按钮的页；hash 直达不受此限制 */
+const extraTabIds: ReadonlySet<TabId> = new Set<TabId>(["cache", "debug"]);
+$: visibleTabs = tabs.filter(
+	(item) => $prefs.showExtraPages || !extraTabIds.has(item.id),
+);
+
 /** URL hash 前缀：深链形式 /control#panel-language（加前缀避免与页内锚点冲突） */
 const HASH_PREFIX: string = "#panel-";
 
-/** 从当前 URL hash 解析出标签页 id；无效 / 不匹配返回 null */
+/** 从当前 URL hash 解析出标签页 id；按完整清单校验，隐藏的页也能直达 */
 function tabFromHash(): TabId | null {
 	const h = window.location.hash;
 	if (!h.startsWith(HASH_PREFIX)) return null;
@@ -86,7 +98,7 @@ onMount(() => {
 
 <div class="cp">
 	<nav class="cp-tabs card-base" role="tablist" aria-label={ct("title", $language)}>
-		{#each tabs as item}
+		{#each visibleTabs as item}
 			<button
 				type="button"
 				role="tab"
@@ -104,6 +116,8 @@ onMount(() => {
 	<div class="cp-body card-base">
 		{#if tab === "cache"}
 			<SectionCache />
+		{:else if tab === "debug"}
+			<SectionDebug />
 		{:else if tab === "appearance"}
 			<SectionAppearance />
 		{:else if tab === "language"}

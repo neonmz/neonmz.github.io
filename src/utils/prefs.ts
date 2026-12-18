@@ -55,6 +55,8 @@ export interface LocalPrefs {
 	moeHeight: number;
 	/** 评论区（Twikoo）语言；"auto" 表示跟随界面语言 */
 	commentLanguage: CommentLanguagePref;
+	/** 在控制面板侧栏显示缓存 / 调试页按钮；不影响 hash 直达 */
+	showExtraPages: boolean;
 }
 
 export const LOCAL_DEFAULTS: LocalPrefs = {
@@ -65,6 +67,7 @@ export const LOCAL_DEFAULTS: LocalPrefs = {
 	moeTheme: "gelbooru",
 	moeHeight: 150,
 	commentLanguage: "auto",
+	showExtraPages: false,
 };
 
 export type Prefs = LocalPrefs &
@@ -94,7 +97,12 @@ function sanitizeLocal(raw: unknown): Partial<LocalPrefs> {
 	const out: Partial<LocalPrefs> = {};
 	if (!raw || typeof raw !== "object") return out;
 	const r = raw as Record<string, unknown>;
-	for (const key of ["background", "reduceMotion", "codeWrap"] as const) {
+	for (const key of [
+		"background",
+		"reduceMotion",
+		"codeWrap",
+		"showExtraPages",
+	] as const) {
 		if (typeof r[key] === "boolean") out[key] = r[key];
 	}
 	const blur = Number(r.backgroundBlur);
@@ -145,6 +153,7 @@ function writeStorage(p: Prefs): void {
 		moeTheme: p.moeTheme,
 		moeHeight: p.moeHeight,
 		commentLanguage: p.commentLanguage,
+		showExtraPages: p.showExtraPages,
 		prefetchOnInstall: p.prefetchOnInstall,
 		groupPrefetch: p.groupPrefetch,
 		backgroundSync: p.backgroundSync,
