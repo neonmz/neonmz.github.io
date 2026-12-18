@@ -84,9 +84,9 @@
         <div v-if="isLogin" class="tk-panel">
           <div class="tk-panel-title">
             <div>{{ t("ADMIN_TITLE") }}</div>
-            <a class="tk-panel-logout" href="#" @click.prevent="onLogout">{{
+            <button type="button" class="tk-panel-logout" @click="onLogout">{{
               t("ADMIN_LOGOUT")
-            }}</a>
+            }}</button>
           </div>
           <div class="tk-tabs">
             <div
@@ -236,8 +236,7 @@ async function onLogin(): Promise<void> {
  * 登出（1.x onLogout 对齐：云开发签出后补匿名登录，HTTP 形态清 token）。
  * @param evt 点击事件
  */
-async function onLogout(evt: Event): Promise<void> {
-	evt.preventDefault();
+async function onLogout(): Promise<void> {
 	loading.value = true;
 	try {
 		const tcb = getAppState().tcb;

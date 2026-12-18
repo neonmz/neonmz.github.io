@@ -68,9 +68,13 @@
           v-if="securityAlert && securityAlert.commentId === comment._id"
           class="tk-admin-warn tk-admin-security-alert"
         >
-          <a class="tk-admin-close" href="#" @click.prevent="securityAlert = null">
+          <button
+            type="button"
+            class="tk-admin-close"
+            @click="securityAlert = null"
+          >
             <TkIcon name="times" />
-          </a>
+          </button>
           <div class="tk-admin-security-alert-message">{{ securityAlert.message }}</div>
           <div v-if="securityAlert.url" class="tk-admin-security-alert-url">
             <code>{{ securityAlert.url }}</code>

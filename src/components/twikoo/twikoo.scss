@@ -266,9 +266,17 @@
 	justify-content: space-between;
 }
 .twikoo .tk-panel-logout {
+	appearance: none;
+	background: none;
+	border: none;
+	padding: 0;
+	margin: 0;
 	color: #ffffff;
+	font-family: inherit;
 	font-size: 1rem;
+	line-height: inherit;
 	text-decoration: underline;
+	cursor: pointer;
 }
 .twikoo .tk-panel .tk-tabs {
 	display: flex;
