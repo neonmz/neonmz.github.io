@@ -17,4 +17,4 @@ lang: en
 ## Notes
 
 - Entries are written in Markdown, as single files or directory bundles (assets like images can live alongside)
-- Multiple languages are supported: `zh_CN.md` / `en.md` in the same folder are grouped as one entry
+- Multiple languages are supported: `<lang>.md` files in the same folder are grouped as one entry
