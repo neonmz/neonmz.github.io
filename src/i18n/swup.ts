@@ -31,7 +31,13 @@ interface LangIndexPayload {
 	defaultLang: string;
 	fallback: string[];
 	logical: string[];
-	pages: Record<string, Record<string, string>>;
+	groups: Record<string, string>[];
+	pages: Record<string, number>;
+}
+
+interface LoadedLangIndex extends LangIndexPayload {
+	/** 去掉尾斜杠后的逻辑路径，用于 O(1) 判断是否参与劫持 */
+	logicalSet: Set<string>;
 }
 
 interface SwupPageLike {
@@ -87,16 +93,27 @@ type PageLoadHandler = (
 
 /* ------------------------------ 版本表 ------------------------------ */
 
-let indexPromise: Promise<LangIndexPayload | null> | null = null;
+let indexPromise: Promise<LoadedLangIndex | null> | null = null;
 
-function loadLangIndex(): Promise<LangIndexPayload | null> {
+function loadLangIndex(): Promise<LoadedLangIndex | null> {
 	indexPromise ??= fetch(url("/lang-index.json"), {
 		headers: { accept: "application/json" },
 	})
 		.then(async (response) => {
 			if (!response.ok) return null;
-			const payload = (await response.json()) as LangIndexPayload;
-			return payload && payload.version === 1 ? payload : null;
+			const payload = (await response.json()) as Partial<LangIndexPayload>;
+			if (payload?.version !== 2) return null;
+			if (
+				!Array.isArray(payload.logical) ||
+				!Array.isArray(payload.groups) ||
+				!payload.pages
+			) {
+				return null;
+			}
+			return {
+				...payload,
+				logicalSet: new Set(payload.logical.map(trimSlash)),
+			} as LoadedLangIndex;
 		})
 		.catch(() => null);
 	return indexPromise;
@@ -132,15 +149,16 @@ function stripLangParam(search: string): string {
 }
 
 function lookupVersions(
-	pages: Record<string, Record<string, string>>,
+	index: LangIndexPayload,
 	pathname: string,
 ): Record<string, string> | null {
-	const exact = pages[pathname] ?? pages[`${trimSlash(pathname)}/`];
-	if (exact) return exact;
+	const direct =
+		index.pages[pathname] ?? index.pages[`${trimSlash(pathname)}/`];
+	if (direct !== undefined) return index.groups[direct] ?? null;
 
 	const target = trimSlash(pathname);
-	for (const [key, versions] of Object.entries(pages)) {
-		if (trimSlash(key) === target) return versions;
+	for (const [key, id] of Object.entries(index.pages)) {
+		if (trimSlash(key) === target) return index.groups[id] ?? null;
 	}
 	return null;
 }
@@ -171,12 +189,10 @@ export async function resolveLanguageVersion(
 	if (!index) return null;
 
 	const { pathname: bare, search } = splitPath(pathname);
-	const logical = index.logical.some(
-		(item) => trimSlash(item) === trimSlash(bare),
-	);
+	const logical = index.logicalSet.has(trimSlash(bare));
 	if (onlyLogical && !logical) return null;
 
-	const versions = lookupVersions(index.pages, bare);
+	const versions = lookupVersions(index, bare);
 	if (!versions) return null;
 
 	// ?lang=xx 优先级高于当前全局 UI 语言：强制显示指定版本

@@ -11,8 +11,9 @@
  * 分组键默认从 id 里剥掉语言段得到；需要跨文件名聚合时用 frontmatter 的
  * translationKey 显式指定。
  *
- * 这里同时产出 lang-index.json 的数据：逻辑路径 → { 语言: 实际路径 }，
+ * 这里同时产出 lang-index.json 的数据：路径 → 翻译组 id，翻译组 id → { 语言: 实际路径 }，
  * 供 swup hook 在客户端复现「语言版本劫持」（URL 不变、内容取语言版本）。
+ * 同一组的所有路径共用一个版本表对象，避免前端为每个路径复制 n+1 份相同对象。
  * ========================================================================== */
 
 import { type CollectionEntry, getCollection } from "astro:content";
@@ -38,7 +39,7 @@ export interface PostLangVersion {
 /** lang-index.json 的结构 */
 export interface LangIndex {
 	/** 结构版本，客户端据此判断是否兼容 */
-	version: 1;
+	version: 2;
 	/** 站点默认语言 */
 	defaultLang: string;
 	/** 显式 fallback 链（对齐 sw 的 routing.langFallback） */
@@ -48,8 +49,13 @@ export interface LangIndex {
 	 * 具体的语言版本路径也在 pages 里，但只用于「切换语言时跳到对应版本」。
 	 */
 	logical: string[];
-	/** 路径 → { 语言: 该语言版本的实际路径 } */
-	pages: Record<string, Record<string, string>>;
+	/**
+	 * 翻译组表：每个元素是一组「语言 → 该语言版本的实际路径」。
+	 * 同一翻译组下的逻辑路径和各语言版本路径共享这一份对象。
+	 */
+	groups: Record<string, string>[];
+	/** 路径 → groups 下标（同一组的所有路径指向同一个 id） */
+	pages: Record<string, number>;
 }
 
 /**
@@ -222,7 +228,7 @@ export function ensurePostLanguages(): Promise<void> {
 }
 
 /**
- * 逻辑路径 → 语言版本表。
+ * 路径 → 翻译组 id → 语言版本表。
  * 只有「逻辑路径本身不是全部语言版本」时才登记，避免给单语言文章制造无意义的劫持。
  */
 export async function buildLangIndex(): Promise<LangIndex> {
@@ -231,7 +237,8 @@ export async function buildLangIndex(): Promise<LangIndex> {
 		getCollection("about"),
 	]);
 
-	const pages: Record<string, Record<string, string>> = {};
+	const groups: Record<string, string>[] = [];
+	const pages: Record<string, number> = {};
 	const logical: string[] = [];
 
 	const register = (
@@ -244,11 +251,15 @@ export async function buildLangIndex(): Promise<LangIndex> {
 		);
 		if (!hasAlternative) return;
 
-		pages[logicalPath] = versions;
+		const id = groups.length;
+		groups.push(versions);
+		pages[logicalPath] = id;
 		logical.push(logicalPath);
-		// 具体版本路径也登记，供「切换语言 → 跳到对应版本」使用
+		// 具体版本路径也登记同一个 id，供「切换语言 → 跳到对应版本」使用
 		for (const path of Object.values(versions)) {
-			if (path !== logicalPath && !pages[path]) pages[path] = versions;
+			if (path !== logicalPath && pages[path] === undefined) {
+				pages[path] = id;
+			}
 		}
 	};
 
@@ -277,10 +288,11 @@ export async function buildLangIndex(): Promise<LangIndex> {
 	}
 
 	return {
-		version: 1,
+		version: 2,
 		defaultLang: siteConfig.lang,
 		fallback: [],
 		logical,
+		groups,
 		pages,
 	};
 }
