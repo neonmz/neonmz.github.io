@@ -57,6 +57,8 @@ export interface LocalPrefs {
 	commentLanguage: CommentLanguagePref;
 	/** 在控制面板侧栏显示缓存 / 调试页按钮；不影响 hash 直达 */
 	showExtraPages: boolean;
+	/** 在导航栏右上角显示登录入口（实验功能，默认关闭） */
+	showAccountEntry: boolean;
 }
 
 export const LOCAL_DEFAULTS: LocalPrefs = {
@@ -68,6 +70,7 @@ export const LOCAL_DEFAULTS: LocalPrefs = {
 	moeHeight: 150,
 	commentLanguage: "auto",
 	showExtraPages: false,
+	showAccountEntry: false,
 };
 
 export type Prefs = LocalPrefs &
@@ -102,6 +105,7 @@ function sanitizeLocal(raw: unknown): Partial<LocalPrefs> {
 		"reduceMotion",
 		"codeWrap",
 		"showExtraPages",
+		"showAccountEntry",
 	] as const) {
 		if (typeof r[key] === "boolean") out[key] = r[key];
 	}
@@ -154,6 +158,7 @@ function writeStorage(p: Prefs): void {
 		moeHeight: p.moeHeight,
 		commentLanguage: p.commentLanguage,
 		showExtraPages: p.showExtraPages,
+		showAccountEntry: p.showAccountEntry,
 		prefetchOnInstall: p.prefetchOnInstall,
 		groupPrefetch: p.groupPrefetch,
 		backgroundSync: p.backgroundSync,

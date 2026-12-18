@@ -1,0 +1,48 @@
+---
+import AccountPanel from "@components/account/AccountPanel.svelte";
+import { at } from "@i18n/account";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { siteConfig } from "../config";
+---
+
+<MainGridLayout
+	title={at("profileTitle", siteConfig.lang)}
+	description={at("myKeysDesc", siteConfig.lang)}
+>
+	<div class="account-page">
+		<section class="account-hero card-base">
+			<h1 class="account-title text-90">{at("profileTitle", siteConfig.lang)}</h1>
+			<p class="account-description text-50">{at("myKeysDesc", siteConfig.lang)}</p>
+		</section>
+
+		<AccountPanel client:only="svelte" />
+	</div>
+</MainGridLayout>
+
+<style>
+	.account-page {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+	.account-hero {
+		padding: 1.6rem;
+	}
+	.account-title {
+		margin: 0 0 0.5rem;
+		font-size: 1.8rem;
+		font-weight: 700;
+	}
+	.account-description {
+		margin: 0;
+		font-size: 0.9rem;
+	}
+	@media (max-width: 640px) {
+		.account-hero {
+			padding: 1.25rem;
+		}
+		.account-title {
+			font-size: 1.6rem;
+		}
+	}
+</style>

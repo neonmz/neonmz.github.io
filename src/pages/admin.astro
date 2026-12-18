@@ -1,0 +1,48 @@
+---
+import AdminPanel from "@components/admin/AdminPanel.svelte";
+import { at } from "@i18n/account";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { siteConfig } from "../config";
+---
+
+<MainGridLayout
+	title={at("adminSettings", siteConfig.lang)}
+	description={at("adminDesc", siteConfig.lang)}
+>
+	<div class="admin-page">
+		<section class="admin-hero card-base">
+			<h1 class="admin-title text-90">{at("adminSettings", siteConfig.lang)}</h1>
+			<p class="admin-description text-50">{at("adminDesc", siteConfig.lang)}</p>
+		</section>
+
+		<AdminPanel client:only="svelte" />
+	</div>
+</MainGridLayout>
+
+<style>
+	.admin-page {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+	.admin-hero {
+		padding: 1.6rem;
+	}
+	.admin-title {
+		margin: 0 0 0.5rem;
+		font-size: 1.8rem;
+		font-weight: 700;
+	}
+	.admin-description {
+		margin: 0;
+		font-size: 0.9rem;
+	}
+	@media (max-width: 640px) {
+		.admin-hero {
+			padding: 1.25rem;
+		}
+		.admin-title {
+			font-size: 1.6rem;
+		}
+	}
+</style>

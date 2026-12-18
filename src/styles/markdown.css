@@ -105,6 +105,23 @@
         ::selection {
             @apply bg-[var(--codeblock-selection)];
         }
+
+        /*
+         * 修复行号位数不一致导致的行号栏 / 分隔线错位：
+         * 每行都是独立 grid（auto 1fr），.ln 只设了 min-width，两位数行
+         * 会把该行 gutter 撑宽，10 行前后分隔线因此错位。
+         * --lnWidth 由 pluginDynamicLineNumberWidth 按最大行号位数写入
+         * （1 位 → 1ch，2 位 → 2ch…），这里固定宽度 + 左右 2ch + 右对齐，
+         * 效果对齐 VS Code。
+         */
+        .ec-line .gutter .ln {
+            width: var(--lnWidth, 2ch);
+            min-width: var(--lnWidth, 2ch);
+            padding-inline: 2ch;
+            justify-content: flex-end;
+            flex: 0 0 auto;
+            white-space: nowrap;
+        }
     }
 
 

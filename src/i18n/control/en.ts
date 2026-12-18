@@ -1,0 +1,141 @@
+export const en = {
+	title: "Control Panel",
+	description:
+		"Tune how this site caches, prefetches and looks. Everything is stored locally in your browser.",
+	intro:
+		"These switches only affect your own browser. Cache options are applied to the Service Worker immediately.",
+
+	tabCache: "Cache",
+	tabDebug: "Debug",
+	tabAppearance: "Appearance",
+	tabLanguage: "Language",
+	tabAdvanced: "Advanced",
+
+	cacheTitle: "Cache & Offline",
+	cacheDesc:
+		"Control how the Service Worker prefetches and refreshes resources.",
+	prefetchOnInstall: "Full prefetch on install",
+	prefetchOnInstallDesc:
+		"Download the whole manifest when the Service Worker is installed. Turn it off to save bandwidth.",
+	groupPrefetch: "Linked image prefetch",
+	groupPrefetchDesc:
+		"When one image of a group is opened, fetch the rest of the group in the background.",
+	backgroundSync: "Background updates",
+	backgroundSyncDesc:
+		"Check the manifest periodically and after navigation, then refresh changed files quietly.",
+	memoryCache: "In-memory cache",
+	memoryCacheDesc:
+		"Keep hot responses in memory so cache hits skip disk reads. Recommended.",
+	outsideManifest: "Cache files outside the manifest",
+	outsideManifestDesc:
+		"Store same-origin assets that are not listed in the manifest on demand.",
+	imageTtl: "Remote image lifetime",
+	imageTtlDesc:
+		"How long cross-origin images (including the random background) stay fresh.",
+	imageRefresh: "Refresh images in background",
+	imageRefreshDesc:
+		"Serve the cached image immediately and update it in the background after it expires.",
+	offlineFallback: "Offline fallback to home",
+	offlineFallbackDesc:
+		"Show the home page instead of a blank screen when a page cannot be reached offline.",
+
+	actionsTitle: "Maintenance",
+	actionCheck: "Check for updates",
+	actionPrecache: "Prefetch everything",
+	actionFill: "Fill missing files",
+	actionHeaders: "Reload header rules",
+	actionClear: "Clear cache and rebuild",
+	actionReregister: "Re-register Service Worker",
+	actionRunning: "Working…",
+	actionDone: "Done",
+	actionFailed: "Failed",
+	clearConfirm:
+		"Clear all cached files and download them again? Your settings are kept.",
+	reregisterConfirm:
+		"Unregister and register the Service Worker again? The page will reload.",
+
+	statusTitle: "Status",
+	statusManifest: "Manifest entries",
+	statusCached: "Cached files",
+	statusHitRate: "Cache hit rate",
+	statusQueue: "Network queue",
+	statusOnline: "Online",
+	statusOffline: "Offline",
+	statusNetwork: "Connection",
+	statusSw: "Service Worker",
+	statusSwActive: "Active",
+	statusSwNone: "Not active",
+
+	appearanceTitle: "Appearance",
+	appearanceDesc: "Theme colour, background and reading comfort.",
+	themeColorLabel: "Theme colour",
+	reset: "Reset",
+	themeMode: "Colour mode",
+	background: "Random background",
+	backgroundDesc: "Show the randomly picked anime background image.",
+	refreshBackground: "Refresh background now",
+	backgroundBlur: "Background blur",
+	backgroundBlurDesc: "Blur the background so text stays readable.",
+	reduceMotion: "Reduce motion",
+	reduceMotionDesc: "Disable page transitions and animations.",
+	codeWrap: "Wrap code blocks",
+	codeWrapDesc: "Wrap long lines in code blocks instead of scrolling.",
+	moeTitle: "Visitor counter",
+	moeTheme: "Counter theme",
+	moeThemeDesc:
+		"Theme folder under /mct/. Available themes depend on the assets you deployed.",
+	moeHeight: "Counter height",
+
+	languageTitle: "Language",
+	languageDesc: "Interface language. Takes effect immediately.",
+	languageHint: "Article content is not translated automatically.",
+	commentLanguageLabel: "Comment area",
+	commentLanguageDesc:
+		"Language used by the comment widget. \u201cFollow interface\u201d keeps it in sync with the language above.",
+	commentLanguageAuto: "Follow interface",
+
+	advancedTitle: "Advanced",
+	advancedDesc: "Back up your settings or start over.",
+	showExtraPages: "Show extra pages",
+	showExtraPagesDesc:
+		"Show the Cache and Debug buttons in the sidebar. Hidden pages still work when opened directly by URL hash.",
+	storageNote:
+		"Settings are stored in this browser only. Clearing site data resets them.",
+	exportPrefs: "Copy settings",
+	importPrefs: "Import from clipboard",
+	importFailed: "Could not read settings from the clipboard.",
+	copied: "Copied to clipboard",
+	copyFailed: "Copy failed. Select the text manually.",
+	resetAll: "Reset all settings",
+	resetConfirm: "Reset every option on this page to its default value?",
+
+	debugTitle: "Debug",
+	debugDesc: "Options and diagnostics for this browser and the Service Worker.",
+	debugTabOptions: "Options",
+	debugTabDiagnostics: "Diagnostics",
+	debugEnvironment: "Environment",
+	debugServiceWorker: "Service Worker",
+	debugUserAgent: "User agent",
+	debugViewport: "Viewport",
+	debugDpr: "Pixel ratio",
+	debugLanguage: "Interface language",
+	debugTheme: "Colour mode",
+	debugScope: "Scope",
+	debugController: "Controlling this page",
+	debugRegistration: "Registration",
+	debugRefresh: "Refresh",
+	debugCopy: "Copy diagnostics",
+	debugRaw: "Raw data",
+	debugMagicTitle: "SW diagnostics",
+	debugMagicDesc:
+		"Read-only diagnostics served by the Service Worker itself. Opens without the page router.",
+	debugMagicStatus: "Open /_sw/status",
+	debugMagicHelp: "Open command list",
+	debugYes: "Yes",
+	debugNo: "No",
+	debugNotSupported: "Service Worker is not supported",
+
+	unitMinute: "min",
+	unitHour: "h",
+	unitDay: "d",
+} as const;

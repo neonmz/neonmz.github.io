@@ -25,6 +25,7 @@ import { discoverLockedPosts } from "./scripts/locked-manifest.mjs";
 import { taxonomySourcesPlugin } from "./scripts/taxonomy-sources.mjs";
 import { expressiveCodeConfig } from "./src/config.ts";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
+import { pluginDynamicLineNumberWidth } from "./src/plugins/expressive-code/dynamic-line-number-width.ts";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge.ts";
 import { AdmonitionComponent } from "./src/plugins/rehype-component-admonition.mjs";
 import { GithubCardComponent } from "./src/plugins/rehype-component-github-card.mjs";
@@ -95,6 +96,7 @@ export default defineConfig({
 			plugins: [
 				pluginCollapsibleSections(),
 				pluginLineNumbers(),
+				pluginDynamicLineNumberWidth(),
 				pluginLanguageBadge(),
 				pluginCustomCopyButton(),
 			],

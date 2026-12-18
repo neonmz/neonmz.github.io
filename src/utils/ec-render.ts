@@ -50,11 +50,13 @@ async function getEc(): Promise<ExpressiveCodeInstance | null> {
 		const [
 			{ ExpressiveCode, loadShikiTheme },
 			{ pluginLineNumbers },
+			{ pluginDynamicLineNumberWidth },
 			{ pluginLanguageBadge },
 			{ pluginCustomCopyButton },
 		] = await Promise.all([
 			import("expressive-code"),
 			import("@expressive-code/plugin-line-numbers"),
+			import("../plugins/expressive-code/dynamic-line-number-width"),
 			import("../plugins/expressive-code/language-badge"),
 			import("../plugins/expressive-code/custom-copy-button"),
 		]);
@@ -77,6 +79,7 @@ async function getEc(): Promise<ExpressiveCodeInstance | null> {
 			frames: { showCopyToClipboardButton: false },
 			plugins: [
 				pluginLineNumbers(),
+				pluginDynamicLineNumberWidth(),
 				pluginLanguageBadge(),
 				pluginCustomCopyButton(),
 			] as unknown as EcPlugin[],

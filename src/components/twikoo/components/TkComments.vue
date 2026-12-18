@@ -64,9 +64,6 @@
           <span v-if="!loading && !loadingMore" class="tk-icon __comments" @click="refresh">
             <TkIcon name="sync" />
           </span>
-          <span v-if="showAdminEntry" class="tk-icon __comments" @click="openAdmin">
-            <TkIcon name="cog" />
-          </span>
         </span>
       </div>
       <div v-show="showSearch" class="tk-comments-search">
@@ -130,18 +127,8 @@ import { type VisibleWait, waitForVisible } from "../utils/wait";
 import TkComment from "./TkComment.vue";
 import TkSubmit from "./TkSubmit.vue";
 
-// props 仅在模板中使用（showAdminEntry），故不绑定局部变量
-withDefaults(
-	defineProps<{
-		/** 是否显示管理入口齿轮（`HIDE_ADMIN_CRYPT` 命中时） */
-		showAdminEntry?: boolean;
-	}>(),
-	{ showAdminEntry: false },
-);
-
 /** 组件事件（1.x `$emit` 同名保留） */
 const emit = defineEmits<{
-	(e: "admin"): void;
 	(e: "refreshed"): void;
 }>();
 
@@ -441,11 +428,6 @@ function onError(err: TwikooError): void {
  */
 function onReply(id: string): void {
 	replyId.value = id;
-}
-
-/** 打开管理面板（1.x openAdmin 对齐） */
-function openAdmin(): void {
-	emit("admin");
 }
 
 /** 配置更新后重新拉取公开配置（总线事件处理器必须是同步签名，故包一层） */

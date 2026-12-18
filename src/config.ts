@@ -304,3 +304,13 @@ export const expressiveCodeConfig: ExpressiveCodeConfig = {
 	themeLight: "github-light",
 	themeDark: "github-dark",
 };
+
+/**
+ * 登录 / 文章密钥后端地址（PUBLIC_AUTH_API_BASE，末尾斜杠会被去掉）。
+ * 未设置时所有后端请求直接失败，不再按运行环境推导默认地址。
+ */
+export const authConfig: { apiBase: string } = {
+	apiBase: (
+		(import.meta.env.PUBLIC_AUTH_API_BASE as string | undefined) ?? ""
+	).replace(/\/$/, ""),
+};
