@@ -86,9 +86,17 @@
       >
         <span v-if="comment.pid">
           {{ t("COMMENT_REPLIED") }}
-          <a class="tk-ruser" href="#" @click.prevent="scrollToPid(comment.pid)">{{
-            `@${comment.ruser}`
-          }}</a>
+          <!--
+            href 指向被回复评论的锚点：避免 href="#" 被 Swup 当作站内链接接管后
+            触发 scrollToContent 回到页面顶部；data-no-swup 阻止 Swup 拦截，
+            @click.prevent 保留平滑滚动到目标评论的行为。
+          -->
+          <a
+            class="tk-ruser"
+            :href="`#${comment.pid}`"
+            data-no-swup
+            @click.prevent="scrollToPid(comment.pid)"
+          >{{ `@${comment.ruser}` }}</a>
           :
         </span>
         <!-- 正文：服务端已 DOMPurify 消毒，客户端再走一次 sanitizeHtml 双保险 -->
