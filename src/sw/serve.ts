@@ -422,7 +422,7 @@ type InstallEventWithRoutes = ExtendableEvent & {
 	addRoutes?: (rules: RouterRule | RouterRule[]) => Promise<void>;
 };
 
-const staticRoutesReady = false;
+let staticRoutesReady = false;
 const staticMatchers = STATIC_ROUTING_PATHNAMES.map(prefixMatcher);
 export const matchesStaticPath = (pathname: string): boolean =>
 	staticMatchers.some((m) => m(pathname));
@@ -464,9 +464,22 @@ export function registerStaticRoutes(event: ExtendableEvent): boolean {
 	if (!rules.length) return false;
 	try {
 		const r = ev.addRoutes(rules); // 内部已延长 install 生命周期
-		if (r && typeof r.catch === "function") r.catch(() => undefined);
+		// addRoutes 生效后声明式路由会先于 fetch 事件命中；失败时保留 B 档旁路。
+		if (r && typeof r.then === "function") {
+			r.then(
+				() => {
+					staticRoutesReady = true;
+				},
+				() => {
+					staticRoutesReady = false;
+				},
+			);
+		} else {
+			staticRoutesReady = true;
+		}
 		return true;
 	} catch {
+		staticRoutesReady = false;
 		return false;
 	}
 }

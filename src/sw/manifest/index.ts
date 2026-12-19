@@ -92,6 +92,7 @@ import {
 	onManifestChange,
 	type SourceSet,
 	saveSet,
+	saveStampsOnly,
 } from "./store";
 
 /* ---------------- 门面 re-export：消费方 import 路径保持不变 ---------------- */
@@ -686,7 +687,40 @@ async function cachedKeySet(): Promise<Set<string>> {
 	return s;
 }
 
-let syncing: Promise<unknown> | null = null;
+type SyncMode = "install" | "background" | "manifest-only";
+/** 语义强度：更强的请求会插到下一轮，优先于较弱的待办 */
+const SYNC_MODE_RANK: Record<SyncMode, number> = {
+	"manifest-only": 0,
+	background: 1,
+	install: 2,
+};
+
+function normalizeSyncMode(mode: string | undefined): SyncMode {
+	return mode === "install" || mode === "manifest-only" ? mode : "background";
+}
+
+interface Deferred {
+	promise: Promise<unknown>;
+	resolve: (value: unknown) => void;
+	reject: (reason?: unknown) => void;
+}
+
+interface PendingSync extends Deferred {
+	mode: SyncMode;
+}
+
+function deferred(): Deferred {
+	let resolve!: (value: unknown) => void;
+	let reject!: (reason?: unknown) => void;
+	const promise = new Promise<unknown>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+}
+
+let syncing: { mode: SyncMode; promise: Promise<unknown> } | null = null;
+let pendingSync: PendingSync | null = null;
 /**
  * 当前进行中的 sync 的「清单已落盘」信号。
  * 前台只需要最新清单（如加密文章直链校验）时等它即可，
@@ -695,12 +729,8 @@ let syncing: Promise<unknown> | null = null;
 let manifestReady: Promise<void> | null = null;
 let resolveManifestReady: (() => void) | null = null;
 
-export function sync(options: { mode?: string } = {}): Promise<unknown> {
-	if (syncing) return syncing;
-	// 注意：这里不能等待 install 后遗留的后台全量补下载（rest）。
-	// 那是一次可能持续数分钟的后台批量 prefetch，任何需要 await sync 的
-	// 前台路径都会被它整段堵住。重叠下载由 downloadIntoCache 的去重处理。
-	syncing = doSync(options)
+function startSync(mode: SyncMode): Promise<unknown> {
+	const promise = doSync({ mode })
 		.catch((err) => {
 			console.warn("[sw] sync failed", err);
 			return null;
@@ -710,8 +740,30 @@ export function sync(options: { mode?: string } = {}): Promise<unknown> {
 			resolveManifestReady = null;
 			manifestReady = null;
 			syncing = null;
+			// 语义上「插队」：更强的待办立刻占用下一轮，执行上仍串行，
+			// 避免两个 doSync 同时写清单、记账和广播。
+			const next = pendingSync;
+			pendingSync = null;
+			if (next) next.resolve(startSync(next.mode));
 		});
-	return syncing;
+	syncing = { mode, promise };
+	return promise;
+}
+
+export function sync(options: { mode?: string } = {}): Promise<unknown> {
+	const mode = normalizeSyncMode(options.mode);
+	if (!syncing) return startSync(mode);
+	// 当前轮已满足本次语义：直接复用（manifest-only 只关心清单落盘）
+	if (SYNC_MODE_RANK[syncing.mode] >= SYNC_MODE_RANK[mode])
+		return syncing.promise;
+	// 当前轮不够强：登记待办；已有更强/同等待办时合并进去
+	if (pendingSync && SYNC_MODE_RANK[pendingSync.mode] >= SYNC_MODE_RANK[mode])
+		return pendingSync.promise;
+	const next: PendingSync = { ...deferred(), mode };
+	// 被顶替的较弱待办也并入这轮更强同步
+	if (pendingSync) pendingSync.resolve(next.promise);
+	pendingSync = next;
+	return next.promise;
 }
 
 /**
@@ -927,7 +979,7 @@ export async function doSync({
 	// 清单内容完全没变（最常见的定时检查场景）：跳过缓存全量扫描与 diff。
 	// 仍需落盘更新时间戳（如 periodic 清单到点重拉但内容未变），并清理宽限期。
 	if (!manifestsChanged) {
-		if (stampsDirty) await saveSet({ buckets, stamps });
+		if (stampsDirty) await saveStampsOnly(set, stamps);
 		resolveManifestReady?.();
 		resolveManifestReady = null;
 		await purgeRemoved();
@@ -995,16 +1047,24 @@ export async function doSync({
 			mode === "background" ? P.IDLE : pOf(PRECACHE_REST_PRIORITY);
 
 		let finished = 0;
+		let lastProgressAt = 0;
 		const total = changed.length;
+		// 每个文件一次 broadcast = 一次 clients.matchAll；批量预取时按 200ms 节流。
 		const onProgress =
 			PRECACHE_REPORT_PROGRESS && mode !== "background"
-				? () =>
-						broadcast({
-							type: "sw:precache-progress",
-							done: ++finished,
-							total,
-							mode,
-						})
+				? () => {
+						const done = ++finished;
+						const now = Date.now();
+						if (done === total || now - lastProgressAt >= 200) {
+							lastProgressAt = now;
+							broadcast({
+								type: "sw:precache-progress",
+								done,
+								total,
+								mode,
+							});
+						}
+					}
 				: undefined;
 
 		await downloadIntoCache(entries.map(absUrl), entryPriority, onProgress, {

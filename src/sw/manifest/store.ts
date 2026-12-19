@@ -10,7 +10,7 @@
  * ========================================================================== */
 
 import type { Manifest, ManifestEntry, ManifestSpec, Pragmas } from "../config";
-import { MANIFEST_KEY } from "../config";
+import { MANIFEST_KEY, MANIFEST_STAMPS_KEY } from "../config";
 import { manifestPathOf, metaGetJSON, metaPutJSON, sw } from "../core";
 import { cacheModeFor } from "../net";
 import { EMPTY_PRAGMAS, parseManifest } from "./parse";
@@ -226,6 +226,11 @@ export async function loadStoredSet(): Promise<SourceSet> {
 				// v1：无法拆分来源，整体挂 legacy 桶；spec 桶刷新后会覆盖同名条目
 				set.buckets[LEGACY_BUCKET] = normalizeBucket(raw);
 			}
+			// 独立时间戳优先：避免为了 periodic 刷新重写整个 buckets
+			const stampRaw =
+				await metaGetJSON<Record<string, number>>(MANIFEST_STAMPS_KEY);
+			if (stampRaw && typeof stampRaw === "object")
+				Object.assign(set.stamps, stampRaw);
 			// 从持久化的桶恢复动态清单注册（manifest pragma 条目自描述）
 			const restored = syncDynamicSpecs(set.buckets);
 			for (const bid of restored.removedBucketIds) delete set.buckets[bid];
@@ -265,6 +270,7 @@ export async function saveSet(set: SourceSet): Promise<void> {
 		buckets: set.buckets,
 		stamps: set.stamps,
 	});
+	await metaPutJSON(MANIFEST_STAMPS_KEY, set.stamps);
 	for (const fn of manifestListeners) {
 		try {
 			fn();
@@ -272,6 +278,15 @@ export async function saveSet(set: SourceSet): Promise<void> {
 			/* noop */
 		}
 	}
+}
+
+/** 只更新拉取时间戳：不动合并视图、不推进 manifestStamp、不通知监听者 */
+export async function saveStampsOnly(
+	set: SourceSet,
+	stamps: Record<string, number>,
+): Promise<void> {
+	set.stamps = stamps;
+	await metaPutJSON(MANIFEST_STAMPS_KEY, stamps);
 }
 
 /* ============================ 「已下载」记账 ============================ */

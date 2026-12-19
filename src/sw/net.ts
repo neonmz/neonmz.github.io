@@ -19,6 +19,7 @@ import {
 	pOf,
 	QUEUE_TIMEOUT_MS,
 	REALTIME_LIMIT,
+	REALTIME_QUEUE_TIMEOUT_MS,
 	TRACK_CROSS_ORIGIN,
 	USE_NAVIGATOR_ONLINE,
 } from "./config";
@@ -46,7 +47,8 @@ export class PriorityScheduler {
 	private bgLimit: number;
 	private activeRt = 0;
 	private activeBg = 0;
-	private queue: QueueItem[] = [];
+	private rtQueue: QueueItem[] = [];
+	private bgQueue: QueueItem[] = [];
 	private seq = 0;
 
 	constructor(realtimeLimit: number, backgroundLimit: number) {
@@ -64,7 +66,7 @@ export class PriorityScheduler {
 		return {
 			activeRt: this.activeRt,
 			activeBg: this.activeBg,
-			queue: this.queue.length,
+			queue: this.rtQueue.length + this.bgQueue.length,
 			rtLimit: this.rtLimit,
 			bgLimit: this.bgLimit,
 		};
@@ -87,9 +89,10 @@ export class PriorityScheduler {
 			};
 			if (queueTimeoutMs > 0) {
 				item.timer = setTimeout(() => {
-					const i = this.queue.indexOf(item);
+					const list = isBackground(priority) ? this.bgQueue : this.rtQueue;
+					const i = list.indexOf(item);
 					if (i >= 0) {
-						this.queue.splice(i, 1);
+						list.splice(i, 1);
 						reject(new Error("queue timeout"));
 					}
 				}, queueTimeoutMs);
@@ -100,16 +103,16 @@ export class PriorityScheduler {
 	}
 
 	/**
-	 * 按 priority 升序、同优先级按 seq FIFO 插入（二分找位置）。
-	 * 批量预取会一次性投递大量任务，每次 add 都全量 sort 会退化成 O(n² log n)
-	 * 的同步计算，把 SW 单线程占死，前台 fetch 事件只能干等。
+	 * 实时/后台各一条有序队列：priority 升序、同优先级按 seq FIFO（二分插入）。
+	 * 拆成两条后 pump 不再每启动一个任务就从队头线性重扫整条混合队列。
 	 */
 	private enqueue(item: QueueItem): void {
+		const list = isBackground(item.priority) ? this.bgQueue : this.rtQueue;
 		let lo = 0;
-		let hi = this.queue.length;
+		let hi = list.length;
 		while (lo < hi) {
 			const mid = (lo + hi) >> 1;
-			const m = this.queue[mid];
+			const m = list[mid];
 			if (
 				m.priority < item.priority ||
 				(m.priority === item.priority && m.seq < item.seq)
@@ -117,35 +120,31 @@ export class PriorityScheduler {
 				lo = mid + 1;
 			else hi = mid;
 		}
-		this.queue.splice(lo, 0, item);
+		list.splice(lo, 0, item);
 	}
 
 	private pump(): void {
 		let started = true;
 		while (started) {
 			started = false;
-			// 队列按优先级有序：队头是实时任务 = 有实时任务正在排队（实时槽已满）
-			const rtPending =
-				this.queue.length > 0 && !isBackground(this.queue[0].priority);
-			for (let i = 0; i < this.queue.length; i++) {
-				const item = this.queue[i];
-				const bg = isBackground(item.priority);
-				if (bg) {
-					// 前台在排队 / 实时占用偏高时后台主动让路：
-					// 既不去抢实时槽，也不去和前台抢浏览器同源连接数
-					// （总并发不超过 rtLimit，给前台留出连接余量）
-					if (
-						rtPending ||
-						this.activeRt + this.activeBg >= this.rtLimit ||
-						this.activeBg >= this.bgLimit
-					)
-						break;
-				} else if (this.activeRt >= this.rtLimit) continue;
-				this.queue.splice(i, 1);
+			while (this.rtQueue.length && this.activeRt < this.rtLimit) {
+				const item = this.rtQueue.shift() as QueueItem;
 				if (item.timer) clearTimeout(item.timer);
 				started = true;
-				this.run(item, bg);
-				break;
+				this.run(item, false);
+			}
+			// 后台让路：实时队列非空、实时槽偏高或总并发到顶时一律不启动。
+			while (
+				this.bgQueue.length &&
+				this.rtQueue.length === 0 &&
+				this.activeRt < this.rtLimit &&
+				this.activeRt + this.activeBg < this.rtLimit &&
+				this.activeBg < this.bgLimit
+			) {
+				const item = this.bgQueue.shift() as QueueItem;
+				if (item.timer) clearTimeout(item.timer);
+				started = true;
+				this.run(item, true);
 			}
 		}
 	}
@@ -199,7 +198,7 @@ export function priorityOf(event: {
 }
 
 export const queueTimeoutFor = (p: number): number =>
-	isBackground(p) ? QUEUE_TIMEOUT_MS : 0;
+	isBackground(p) ? QUEUE_TIMEOUT_MS : REALTIME_QUEUE_TIMEOUT_MS;
 
 /* ============================ 网络状态（origin 级） ============================ */
 /**
@@ -387,6 +386,22 @@ interface InflightFetch {
 }
 const inflight = new Map<string, InflightFetch>();
 
+/** 同一 URL 的 no-cors / no-store / reload 等请求不能互相复用响应 */
+function initCoalesceKey(init?: RequestInit): string {
+	if (!init) return "";
+	const str = (v: unknown): string => (typeof v === "string" ? v : "");
+	return [
+		str(init.method),
+		str(init.mode),
+		str(init.credentials),
+		str(init.cache),
+		str(init.redirect),
+		str(init.referrer),
+		str(init.referrerPolicy),
+		str(init.integrity),
+	].join("\u0000");
+}
+
 export function scheduledFetch(
 	url: string,
 	priority: number,
@@ -402,7 +417,8 @@ export function scheduledFetch(
 
 	if (!COALESCE) return run();
 
-	const existing = inflight.get(url);
+	const key = `${url}\u0000${initCoalesceKey(init)}`;
+	const existing = inflight.get(key);
 	// 只有「现有的是实时任务」或「本次本身也是后台任务」才复用；
 	// 现有的是后台任务而本次是前台请求 → 另起一个实时请求，不排队等待
 	const canJoin = existing && (priority >= P.LOW || existing.priority < P.LOW);
@@ -410,12 +426,11 @@ export function scheduledFetch(
 
 	let entry: InflightFetch;
 	const promise = run().finally(() => {
-		setTimeout(() => {
-			if (inflight.get(url) === entry) inflight.delete(url);
-		}, 0) as unknown as undefined;
+		// 同步删除：延迟删除会让刚完成的响应被不同 init 的请求误复用
+		if (inflight.get(key) === entry) inflight.delete(key);
 	});
 	entry = { promise, priority };
-	inflight.set(url, entry);
+	inflight.set(key, entry);
 	return promise.then((res) => res.clone()); // 每个调用方各拿一份 clone
 }
 

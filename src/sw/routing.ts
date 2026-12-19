@@ -107,12 +107,17 @@ export function endsWithLang(base: string, knownLangs?: string[]): boolean {
 
 /* ============================ 语言集合 ============================ */
 
+/** 按 manifest 对象引用缓存：清单未变时导航不必反复全量扫路径 */
+let scanLangsCache: string[] | null = null;
+let scanLangsSource: unknown = null;
+
 /**
  * 从清单里扫出所有「疑似语言目录」。
  * 只认语言形态的段（zh-cn / zh_cn / en / ja），避免把 /posts/hello/ 的 hello 也算进去。
  * 误抓无害：后面还要检查 base/{L}/index.html 是否真在清单里。
  */
 export function scanLangs(manifest: Record<string, ManifestEntry>): string[] {
+	if (scanLangsCache && scanLangsSource === manifest) return scanLangsCache;
 	const set = new Set<string>();
 	// 扫「每一段」而非倒数第二段：兼容语言在前的结构（/zh-cn/about/index.html）
 	for (const k of Object.keys(manifest)) {
@@ -124,7 +129,9 @@ export function scanLangs(manifest: Record<string, ManifestEntry>): string[] {
 	const cur = normalizeLang(ERROR_PAGE_DEFAULT_LANG);
 	set.add(cur);
 	for (const l of routing.langFallback || []) set.add(normalizeLang(l));
-	return Array.from(set);
+	scanLangsCache = Array.from(set);
+	scanLangsSource = manifest;
+	return scanLangsCache;
 }
 
 /** 规范写法比较：zh_cn ≡ zh-CN ≡ zh-cn */

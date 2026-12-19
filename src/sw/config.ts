@@ -236,6 +236,8 @@ export const HEADERS_FILE = "/_headers";
 export const CACHE_NAME = "app-static-v1";
 export const META_CACHE_NAME = "app-meta-v1";
 export const MANIFEST_KEY = "/__hash_manifest__.json";
+/** 清单拉取时间戳单独存：periodic 清单内容没变时不必重写整个 buckets */
+export const MANIFEST_STAMPS_KEY = "/__manifest_stamps__.json";
 export const HEADERS_KEY = "/__header_rules__.json";
 export const TTL_PREFIX = "/__ttl__/";
 export const LANG_KEY = "/__lang__.txt";
@@ -251,6 +253,8 @@ export const REALTIME_LIMIT = 6;
 export const BACKGROUND_LIMIT = 2;
 export const NETWORK_TIMEOUT_MS = 10000;
 export const QUEUE_TIMEOUT_MS = 15000;
+/** 前台排队上限：实时槽被慢请求占满时不能无限等 */
+export const REALTIME_QUEUE_TIMEOUT_MS = 3000;
 /** 合并同一 URL 的并发网络请求 */
 export const COALESCE = true;
 

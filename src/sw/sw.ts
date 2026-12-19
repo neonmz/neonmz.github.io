@@ -66,7 +66,10 @@ import {
  * 主动 postMessage sw:sync，两者互补。
  */
 const NAV_SYNC_INTERVAL_MS: number = 30 * 1000;
+/** install 后台批次被回收后的低频补漏：别让清单不变时缺口永远没人填 */
+const NAV_FILL_MISSING_INTERVAL_MS: number = 10 * 60 * 1000;
 let lastNavSync = 0;
+let lastNavFill = 0;
 
 /**
  * 控制面板的偏好存在 meta 缓存里；SW 每次被唤醒都会重置模块状态，
@@ -82,7 +85,14 @@ function maybeSyncOnNavigation(event: ExtendableEvent): void {
 	if (now - lastNavSync < NAV_SYNC_INTERVAL_MS) return;
 	lastNavSync = now;
 	event.waitUntil(
-		sync({ mode: "background" }).catch(() => undefined) as Promise<void>,
+		(async () => {
+			await sync({ mode: "background" }).catch(() => undefined);
+			if (!prefs.prefetchOnInstall) return;
+			const nowFill = Date.now();
+			if (nowFill - lastNavFill < NAV_FILL_MISSING_INTERVAL_MS) return;
+			lastNavFill = nowFill;
+			await fillMissing().catch(() => undefined);
+		})(),
 	);
 }
 
