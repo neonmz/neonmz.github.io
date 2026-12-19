@@ -553,6 +553,39 @@ function sameManifest(
 }
 
 /**
+ * noprefetch 条目不预下载，但前台按需请求过就会落盘（见 handleSameOrigin）。
+ * 这类条目 hash 变化后必须失效旧缓存，否则 Cache First 会一直吐旧内容；
+ * 但从未下载过的条目不需要处理，也不能因此误报更新。
+ */
+async function staleCachedNoPrefetch(
+	next: Manifest,
+	prev: Manifest | undefined,
+	cached: Set<string>,
+): Promise<string[]> {
+	return Object.keys(next).filter((k) => {
+		const p = next[k].pragmas;
+		if (!p.noprefetch || p.nocache || p.manifest) return false;
+		const old = prev?.[k];
+		if (!old || old.hash === next[k].hash) return false;
+		return cached.has(absUrl(k)) || isSatisfied(k);
+	});
+}
+
+/** 失效已缓存的 noprefetch 条目：下次请求自然走网络拿新版本。 */
+async function invalidateCached(keys: string[]): Promise<void> {
+	if (!keys.length) return;
+	const cache = await getCache();
+	await Promise.all(
+		keys.map(async (k) => {
+			const url = absUrl(k);
+			await cache.delete(url).catch(() => false);
+			memDel(url);
+		}),
+	);
+	clearSatisfied(keys);
+}
+
+/**
  * 独立刷新一份清单：拉取 → 只替换自己的桶 → 重融合并视图。
  * 返回桶内容是否发生变化；失败时抛错（由调用方吞掉）。
  */
@@ -571,23 +604,30 @@ async function refreshSpecBucket(
 		(k) => !prev?.[k] || prev[k].hash !== entries[k].hash,
 	);
 	const removedKeys = prev ? Object.keys(prev).filter((k) => !entries[k]) : [];
+	const stale = await staleCachedNoPrefetch(
+		entries,
+		prev,
+		await cachedKeySet(),
+	);
+	await invalidateCached(stale);
 	set.buckets[bid] = entries;
 	set.stamps[bid] = Date.now();
 	await saveSet(set);
 	// 该清单移除的条目进宽限期（到期后的下一次 sync 真正删除）
 	if (removedKeys.length) await deferRemoval(removedKeys);
-	// 只有真正会下载落盘的条目才算更新（nocache / noprefetch / manifest 永不落盘，
-	// 与 doSync 末尾广播口径一致，避免多次/误报的全局更新推送）
+	// 只有真正会下载落盘的条目算预更新；noprefetch 只在「之前下载过」时
+	// 额外算一次更新提示（缓存已失效，下一次请求会拉新版本）。
 	const downloadable = updated.filter((k) => {
 		const pragmas = entries[k].pragmas;
 		return !pragmas.nocache && !pragmas.noprefetch && !pragmas.manifest;
 	});
-	if (shouldBroadcast && downloadable.length) {
+	const announced = [...downloadable, ...stale];
+	if (shouldBroadcast && announced.length) {
 		broadcast({
 			type: "sw:update",
-			updated: downloadable,
+			updated: announced,
 			removed: removedKeys,
-			hasEntryUpdate: downloadable.some(isEntryFile),
+			hasEntryUpdate: announced.some(isEntryFile) || stale.length > 0,
 			initial: false,
 			manifest: spec.url,
 		});
@@ -899,6 +939,9 @@ export async function doSync({
 	resolveManifestReady?.();
 	resolveManifestReady = null;
 	const cached = await cachedKeySet();
+	// 之前按需下载过的 noprefetch 条目：hash 变化时失效旧缓存，但不预下载。
+	const staleNoPrefetch = await staleCachedNoPrefetch(remote, local, cached);
+	await invalidateCached(staleNoPrefetch);
 
 	// hash 变化（或新出现）的条目：必须绕过 HTTP 缓存重新下载
 	const hashChanged = new Set(
@@ -941,6 +984,7 @@ export async function doSync({
 	);
 	// hash 已变的项必须重新下载，清掉旧的「已下载」记账
 	clearSatisfied(changed);
+	const updated = [...changed, ...staleNoPrefetch];
 	if (changed.length) {
 		const entries = changed.filter(isEntryFile);
 		const rest = changed.filter((k) => !isEntryFile(k));
@@ -978,7 +1022,7 @@ export async function doSync({
 					broadcast({ type: "sw:precache-done", total, mode: "rest" });
 				})
 				.catch(() => undefined);
-			return { updated: Array.from(changedSet), removed };
+			return { updated, removed };
 		}
 
 		await downloadIntoCache(rest.map(absUrl), restPriority, onProgress, {
@@ -986,17 +1030,15 @@ export async function doSync({
 		});
 	}
 
-	// 只把真正会下载落盘的条目算作「更新」。
-	// nocache / noprefetch（如加密文章的 HTML 与 payload）按约定永不入缓存，
-	// 因此每次 sync 都会出现在 changedSet 里；若把它们广播出去，hasEntryUpdate
-	// 会恒为 true，页面每次加载（包括刚刷新完）都会提示「有新版本」。
-	const updated = changed;
+	// nocache / 未下载过的 noprefetch 条目不入缓存，不能算更新，否则每次
+	// sync 都会提示「有新版本」。已缓存过的 noprefetch 条目上面已失效，
+	// 这里要和用户真正会下载的条目一起广播，避免内容悄悄变了却无提示。
 	if (updated.length) {
 		broadcast({
 			type: "sw:update",
 			updated,
 			removed,
-			hasEntryUpdate: updated.some(isEntryFile),
+			hasEntryUpdate: updated.some(isEntryFile) || staleNoPrefetch.length > 0,
 			initial,
 		});
 	}
