@@ -2,8 +2,9 @@
 /* ==========================================================================
  * manifest/parse.ts —— 清单文本的严格解析与序列化（纯函数，无内部状态）
  *
- * 行格式：  <file> <hash>[,<pragma>[,<pragma>...]]
+ * 行格式：  <file>[ <hash>[,<pragma>[,<pragma>...]]]
  *   - 分隔符取【最后一个】空白串，因此文件名可以包含空格
+ *   - hash 可省略：裸 `<file>` 与 `<file> 0` 等价，都是无 hash 条目
  *   - hash 之后以逗号分隔的是 pragma（为未来扩展预留）
  *   已实现：nocache / permanent / ttl=<秒> / status=<码> / noprefetch /
  *           group=<名> / grouptrigger（别名 group-trigger）/ manifest[=<scope>]
@@ -27,8 +28,8 @@ export const EMPTY_PRAGMAS: Pragmas = {
 	manifestScope: null,
 };
 
-/** 行 → [file, hashAndPragmas]；分隔符是最后一个空白串，故文件名可含空格 */
-const LINE_RE = /^(.*\S)\s+(\S+)$/;
+/** 行 → [file, hashAndPragmas?]；分隔符是最后一个空白串，故文件名可含空格 */
+const LINE_RE = /^(.*?)(?:\s+(\S+))?$/;
 
 function parsePragmas(parts: string[]): Pragmas {
 	const p: Pragmas = { ...EMPTY_PRAGMAS };
@@ -93,8 +94,8 @@ function parsePragmas(parts: string[]): Pragmas {
  * file 会经 canonicalUrl 做正确的 URL 转义，防止与请求 URL 对不上（mismatch）。
  * 跨源 URL 原样保留（key = 完整 href），供外部资源清单使用。
  *
- * hash 占位符：外部资源（跨源 URL）没有内容哈希，`0`、空串或直接以分隔符
- * 开头（`,pragma...`）都视为「无 hash」—— 存成空串，diff 永远不变，
+ * hash 占位符：外部资源（跨源 URL）没有内容哈希，省略 hash、`0`、空串或
+ * 直接以分隔符开头（`,pragma...`）都视为「无 hash」—— 存成空串，diff 永远不变，
  * 更新完全靠条目自身的 ttl= 再校验；这类条目同时强制 noprefetch
  * （跨源拉取可能没有 CORS 头，预下载注定失败还会反复重试），只做
  * 「登记 + 请求时按需缓存」。
@@ -107,7 +108,7 @@ export function parseManifest(text: string): Manifest {
 		const m = LINE_RE.exec(line);
 		if (!m) continue;
 		const file = m[1];
-		const rest = m[2];
+		const rest = m[2] ?? "";
 		const parts = rest.split(",");
 		const rawHash = parts[0].trim();
 		const hash = !rawHash || rawHash === "0" ? "" : rawHash;
