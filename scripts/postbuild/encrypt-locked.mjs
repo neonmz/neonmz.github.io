@@ -54,8 +54,10 @@ const EXTERNAL_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
 const MARKDOWN = /\.mdx?$/i;
 // remark-directive also accepts directives nested in lists/blockquotes, where
 // the raw line can carry arbitrary container indentation or `>` markers.
+// Quoted attribute values may contain `}` (CTF-style passwords often do), so
+// only an unquoted `}` closes the directive block.
 const DIRECTIVE =
-	/^[ \t]*(?:>[ \t]*)*::resource(?:\[([^\]\n]*)\])?\{([^}\n]*)\}/gm;
+	/^[ \t]*(?:>[ \t]*)*::resource(?:\[([^\]\n]*)\])?\{((?:[^}"'\n]|"[^"\n]*"|'[^'\n]*')*)\}/gm;
 const ATTRIBUTE = /([A-Za-z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s}]+))/g;
 const ITERATIONS = 250_000;
 const SALT_BYTES = 16;
