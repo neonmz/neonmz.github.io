@@ -52,7 +52,10 @@ const ROOT = process.cwd();
 const CONTENT_ROOT = resolve(ROOT, "src/content");
 const EXTERNAL_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
 const MARKDOWN = /\.mdx?$/i;
-const DIRECTIVE = /^[ \t]{0,3}::resource(?:\[([^\]\n]*)\])?\{([^}\n]*)\}/gm;
+// remark-directive also accepts directives nested in lists/blockquotes, where
+// the raw line can carry arbitrary container indentation or `>` markers.
+const DIRECTIVE =
+	/^[ \t]*(?:>[ \t]*)*::resource(?:\[([^\]\n]*)\])?\{([^}\n]*)\}/gm;
 const ATTRIBUTE = /([A-Za-z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s}]+))/g;
 const ITERATIONS = 250_000;
 const SALT_BYTES = 16;
@@ -131,7 +134,7 @@ async function encrypt(text, password, version, compress = false) {
 /** Drop fenced blocks and inline code so documented examples are not scanned. */
 function stripCode(text) {
 	return text
-		.replace(/^([ \t]{0,3})(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[ \t]*$/gm, "")
+		.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[ \t]*$/gm, "")
 		.replace(/`[^`\n]*`/g, "");
 }
 
