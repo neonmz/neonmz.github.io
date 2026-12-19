@@ -22,7 +22,10 @@ import {
 import { pathToFileURL } from "node:url";
 import { parse, parseFragment, serialize } from "parse5";
 import values from "postcss-value-parser";
-import { contentRootOf } from "../../src/utils/content-sections.ts";
+import {
+	CONTENT_PUBLIC_VIEW_REL,
+	contentRootOf,
+} from "../../src/utils/content-sections.ts";
 import {
 	isLockedInlineType,
 	LOCKED_CHUNK_BYTES,
@@ -47,7 +50,7 @@ const mediaTags = new Set([
 	"object",
 ]);
 const mediaAttrs = new Set(["src", "poster", "data", "href"]);
-const publicDir = resolve("public");
+const publicDir = resolve(CONTENT_PUBLIC_VIEW_REL);
 
 function isBilibili(value, base) {
 	try {

@@ -87,7 +87,7 @@ lang: jp      # Set only if the post's language differs from the site's language
 
 ## 🔒 Encrypted posts & external content repos
 
-Content repos (public or private) are all checked out into the same `src/content/posts` directory — a private repo can contain both public and encrypted articles. Encrypted posts are selected by frontmatter, not by directory. They are prebuilt by Astro, encrypted with AES-256-GCM (PBKDF2-SHA-256, 250k iterations), and decrypted in the browser. The decrypted HTML is injected through a Swup hook after navigating to `?unlock=1`; no markdown library ships to the client. Locked article payloads are gzip-compressed before encryption when that shrinks them, and the payload JSON records `compression: "gzip"`; the browser inflates them with native `DecompressionStream`, falling back to a lazily loaded pure-JS inflater on older engines. Independent resource descriptors stay uncompressed. All encrypted build output lives under one `/locked/` directory: payloads are `/locked/<hash>.json` (version, KDF salt, IV and optional compression metadata) + `/locked/<hash>.bin` (raw ciphertext with GCM tag, not base64-encoded), and sealed asset chunks are `/locked/<id>/<index>.bin`.
+Content repos (public or private) are checked out into `.build-cache/content-repos/{posts,changelog,public}` and never write into `src/` or `public/`. `scripts/content-sources.mjs` merges them with the repo's own tracked `src/content/{posts,changelog}` and `public/` into the materialized views `.build-cache/content/{posts,changelog}` and `.build-cache/public`; Astro collections, `publicDir` and all build scripts read those views. External files override local files with the same path; the views are regenerated on every prebuild and watched during `astro dev`. A private repo can contain both public and encrypted articles. Encrypted posts are selected by frontmatter, not by directory. They are prebuilt by Astro, encrypted with AES-256-GCM (PBKDF2-SHA-256, 250k iterations), and decrypted in the browser. The decrypted HTML is injected through a Swup hook after navigating to `?unlock=1`; no markdown library ships to the client. Locked article payloads are gzip-compressed before encryption when that shrinks them, and the payload JSON records `compression: "gzip"`; the browser inflates them with native `DecompressionStream`, falling back to a lazily loaded pure-JS inflater on older engines. Independent resource descriptors stay uncompressed. All encrypted build output lives under one `/locked/` directory: payloads are `/locked/<hash>.json` (version, KDF salt, IV and optional compression metadata) + `/locked/<hash>.bin` (raw ciphertext with GCM tag, not base64-encoded), and sealed asset chunks are `/locked/<id>/<index>.bin`.
 
 Locked URLs use a hash of the real slug (`sha256(slug)[0:16]`), and the plaintext title, description, tags, dates and body only exist inside the encrypted payload. Locked posts are excluded from listings, RSS, sitemap, Pagefind and SW prefetch/cache.
 
@@ -143,10 +143,20 @@ Every content repo describes itself with a Content Rope config: `.rope.json` at 
   "rules": [
     {
       "from": "posts",
-      "to": "src/content/posts",
+      "to": ".build-cache/content-repos/posts",
       "mode": "copy",
       "as": "renamed.md",
       "ignore": ["**/*.tmp"]
+    },
+    {
+      "from": "changelog",
+      "to": ".build-cache/content-repos/changelog",
+      "mode": "merge"
+    },
+    {
+      "from": "public",
+      "to": ".build-cache/content-repos/public",
+      "mode": "merge"
     },
     {
       "from": "taxonomy",
@@ -160,7 +170,7 @@ Every content repo describes itself with a Content Rope config: `.rope.json` at 
 
 - `ignore` is gitignore-like (`*`, `**`, `?`, `!` negation, trailing `/` for directories, leading `/` or inner `/` anchors to the repo root). Rule-level `ignore` is appended after config `ignore` (last match wins).
 - `rules[].from` accepts a file, a directory, or a glob (`*`, `**`, `?`); directory/glob relative paths are preserved under `to`.
-- `rules[].to` must stay under `src/content/` or `.build-cache/`.
+- `rules[].to` must stay under `.build-cache/`. Posts, changelog and static public assets go to `.build-cache/content-repos/{posts,changelog,public}`; taxonomy goes to `.build-cache/taxonomy`. Files under `public` are copied as-is into the merged `.build-cache/public` view (Astro's `publicDir`), so they are served in dev and copied to `dist/` at build time; local `public/` files remain in the view and are overridden by external files with the same path.
 - `rules[].mode`: `copy` (add files, duplicate path is a hard error), `merge` (overlay, existing paths overwritten), `replace` (clear target directory first). Default is `copy`.
 - `rules[].isolate`: when `true`, files are written into `<to>/<ropeDir>/` where `{rope}` is the same hashed repo id used in log labels (or `repo-<n>` without an id). The first isolated rule encountered for a target clears that target's base directory once per checkout so removed repos leave no stale files; non-isolated rules write directly under `to`. Default is `false`.
 - `as` renames a single-file rule.
@@ -193,7 +203,7 @@ Checkout log labels use an explicit repo id when available, hashed with sha256 a
 The secret must be stored **on one line**. GitHub splits multi-line secrets into one mask per line, so a pretty-printed array registers `[` and `]` as single-character masks and replaces every bracket in the logs — which breaks ANSI colors and `##[group]` folding. To avoid hand-editing a JSON string, keep a formatted copy at `scripts/ci/content-repos.local.json` (git-ignored) and run `pnpm content-repos:sync`: it validates the file, minifies it, and copies the result to the clipboard (`pbcopy` / `clip` / `wl-copy` / `xclip` / `xsel`, falling back to stdout). `pnpm content-repos:check` only validates; `--print` and `--out <file>` skip the clipboard.
 
 
-Set `CLEAR_LOCAL_POSTS=1` (or pass `--clear-local-posts`) to the prebuild step to empty this repo's local `src/content/posts` and turn the framework repo into a pure shell; the directory is git-ignored except for `.gitkeep`.
+Local content is never deleted by checkout. Set `CLEAR_LOCAL_POSTS=1` when running the build to skip the repo's own `src/content/posts` while materializing the view (CI sets this on the build step so content repos are the only post source); `CLEAR_LOCAL_CHANGELOG=1` does the same for local changelog entries. Tracked local posts/changelog stay in the repo and remain the source for local development.
 
 To trigger a rebuild from a content repo, copy [`scripts/ci/notify-content-consumers.yml`](scripts/ci/notify-content-consumers.yml) into that repo's `.github/workflows/` (also included in the `fuwari-content-template` repo). Set `PUBLIC_REPO` (or `PUBLIC_REPOS` as a JSON array of `owner/repo`) and `PUBLIC_REPO_TOKEN`; set repository variable `ROPE_ID` to the repo's own id. When those secrets are absent, the notification step is skipped. The public workflow listens for `locked-posts-update` and `content-update` events.
 

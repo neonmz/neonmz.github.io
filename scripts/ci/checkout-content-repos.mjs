@@ -26,7 +26,7 @@
 //   "rules": [
 //     {
 //       "from": "posts",                    // file / directory / glob (*, **, ?)
-//       "to": "src/content/posts",          // destination dir (src/content/ or .build-cache/)
+//       "to": ".build-cache/content-repos/posts", // destination dir (under .build-cache/)
 //       "mode": "copy",                     // copy | merge | replace (default: copy)
 //       "isolate": false,                   // optional: write to <to>/<ropeDir>/ per repo
 //       "as": "renamed.md",                 // optional rename (single-file rules only)
@@ -58,7 +58,10 @@
 // repository-name list (`[repo/1]`). Repository names are never hashed.
 //
 // Checkout happens before `pnpm build`, so pagefind / _hash / all postbuild
-// scripts see the final content tree.
+// scripts see the final content tree. Content repos never write into src/:
+// posts / changelog / public are copied into .build-cache/content-repos/ and
+// merged with local src/content + public/ by scripts/content-sources.mjs into
+// .build-cache/content/ and .build-cache/public/.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -74,9 +77,9 @@ import {
 import { dirname, join, relative, resolve, sep } from "node:path";
 
 const ROOT = resolve(process.cwd());
-const DEFAULT_TARGET = "src/content/posts";
-const TEMP_ROOT = resolve(ROOT, ".content-repos");
-const ALLOWED_TARGET_ROOTS = ["src/content", ".build-cache"];
+const TEMP_ROOT = resolve(ROOT, ".build-cache/.content-repos");
+const EXTERNAL_CONTENT_ROOT = resolve(ROOT, ".build-cache/content-repos");
+const ALLOWED_TARGET_ROOTS = [".build-cache"];
 const ROPE_CONFIG_FILE = ".rope.json";
 const ROPE_CONFIG_DIR = ".rope";
 const ALLOWED_RULE_MODES = new Set(["copy", "merge", "replace"]);
@@ -578,14 +581,10 @@ if (!repos.length) {
 
 	rmSync(TEMP_ROOT, { recursive: true, force: true });
 	mkdirSync(TEMP_ROOT, { recursive: true });
-
-	// Clear local src/content/posts before the first write into it so tracked
-	// legacy posts cannot collide. CLEAR_LOCAL_POSTS=0 keeps them for hybrid tests.
-	const shouldClearLocalPosts = !["0", "false", "no", "off"].includes(
-		(process.env.CLEAR_LOCAL_POSTS || "").trim().toLowerCase(),
-	);
-	const postsTargetAbs = resolve(ROOT, DEFAULT_TARGET);
-	let localPostsCleared = false;
+	// External posts / changelog are regenerated on every checkout so removed
+	// repos do not leave stale files behind. src/content is never touched.
+	rmSync(EXTERNAL_CONTENT_ROOT, { recursive: true, force: true });
+	mkdirSync(EXTERNAL_CONTENT_ROOT, { recursive: true });
 
 	/** target absolute path -> relative paths already written there */
 	const written = new Map();
@@ -653,17 +652,6 @@ if (!repos.length) {
 						written.delete(key);
 					}
 				}
-			}
-
-			if (
-				targetAbs === postsTargetAbs &&
-				shouldClearLocalPosts &&
-				!localPostsCleared
-			) {
-				rmSync(targetAbs, { recursive: true, force: true });
-				written.delete(targetAbs);
-				localPostsCleared = true;
-				console.log(`[content-repos] cleared local ${DEFAULT_TARGET}`);
 			}
 
 			const ruleIgnore = parseIgnore(rule.ignore.join("\n"));

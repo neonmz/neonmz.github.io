@@ -1,6 +1,7 @@
 ---
+import { Image } from "astro:assets";
 import path from "node:path";
-import { getDir } from "@utils/url-utils";
+import { url } from "../../utils/url-utils";
 
 interface Props {
 	id?: string;
@@ -14,57 +15,48 @@ interface Props {
 	fetchpriority?: "high" | "low" | "auto";
 }
 
-import { Image } from "astro:assets";
-import { url } from "../../utils/url-utils";
-
 const {
 	id,
 	src,
 	alt,
 	position = "center",
-	basePath = "/",
+	basePath = "/src",
 	loading = "lazy",
 	decoding = "async",
 	fetchpriority = "auto",
 } = Astro.props;
 const className = Astro.props.class;
 
-const isLocal = !(
-	src.startsWith("/") ||
-	src.startsWith("http") ||
-	src.startsWith("https") ||
-	src.startsWith("data:")
-);
+const isExternal = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(src);
 const isPublic = src.startsWith("/");
+const isLocal = src.length > 0 && !isExternal && !isPublic;
 
-// TODO temporary workaround for images dynamic import
-// https://github.com/withastro/astro/issues/3373
-// biome-ignore lint/suspicious/noImplicitAnyLet: <check later>
+// Frontmatter `image` is a plain string, while Astro's <Image> needs an
+// imported ImageMetadata. Keep the lazy import map scoped to the directories
+// that may hold local images; a repo-wide glob pulls unrelated assets into the
+// build (the original `../../**` bug).
+const localImages = import.meta.glob<ImageMetadata>(
+	[
+		"/src/assets/**/*.{png,jpg,jpeg,webp,avif,gif,svg}",
+		"/src/content/**/*.{png,jpg,jpeg,webp,avif,gif,svg}",
+		"/.build-cache/content/**/*.{png,jpg,jpeg,webp,avif,gif,svg}",
+	],
+	{ import: "default" },
+);
+
+// biome-ignore lint/suspicious/noImplicitAnyLet: <ImageMetadata after await>
 let img;
 if (isLocal) {
-	const files = import.meta.glob<ImageMetadata>(
-		"../../**/*.{png,jpg,jpeg,webp,avif,gif,svg}",
-		{
-			import: "default",
-		},
+	const normalizedPath = path.posix
+		.normalize(path.posix.join("/", basePath, src.replace(/\\/g, "/")))
+		.toLowerCase();
+	const imageKey = Object.keys(localImages).find(
+		(key) => key.toLowerCase() === normalizedPath,
 	);
-	let normalizedPath = path
-		.normalize(path.join("../../", basePath, src))
-		.replace(/\\/g, "/")
-		.toLowerCase();
-	let normalizedPath2 = path
-		.normalize(path.join("../../", getDir(basePath), src))
-		.replace(/\\/g, "/")
-		.toLowerCase();
-	const imageKey = Object.keys(files).find((key) => {
-		const lowerKey = key.toLowerCase();
-		return lowerKey === normalizedPath || lowerKey === normalizedPath2;
-	});
-
-	const file = imageKey ? files[imageKey] : undefined;
+	const file = imageKey ? localImages[imageKey] : undefined;
 	if (!file) {
 		console.error(
-			`\n[ERROR] Image file not found: ${normalizedPath.replace("../../", "src/")} or ${normalizedPath2.replace("../../", "src/")}`,
+			`\n[ERROR] Image file not found: ${normalizedPath.replace(/^\/+/, "")}`,
 		);
 	} else {
 		img = await file();

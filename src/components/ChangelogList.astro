@@ -1,6 +1,5 @@
 ---
 import { render } from "astro:content";
-import path from "node:path";
 import ChangelogMeta from "@components/ChangelogMeta.astro";
 import Pagination from "@components/control/Pagination.astro";
 import ImageWrapper from "@components/misc/ImageWrapper.astro";
@@ -13,6 +12,7 @@ import {
 	getChangelogTitle,
 	getChangelogUrl,
 } from "@utils/changelog";
+import { contentEntryBasePath } from "@utils/content-sections";
 import { getChangelogTagUrl, url } from "@utils/url-utils";
 import type { Page } from "astro";
 import { Icon } from "astro-icon/components";
@@ -118,7 +118,7 @@ const items = await Promise.all(
 							<div class="changelog-card-cover">
 								<ImageWrapper
 									src={item.image}
-									basePath={path.join("content/changelog/", item.entry.id)}
+									basePath={contentEntryBasePath(item.entry.filePath, "changelog")}
 									alt={item.title}
 									class="w-full h-full"
 								/>

@@ -1,6 +1,5 @@
 ---
 import { render } from "astro:content";
-import path from "node:path";
 import ChangelogMeta from "@components/ChangelogMeta.astro";
 import ImageWrapper from "@components/misc/ImageWrapper.astro";
 import Markdown from "@components/misc/Markdown.astro";
@@ -17,6 +16,7 @@ import {
 	getChangelogTitle,
 	getChangelogUrl,
 } from "@utils/changelog";
+import { contentEntryBasePath } from "@utils/content-sections";
 import { getChangelogTagUrl, url } from "@utils/url-utils";
 import { Icon } from "astro-icon/components";
 import { siteConfig } from "@/config";
@@ -114,7 +114,7 @@ const minutes: number = remarkPluginFrontmatter.minutes ?? 0;
 					<ImageWrapper
 						id="post-cover"
 						src={cover}
-						basePath={path.join("content/changelog/", entry.id)}
+						basePath={contentEntryBasePath(entry.filePath, "changelog")}
 						alt={title}
 						class="changelog-cover mb-6 rounded-xl banner-container onload-animation"
 						loading="eager"

@@ -4,7 +4,8 @@
 // Content sections are declared in src/utils/content-sections.ts. Locked entries
 // are selected by frontmatter, not by directory. Their public URL uses a hash of
 // the collection entry id; the mapping lives in .locked-manifest.json, which is
-// consumed by the encryption and SW-manifest postbuild steps.
+// consumed by the encryption and SW-manifest postbuild steps. Content roots are
+// the materialized view (.build-cache/content), built by scripts/content-sources.mjs.
 
 import { createHash } from "node:crypto";
 import {

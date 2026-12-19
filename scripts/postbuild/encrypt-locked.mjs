@@ -27,6 +27,7 @@ import {
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 import {
+	CONTENT_VIEW_REL,
 	contentRootOf,
 	contentSectionOfFile,
 } from "../../src/utils/content-sections.ts";
@@ -49,7 +50,7 @@ import { prepareLockedAssets, sealAsset } from "./locked-assets.mjs";
 
 const DIST = resolve(process.argv[2] || "dist");
 const ROOT = process.cwd();
-const CONTENT_ROOT = resolve(ROOT, "src/content");
+const CONTENT_ROOT = resolve(ROOT, CONTENT_VIEW_REL);
 const EXTERNAL_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
 const MARKDOWN = /\.mdx?$/i;
 // remark-directive also accepts directives nested in lists/blockquotes, where

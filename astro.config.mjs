@@ -20,6 +20,10 @@ import remarkDirective from "remark-directive"; /* Handle directives */
 import remarkGithubAdmonitionsToDirectives from "remark-github-admonitions-to-directives";
 import remarkMath from "remark-math";
 import remarkSectionize from "remark-sectionize";
+import {
+	contentSourcesPlugin,
+	materializeContentSources,
+} from "./scripts/content-sources.mjs";
 import { lockedImageOutputs } from "./scripts/locked-image-outputs.mjs";
 import { discoverLockedPosts } from "./scripts/locked-manifest.mjs";
 import { taxonomySourcesPlugin } from "./scripts/taxonomy-sources.mjs";
@@ -34,7 +38,10 @@ import { rehypeMermaid } from "./src/plugins/rehype-mermaid.mjs";
 import { remarkExcerpt } from "./src/plugins/remark-excerpt.js";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
 import { remarkResource } from "./src/plugins/remark-resource.mjs";
-import { getContentSection } from "./src/utils/content-sections.ts";
+import {
+	CONTENT_PUBLIC_VIEW_REL,
+	getContentSection,
+} from "./src/utils/content-sections.ts";
 // EC 配置的构建/客户端共用部分（客户端渲染器见 src/utils/ec-render.ts）
 import {
 	EC_DEFAULT_PROPS,
@@ -53,6 +60,9 @@ import {
 // 	(process.env.GITHUB_ACTIONS === "true" ? "/blog" : "/");
 
 const site = "https://neonmz.github.io";
+// astro.config 在 prebuild 之外的场景（astro dev / astro check / 直接 astro build）
+// 也会被加载，因此这里先物化内容视图，保证后面的 locked 扫描和 collection 读取到。
+materializeContentSources();
 const lockedPosts = discoverLockedPosts().map((entry) => ({
 	...entry,
 	basePath: getContentSection(entry.section).basePath,
@@ -62,6 +72,8 @@ const lockedPosts = discoverLockedPosts().map((entry) => ({
 export default defineConfig({
 	site,
 	// base,
+	// public/ 也先物化成视图（本地 public/ + 内容仓库 public/），dev/build 统一从视图读取。
+	publicDir: `./${CONTENT_PUBLIC_VIEW_REL}`,
 	trailingSlash: "ignore",
 	integrations: [
 		swup({
@@ -216,6 +228,7 @@ export default defineConfig({
 			],
 		},
 		plugins: [
+			contentSourcesPlugin(),
 			taxonomySourcesPlugin(),
 			tailwindcss(),
 			iconifyBundlePlugin({

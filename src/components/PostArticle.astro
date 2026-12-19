@@ -1,13 +1,13 @@
 ---
 import type { CollectionEntry } from "astro:content";
 import { render } from "astro:content";
-import path from "node:path";
 import License from "@components/misc/License.astro";
 import Markdown from "@components/misc/Markdown.astro";
 import MarkdownEnhancements from "@components/misc/MarkdownEnhancements.astro";
 import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { contentEntryBasePath } from "@utils/content-sections";
 import { formatDateToYYYYMMDD } from "@utils/date-utils";
 import { translationKeyOf } from "@utils/post-i18n";
 import { getPostUrlBySlug } from "@utils/url-utils";
@@ -93,7 +93,7 @@ const jsonLd = {
             </div>
 
             {entry.data.image &&
-                <ImageWrapper id="post-cover" src={entry.data.image} basePath={path.join("content/posts/", entry.id)} class="mb-8 rounded-xl banner-container onload-animation" loading="eager" fetchpriority="high"/>
+                <ImageWrapper id="post-cover" src={entry.data.image} basePath={contentEntryBasePath(entry.filePath, "posts")} class="mb-8 rounded-xl banner-container onload-animation" loading="eager" fetchpriority="high"/>
             }
 
             <Markdown class="mb-6 markdown-content onload-animation">

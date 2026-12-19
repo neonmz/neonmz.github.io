@@ -47,6 +47,7 @@ import { siteConfig } from "../config.ts";
 import I18nKey from "../i18n/i18nKey.ts";
 import { getTranslation } from "../i18n/translation.ts";
 import {
+	CONTENT_PUBLIC_VIEW_REL,
 	contentRootOf,
 	contentSectionOfFile,
 } from "../utils/content-sections.ts";
@@ -71,7 +72,7 @@ import {
 } from "../utils/resource-text.ts";
 
 const EXTERNAL_URL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
-const PUBLIC_ROOT = resolve(process.cwd(), "public");
+const PUBLIC_ROOT = resolve(process.cwd(), CONTENT_PUBLIC_VIEW_REL);
 
 /** 当前 markdown 所属内容分区的根目录（posts / changelog），用于相对资源回退解析 */
 function contentRootFor(directory) {

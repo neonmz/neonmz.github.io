@@ -1,9 +1,7 @@
-// scripts/prebuild-locked.mjs
+// scripts/prebuild/locked.mjs
 // Reset the locked-entry manifest, then seed it from frontmatter in all
-// content sections (src/content/posts, src/content/changelog).
-//
-// CLEAR_LOCAL_POSTS=1 (or --clear-local-posts) makes this repo a pure framework:
-// src/content/posts is emptied before content repos are expected to populate it.
+// content sections. Reads the materialized view (.build-cache/content), which
+// prebuild.mjs builds before this script runs.
 
 import { rmSync } from "node:fs";
 import { getContentSection } from "../../src/utils/content-sections.ts";

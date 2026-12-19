@@ -107,7 +107,7 @@ export function resourceSourcePath(src: string): string {
 /**
  * Resolve a relative `src` exactly like the remark plugin does: next to the
  * markdown file first, then from the owning content section root
- * (src/content/posts or src/content/changelog).
+ * (.build-cache/content/posts or .build-cache/content/changelog).
  */
 export function resolveResourceFile(
 	src: string,

@@ -2,6 +2,7 @@ import { defineCollection } from "astro:content";
 import type { CollectionConfig } from "astro/content/config";
 import { glob } from "astro/loaders";
 import { z } from "astro/zod";
+import { CONTENT_VIEW_REL } from "./utils/content-sections.ts";
 
 // isolatedDeclarations 要求导出值带显式类型标注；zod 的链式调用无法手写完整
 // 泛型，因此用 `as z.ZodType<Data>` 固定 schema 的输出类型（entry.data 的类型
@@ -187,7 +188,7 @@ const changelogSchema = z.object({
 const postsCollection = defineCollection({
 	loader: glob({
 		pattern: "**/[^_]*.{md,mdx}",
-		base: "./src/content/posts",
+		base: `./${CONTENT_VIEW_REL}/posts`,
 	}),
 	schema: postsSchema,
 }) as CollectionConfig<typeof postsSchema, ReturnType<typeof glob>>;
@@ -219,7 +220,7 @@ const httpStatusCollection = defineCollection({
 const changelogCollection = defineCollection({
 	loader: glob({
 		pattern: "**/[^_]*.{md,mdx}",
-		base: "./src/content/changelog",
+		base: `./${CONTENT_VIEW_REL}/changelog`,
 	}),
 	schema: changelogSchema,
 }) as CollectionConfig<typeof changelogSchema, ReturnType<typeof glob>>;
