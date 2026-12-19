@@ -49,6 +49,8 @@ export interface LocalPrefs {
 	reduceMotion: boolean;
 	/** 代码块自动换行 */
 	codeWrap: boolean;
+	/** Mermaid 图表使用站点卡片底色（关闭后遵循 Mermaid 自带配色） */
+	mermaidTransparent: boolean;
 	/** MoeCounter 主题目录名 */
 	moeTheme: string;
 	/** MoeCounter 数字高度（px） */
@@ -66,6 +68,7 @@ export const LOCAL_DEFAULTS: LocalPrefs = {
 	backgroundBlur: 0,
 	reduceMotion: false,
 	codeWrap: false,
+	mermaidTransparent: true,
 	moeTheme: "gelbooru",
 	moeHeight: 150,
 	commentLanguage: "auto",
@@ -104,6 +107,7 @@ function sanitizeLocal(raw: unknown): Partial<LocalPrefs> {
 		"background",
 		"reduceMotion",
 		"codeWrap",
+		"mermaidTransparent",
 		"showExtraPages",
 		"showAccountEntry",
 	] as const) {
@@ -154,6 +158,7 @@ function writeStorage(p: Prefs): void {
 		backgroundBlur: p.backgroundBlur,
 		reduceMotion: p.reduceMotion,
 		codeWrap: p.codeWrap,
+		mermaidTransparent: p.mermaidTransparent,
 		moeTheme: p.moeTheme,
 		moeHeight: p.moeHeight,
 		commentLanguage: p.commentLanguage,
@@ -209,6 +214,7 @@ export function applyAppearance(p: Prefs): void {
 	root.style.setProperty("--bg-blur", `${p.backgroundBlur}px`);
 	root.classList.toggle("reduce-motion", p.reduceMotion);
 	root.dataset.codewrap = p.codeWrap ? "on" : "off";
+	root.dataset.mermaid = p.mermaidTransparent ? "transparent" : "native";
 }
 
 /** 上一次下发给 SW 的偏好快照：拖滑块时避免每帧都发一条消息 */

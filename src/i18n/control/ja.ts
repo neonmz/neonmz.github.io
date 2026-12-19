@@ -79,6 +79,9 @@ export const ja: Partial<Record<ControlKey, string>> = {
 	reduceMotionDesc: "ページ遷移とアニメーションを無効にします。",
 	codeWrap: "コードを折り返す",
 	codeWrapDesc: "長い行を横スクロールせず折り返します。",
+	mermaidTransparent: "Mermaid の半透明背景",
+	mermaidTransparentDesc:
+		"Mermaid 図が指定する背景色を半透明で使用します。オフにすると Mermaid 本来の配色になります。",
 	moeTitle: "アクセスカウンター",
 	moeTheme: "カウンターのテーマ",
 	moeThemeDesc: "/mct/ 以下のテーマ名。使えるテーマは配置した素材によります。",

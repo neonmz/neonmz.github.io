@@ -111,6 +111,9 @@ export const zh_TW: Partial<Record<ControlKey, string>> = {
 	reduceMotionDesc: "關閉頁面切換與各種動畫。",
 	codeWrap: "程式碼自動換行",
 	codeWrapDesc: "長程式碼行換行顯示，而非橫向捲動。",
+	mermaidTransparent: "Mermaid 半透明背景",
+	mermaidTransparentDesc:
+		"使用 Mermaid 圖表自身指定的底色並降低不透明度；關閉後遵循 Mermaid 原始配色。",
 	moeTitle: "訪客計數器",
 	moeTheme: "計數器主題",
 	moeThemeDesc: "對應 /mct/ 下的主題目錄；可用主題取決於你部署了哪些資源。",

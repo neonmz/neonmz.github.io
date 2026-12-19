@@ -79,6 +79,9 @@ export const tr: Partial<Record<ControlKey, string>> = {
 	codeWrap: "Kod bloklarını sar",
 	codeWrapDesc:
 		"Kod bloklarındaki uzun satırları kaydırmak yerine alt satıra sar.",
+	mermaidTransparent: "Yarı saydam Mermaid arka planı",
+	mermaidTransparentDesc:
+		"Mermaid diyagramının belirlediği renkleri daha düşük opaklıkla kullan. Kapatırsan Mermaid'in özgün renklerini korur.",
 	moeTitle: "Ziyaretçi sayacı",
 	moeTheme: "Sayaç teması",
 	moeThemeDesc:

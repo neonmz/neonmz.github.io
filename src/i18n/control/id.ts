@@ -77,6 +77,9 @@ export const id: Partial<Record<ControlKey, string>> = {
 	reduceMotionDesc: "Nonaktifkan transisi halaman dan animasi.",
 	codeWrap: "Bungkus blok kode",
 	codeWrapDesc: "Bungkus baris panjang di blok kode alih-alih menggulir.",
+	mermaidTransparent: "Latar semi-transparan Mermaid",
+	mermaidTransparentDesc:
+		"Gunakan warna yang ditentukan diagram Mermaid dengan opasitas lebih rendah. Matikan untuk mempertahankan warna asli Mermaid.",
 	moeTitle: "Penghitung pengunjung",
 	moeTheme: "Tema penghitung",
 	moeThemeDesc:

@@ -1,0 +1,182 @@
+---
+---
+
+<script>
+	type MermaidInstance = (typeof import("mermaid"))["default"];
+
+	let mermaidPromise: Promise<MermaidInstance> | undefined;
+	let themeObserver: MutationObserver | undefined;
+	let contentObserver: MutationObserver | undefined;
+	let renderSeq = 0;
+	let renderedTheme = "";
+
+	// Only placeholders created by the rehype plugin / comment renderer have
+	// data-mermaid-source. Mermaid's generated <svg> also carries class="mermaid",
+	// so querying by class alone makes the DOM observer re-render it forever.
+	const MERMAID_TARGET =
+		"div.mermaid[data-mermaid-source]:not([data-mermaid-rendered]):not([data-mermaid-pending]):not([data-mermaid-error])";
+
+	function currentTheme(): "default" | "dark" {
+		return document.documentElement.classList.contains("dark") ? "dark" : "default";
+	}
+
+	async function loadMermaid(theme: "default" | "dark") {
+		if (!mermaidPromise) {
+			mermaidPromise = import("mermaid").then((module) => module.default);
+		}
+		const mermaid = await mermaidPromise;
+		mermaid.initialize({
+			startOnLoad: false,
+			securityLevel: "strict",
+			theme,
+			fontFamily: "Roboto, sans-serif",
+		});
+		return mermaid;
+	}
+
+	async function renderMermaid(root: ParentNode = document) {
+		const targets = Array.from(
+			root.querySelectorAll<HTMLElement>(MERMAID_TARGET),
+		);
+		if (targets.length === 0) {
+			return;
+		}
+
+		const theme = currentTheme();
+		renderedTheme = theme;
+		const mermaid = await loadMermaid(theme);
+
+		for (const target of targets) {
+			target.dataset.mermaidPending = "true";
+			const source = target.dataset.mermaidSource ?? target.textContent ?? "";
+			const id = `mermaid-diagram-${Date.now()}-${renderSeq++}`;
+			try {
+				const { svg } = await mermaid.render(id, source.trim());
+				target.innerHTML = svg;
+				delete target.dataset.mermaidError;
+				target.dataset.mermaidRendered = theme;
+				target.classList.add("mermaid-rendered");
+			} catch {
+				// Keep the source visible, and mark it so the observer stops retrying.
+				target.textContent = source;
+				target.dataset.mermaidError = "true";
+				target.classList.add("mermaid-error");
+			} finally {
+				delete target.dataset.mermaidPending;
+			}
+		}
+	}
+
+	function watchTheme() {
+		if (themeObserver) {
+			return;
+		}
+		renderedTheme = currentTheme();
+		themeObserver = new MutationObserver(() => {
+			const theme = currentTheme();
+			if (theme === renderedTheme) {
+				return;
+			}
+			renderedTheme = theme;
+			document
+				.querySelectorAll<HTMLElement>("div.mermaid[data-mermaid-rendered]")
+				.forEach((target) => {
+					delete target.dataset.mermaidRendered;
+					target.classList.remove("mermaid-rendered");
+				});
+			void renderMermaid();
+		});
+		themeObserver.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ["class"],
+		});
+	}
+
+	function watchDynamicContent() {
+		if (contentObserver) {
+			return;
+		}
+		// Comment content (and its preview) is inserted after page load. Catch
+		// those nodes too, even if the explicit event arrives before this script.
+		contentObserver = new MutationObserver(() => {
+			if (document.querySelector(MERMAID_TARGET)) {
+				void renderMermaid();
+			}
+		});
+		contentObserver.observe(document.body, { childList: true, subtree: true });
+		window.addEventListener("mermaid:render", () => {
+			void renderMermaid();
+		});
+	}
+
+	function boot() {
+		void renderMermaid();
+		watchTheme();
+		watchDynamicContent();
+
+		function onPageView() {
+			void renderMermaid();
+		}
+
+		if (window.swup?.hooks) {
+			window.swup.hooks.on("page:view", onPageView);
+		} else {
+			document.addEventListener(
+				"swup:enable",
+				() => {
+					window.swup?.hooks.on("page:view", onPageView);
+					void renderMermaid();
+				},
+				{ once: true },
+			);
+		}
+	}
+
+	boot();
+</script>
+
+<style is:global>
+	.custom-md div.mermaid {
+		margin: 1.25rem 0;
+		padding: 1rem;
+		overflow-x: auto;
+		text-align: center;
+		border-radius: var(--radius-large);
+		background: transparent;
+		color: var(--tw-prose-body);
+	}
+
+	.custom-md div.mermaid svg {
+		display: inline-block;
+		max-width: 100% !important;
+		height: auto !important;
+		border-radius: calc(var(--radius-large) - 0.25rem);
+		background: transparent !important;
+	}
+
+	/* 透明模式：保留 Mermaid 图表自己指定的底色，只降低不透明度（参考 card-base） */
+	html:not([data-mermaid="native"]) .custom-md div.mermaid svg {
+		background: color-mix(in srgb, var(--_bg, transparent) 76%, transparent) !important;
+	}
+
+	html:not([data-mermaid="native"]) .custom-md div.mermaid svg :is(.node rect, .cluster rect, .note rect) {
+		fill-opacity: 0.76;
+	}
+
+	/* 边标签更不透明一些，避免连线从文字后面透出来 */
+	html:not([data-mermaid="native"]) .custom-md div.mermaid svg :is(.edgeLabel, .labelBkg) rect {
+		fill-opacity: 0.92;
+	}
+
+	.custom-md div.mermaid:not(.mermaid-rendered) {
+		white-space: pre-wrap;
+		word-break: break-word;
+		text-align: left;
+		font-family: monospace;
+		font-size: 0.875rem;
+	}
+
+	.custom-md div.mermaid.mermaid-error {
+		border: 1px dashed var(--line-divider);
+	}
+</style>

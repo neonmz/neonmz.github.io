@@ -196,11 +196,34 @@ async function renderPreWithEc(pre: HTMLPreElement): Promise<void> {
 }
 
 /**
+ * 把评论区的 mermaid fence 转成主站通用的占位节点，交给 Mermaid 组件渲染。
+ * 不在这里直接渲染，避免把 mermaid 运行时耦合进评论代码块渲染器。
+ * @param pre 原始 `<pre>`
+ * @returns 是否是 mermaid 代码块
+ */
+function renderPreWithMermaid(pre: HTMLPreElement): boolean {
+	const code = pre.querySelector(":scope > code");
+	const languageClass = Array.from(code?.classList ?? []).find((c) =>
+		c.startsWith("language-"),
+	);
+	if (languageClass !== "language-mermaid") return false;
+
+	const source = (code?.textContent ?? "").replace(/\n$/, "");
+	const placeholder = document.createElement("div");
+	placeholder.className = "mermaid";
+	placeholder.dataset.mermaidSource = source;
+	placeholder.dataset.pagefindIgnore = "";
+	placeholder.textContent = source;
+	pre.replaceWith(placeholder);
+	return true;
+}
+
+/**
  * 渲染容器内全部动态代码块（twikoo `codeRenderer` 扩展点）。
  *
  * 只处理尚未被 EC 接管的 `pre > code`（Prism 的 DOM 也兼容——它不改结构，
  * 直接用 textContent 重新走 EC 渲染即可）；渲染失败的单块保持原样，
- * 不影响其余块。
+ * 不影响其余块。mermaid 代码块会转成占位节点并通知全局渲染器。
  * @param root 容器元素
  */
 export async function enhanceCodeBlocks(root: Element | null): Promise<void> {
@@ -210,12 +233,20 @@ export async function enhanceCodeBlocks(root: Element | null): Promise<void> {
 			!pre.closest(".expressive-code") && pre.querySelector(":scope > code"),
 	);
 	// 逐块串行：EC 内部有进程级缓存，串行可避免同语言语法包并发重复拉取
+	let hasMermaid = false;
 	for (const pre of targets) {
 		try {
+			if (renderPreWithMermaid(pre)) {
+				hasMermaid = true;
+				continue;
+			}
 			await renderPreWithEc(pre);
 		} catch (e) {
 			// 渲染失败保持原始 pre（未高亮状态），绝不阻塞评论渲染；但留下日志便于定位
 			console.error("[ec-render] 代码块渲染失败", e);
 		}
+	}
+	if (hasMermaid) {
+		window.dispatchEvent(new CustomEvent("mermaid:render"));
 	}
 }

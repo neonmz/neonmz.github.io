@@ -30,6 +30,7 @@ import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badg
 import { AdmonitionComponent } from "./src/plugins/rehype-component-admonition.mjs";
 import { GithubCardComponent } from "./src/plugins/rehype-component-github-card.mjs";
 import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype.js";
+import { rehypeMermaid } from "./src/plugins/rehype-mermaid.mjs";
 import { remarkExcerpt } from "./src/plugins/remark-excerpt.js";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
 import { remarkResource } from "./src/plugins/remark-resource.mjs";
@@ -196,6 +197,9 @@ export default defineConfig({
 					},
 				},
 			],
+			// Keep this last: Expressive Code appends its rehype plugin after the
+			// configured ones, and must not see the mermaid fence.
+			rehypeMermaid,
 		],
 	},
 	vite: {

@@ -191,6 +191,17 @@ async function handleRefreshBackground(): Promise<void> {
 				onchange={(v) => updatePrefs({ codeWrap: v })}
 			/>
 		</Row>
+
+		<Row
+			label={ct("mermaidTransparent", $language)}
+			desc={ct("mermaidTransparentDesc", $language)}
+		>
+			<Toggle
+				checked={$prefs.mermaidTransparent}
+				label={ct("mermaidTransparent", $language)}
+				onchange={(v) => updatePrefs({ mermaidTransparent: v })}
+			/>
+		</Row>
 	</div>
 
 	<div class="divider"></div>

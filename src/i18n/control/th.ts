@@ -70,6 +70,9 @@ export const th: Partial<Record<ControlKey, string>> = {
 	reduceMotionDesc: "ปิดการเปลี่ยนหน้าและแอนิเมชัน",
 	codeWrap: "ตัดบรรทัดโค้ด",
 	codeWrapDesc: "ตัดบรรทัดยาวในบล็อกโค้ดแทนการเลื่อนแนวนอน",
+	mermaidTransparent: "พื้นหลังโปร่งแสง Mermaid",
+	mermaidTransparentDesc:
+		"ใช้สีพื้นหลังที่แผนภาพ Mermaid กำหนดโดยลดความทึบ ปิดเพื่อใช้สีดั้งเดิมของ Mermaid",
 	moeTitle: "ตัวนับผู้เข้าชม",
 	moeTheme: "ธีมตัวนับ",
 	moeThemeDesc: "โฟลเดอร์ธีมใต้ /mct/ ธีมที่มีขึ้นอยู่กับแอสเซ็ตที่คุณติดตั้ง",

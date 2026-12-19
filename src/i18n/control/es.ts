@@ -79,6 +79,9 @@ export const es: Partial<Record<ControlKey, string>> = {
 	codeWrap: "Ajustar bloques de código",
 	codeWrapDesc:
 		"Ajusta las líneas largas en los bloques de código en vez de desplazarlas.",
+	mermaidTransparent: "Fondo translúcido para Mermaid",
+	mermaidTransparentDesc:
+		"Usa los colores especificados por el diagrama Mermaid con menor opacidad. Desactívalo para mantener los colores originales de Mermaid.",
 	moeTitle: "Contador de visitas",
 	moeTheme: "Tema del contador",
 	moeThemeDesc:

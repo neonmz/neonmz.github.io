@@ -80,6 +80,9 @@ export const en = {
 	reduceMotionDesc: "Disable page transitions and animations.",
 	codeWrap: "Wrap code blocks",
 	codeWrapDesc: "Wrap long lines in code blocks instead of scrolling.",
+	mermaidTransparent: "Translucent Mermaid background",
+	mermaidTransparentDesc:
+		"Use the colours specified by the Mermaid diagram with reduced opacity. Turn off to keep Mermaid's original colours.",
 	moeTitle: "Visitor counter",
 	moeTheme: "Counter theme",
 	moeThemeDesc:

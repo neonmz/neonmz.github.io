@@ -52,6 +52,7 @@
     "markdown-it": "^14.3.3",
     "marked": "^18.4.0",
     "mdast-util-to-string": "^4.0.0",
+    "mermaid": "^13.0.0",
     "pagefind": "^1.6.0",
     "photoswipe": "^5.4.4",
     "postcss": "^8.5.31",

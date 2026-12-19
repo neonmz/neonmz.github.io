@@ -71,6 +71,9 @@ export const zh_CN: Partial<Record<ControlKey, string>> = {
 	reduceMotionDesc: "关闭页面切换与各类动画。",
 	codeWrap: "代码块自动换行",
 	codeWrapDesc: "长代码行换行显示，而不是横向滚动。",
+	mermaidTransparent: "Mermaid 半透明背景",
+	mermaidTransparentDesc:
+		"使用 Mermaid 图表自身指定的底色并降低不透明度；关闭后遵循 Mermaid 原始配色。",
 	moeTitle: "访客计数器",
 	moeTheme: "计数器主题",
 	moeThemeDesc: "对应 /mct/ 下的主题目录；可用主题取决于你部署了哪些资源。",

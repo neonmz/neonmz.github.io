@@ -75,6 +75,9 @@ export const ko: Partial<Record<ControlKey, string>> = {
 	reduceMotionDesc: "페이지 전환과 애니메이션을 비활성화합니다.",
 	codeWrap: "코드 블록 줄바꿈",
 	codeWrapDesc: "코드 블록의 긴 줄을 스크롤 대신 줄바꿈합니다.",
+	mermaidTransparent: "Mermaid 반투명 배경",
+	mermaidTransparentDesc:
+		"Mermaid 다이어그램이 지정한 배경색을 반투명하게 사용합니다. 끄면 Mermaid 원래 색상을 사용합니다.",
 	moeTitle: "방문자 카운터",
 	moeTheme: "카운터 테마",
 	moeThemeDesc:

@@ -75,6 +75,9 @@ export const vi: Partial<Record<ControlKey, string>> = {
 	reduceMotionDesc: "Tắt hiệu ứng chuyển trang và hoạt ảnh.",
 	codeWrap: "Xuống dòng khối mã",
 	codeWrapDesc: "Xuống dòng các dòng dài trong khối mã thay vì cuộn ngang.",
+	mermaidTransparent: "Nền bán trong suốt cho Mermaid",
+	mermaidTransparentDesc:
+		"Dùng màu nền do biểu đồ Mermaid chỉ định với độ mờ thấp hơn. Tắt để giữ màu gốc của Mermaid.",
 	moeTitle: "Bộ đếm lượt truy cập",
 	moeTheme: "Chủ đề bộ đếm",
 	moeThemeDesc:
