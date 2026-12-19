@@ -103,12 +103,18 @@ function parseRepos() {
 	let parsed;
 	try {
 		parsed = JSON.parse(raw);
-	} catch (error) {
-		throw new Error(`CONTENT_REPOS is not valid JSON: ${error.message}`);
+	} catch {
+		// V8 includes a snippet of the raw input in JSON.parse errors; echoing it
+		// would leak tokens from the secret before they can be masked.
+		throw new Error("CONTENT_REPOS is not valid JSON");
 	}
 	if (!Array.isArray(parsed))
 		throw new Error("CONTENT_REPOS must be a JSON array");
-	return parsed.filter((item) => item?.repository);
+	return parsed.filter((item) => item?.repository).map((item) => {
+		// Register secrets before git or error paths can echo them.
+		if (item.token) mask(String(item.token));
+		return item;
+	});
 }
 
 function normalizeTarget(target) {
@@ -146,22 +152,37 @@ function resolveRuleTarget(rule, ropeDir) {
 	return full;
 }
 
-function cloneUrl(repository, token) {
-	const repo = repository.trim();
-	mask(token);
+/** Build a URL with no credentials. Auth is supplied via GIT_CONFIG_* env below. */
+function cloneUrl(repository) {
+	const repo = String(repository).trim();
 	// Local paths are handy for offline testing and monorepo layouts.
 	if (/^(?:\/|\.{1,2}\/|file:)/.test(repo)) return repo;
 	if (/^git@/i.test(repo)) return repo;
-	if (!/^https?:\/\//i.test(repo)) {
-		return token
-			? `https://x-access-token:${encodeURIComponent(token)}@github.com/${repo}.git`
-			: `https://github.com/${repo}.git`;
-	}
-	if (!token) return repo;
+	if (!/^https?:\/\//i.test(repo)) return `https://github.com/${repo}.git`;
 	const url = new URL(repo);
-	url.username = "x-access-token";
-	url.password = token;
+	// Strip any userinfo embedded in the configured URL so it cannot land in
+	// argv, .git/config, or error messages.
+	url.username = "";
+	url.password = "";
 	return url.toString();
+}
+
+/** Pass the token as a one-shot http header: not in argv, URL, or .git/config. */
+function gitEnv(token, url) {
+	const env = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
+	if (!token || !/^https?:\/\//i.test(url)) return env;
+	const parsed = new URL(url);
+	const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
+	// ::add-mask:: only hides the literal value it receives, so register the
+	// exact base64 form that is handed to git as well.
+	mask(basic);
+	// Preserve any GIT_CONFIG_* entries the runner already set.
+	const index = Math.max(0, Number(env.GIT_CONFIG_COUNT) || 0);
+	env.GIT_CONFIG_COUNT = String(index + 1);
+	env[`GIT_CONFIG_KEY_${index}`] =
+		`http.${parsed.protocol}//${parsed.host}/.extraheader`;
+	env[`GIT_CONFIG_VALUE_${index}`] = `AUTHORIZATION: basic ${basic}`;
+	return env;
 }
 
 /* -------------------------------------------------------------------------- *
@@ -577,12 +598,17 @@ if (!repos.length) {
 		const ref = String(item.ref || "").trim();
 
 		const temp = join(TEMP_ROOT, String(index));
+		const url = cloneUrl(repository);
 		const args = ["clone", "--depth", "1"];
 		if (ref) args.push("--branch", ref);
-		args.push(cloneUrl(repository, token), temp);
-		execFileSync("git", args, { cwd: ROOT, stdio: "inherit" });
+		args.push(url, temp);
+		execFileSync("git", args, {
+			cwd: ROOT,
+			stdio: "inherit",
+			env: gitEnv(token, url),
+		});
 
-		const rope = loadRopeConfig(temp, repository);
+		const rope = loadRopeConfig(temp, url);
 		const label = rope.id
 			? repoLabel(repository, rope.id)
 			: repoLabel(repository);
@@ -664,7 +690,7 @@ if (!repos.length) {
 					throw new Error(`Refusing unsafe destination path: ${destRel}`);
 				if (rule.mode === "copy" && owned.has(safeDest)) {
 					throw new Error(
-						`Duplicate content path "${safeDest}" in ${rule.to} (from ${repository}); refusing to overwrite`,
+						`Duplicate content path "${safeDest}" in ${rule.to} (from ${url}); refusing to overwrite`,
 					);
 				}
 				owned.add(safeDest);
