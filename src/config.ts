@@ -41,12 +41,46 @@ export const siteConfig: SiteConfig = {
 		depth: 2, // Maximum heading depth to show in the table, from 1 to 3
 	},
 	favicon: [
-		// Leave this array empty to use the default favicon
-		// {
-		//   src: '/favicon/icon.png',    // Path of the favicon, relative to the /public directory
-		//   theme: 'light',              // (Optional) Either 'light' or 'dark', set only if you have different favicons for light and dark mode
-		//   sizes: '32x32',              // (Optional) Size of the favicon, set only if you have favicons of different sizes
-		// }
+		{
+			src: "/favicon/neon-ne-light-32.png",
+			theme: "light",
+			sizes: "32x32",
+		},
+		{
+			src: "/favicon/neon-ne-light-128.png",
+			theme: "light",
+			sizes: "128x128",
+		},
+		{
+			src: "/favicon/neon-ne-light-180.png",
+			theme: "light",
+			sizes: "180x180",
+		},
+		{
+			src: "/favicon/neon-ne-light-192.png",
+			theme: "light",
+			sizes: "192x192",
+		},
+		{
+			src: "/favicon/neon-ne-dark-32.png",
+			theme: "dark",
+			sizes: "32x32",
+		},
+		{
+			src: "/favicon/neon-ne-dark-128.png",
+			theme: "dark",
+			sizes: "128x128",
+		},
+		{
+			src: "/favicon/neon-ne-dark-180.png",
+			theme: "dark",
+			sizes: "180x180",
+		},
+		{
+			src: "/favicon/neon-ne-dark-192.png",
+			theme: "dark",
+			sizes: "192x192",
+		},
 	],
 };
 
