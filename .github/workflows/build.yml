@@ -81,7 +81,7 @@ jobs:
 
       - name: Run Astro Build
         env:
-          IS_PUBLIC_REPO: ${{ github.event.repository.private == 'false' }}
+          IS_PUBLIC_REPO: ${{ github.event.repository.private == false }}
         run: pnpm build
 
       - name: Upload build artifact
