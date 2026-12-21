@@ -39,6 +39,22 @@ export const en = {
 	offlineFallbackDesc:
 		"Show the home page instead of a blank screen when a page cannot be reached offline.",
 
+	blockThirdParty: "Block third-party resources",
+	blockThirdPartyDesc:
+		"Block every cross-origin request (images, scripts, styles, media and more) and serve safe placeholders instead to protect your privacy.",
+	thirdPartyAllowTitle: "Third-party allowlist",
+	thirdPartyAllowDesc:
+		"Hosts blocked by the Service Worker are listed here but stay disabled until you enable them. You can also add hosts manually.",
+	thirdPartyAllowPlaceholder: "Host, *.example.com or https://origin",
+	thirdPartyAllowAdd: "Add",
+	thirdPartyAllowInvalid:
+		"Enter a valid host, wildcard (*.example.com) or http(s) origin.",
+	thirdPartyAllowEmpty: "No blocked third-party hosts recorded yet.",
+	thirdPartyAllowLoading: "Loading blocked hosts…",
+	thirdPartyAllowRecorded: "recorded by SW",
+	thirdPartyAllowManual: "manual",
+	thirdPartyAllowRemove: "Remove",
+	thirdPartyAllowRefresh: "Refresh",
 	actionsTitle: "Maintenance",
 	actionCheck: "Check for updates",
 	actionPrecache: "Prefetch everything",

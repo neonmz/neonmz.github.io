@@ -32,6 +32,22 @@ export const zh_CN: Partial<Record<ControlKey, string>> = {
 	offlineFallback: "离线回落首页",
 	offlineFallbackDesc: "离线且页面不可达时显示首页，避免白屏。",
 
+	blockThirdParty: "拦截第三方资源",
+	blockThirdPartyDesc:
+		"拦截所有跨源请求（图片、脚本、样式、媒体等），改为返回安全的占位符，保护隐私。",
+	thirdPartyAllowTitle: "第三方白名单",
+	thirdPartyAllowDesc:
+		"Service Worker 拦截过的 host 会列在这里，默认不启用；可手动启用/禁用，也可手动输入条目。",
+	thirdPartyAllowPlaceholder: "host、*.example.com 或 https://origin",
+	thirdPartyAllowAdd: "添加",
+	thirdPartyAllowInvalid:
+		"请输入有效的 host、通配符（*.example.com）或 http(s) 源地址。",
+	thirdPartyAllowEmpty: "暂时没有记录到被拦截的第三方 host。",
+	thirdPartyAllowLoading: "正在读取被拦截的 host…",
+	thirdPartyAllowRecorded: "SW 记录",
+	thirdPartyAllowManual: "手动",
+	thirdPartyAllowRemove: "移除",
+	thirdPartyAllowRefresh: "刷新",
 	actionsTitle: "维护操作",
 	actionCheck: "检查更新",
 	actionPrecache: "全量预缓存",

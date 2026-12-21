@@ -38,6 +38,22 @@ export const es: Partial<Record<ControlKey, string>> = {
 	offlineFallback: "Ir a inicio sin conexión",
 	offlineFallbackDesc:
 		"Muestra la página de inicio en lugar de una pantalla en blanco cuando no se puede acceder a una página sin conexión.",
+	blockThirdParty: "Bloquear recursos de terceros",
+	blockThirdPartyDesc:
+		"Bloquea todas las solicitudes de otro origen (imágenes, scripts, estilos, medios…) y devuelve marcadores seguros para proteger tu privacidad.",
+	thirdPartyAllowTitle: "Lista blanca de terceros",
+	thirdPartyAllowDesc:
+		"Los hosts bloqueados por el Service Worker aparecen aquí pero permanecen desactivados hasta que los actives. También puedes añadir hosts manualmente.",
+	thirdPartyAllowPlaceholder: "Host, *.example.com u https://origin",
+	thirdPartyAllowAdd: "Añadir",
+	thirdPartyAllowInvalid:
+		"Introduce un host válido, comodín (*.example.com) u origen http(s).",
+	thirdPartyAllowEmpty: "Aún no hay hosts de terceros bloqueados registrados.",
+	thirdPartyAllowLoading: "Cargando hosts bloqueados…",
+	thirdPartyAllowRecorded: "registrado por SW",
+	thirdPartyAllowManual: "manual",
+	thirdPartyAllowRemove: "Eliminar",
+	thirdPartyAllowRefresh: "Actualizar",
 	actionsTitle: "Mantenimiento",
 	actionCheck: "Buscar actualizaciones",
 	actionPrecache: "Precargar todo",

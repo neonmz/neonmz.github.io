@@ -30,6 +30,22 @@ export const zh_HK: Partial<Record<ControlKey, string>> = {
 	offlineFallback: "離線時顯示主頁",
 	offlineFallbackDesc: "離線且頁面無法到達時顯示主頁，避免空白畫面。",
 
+	blockThirdParty: "攔截第三方資源",
+	blockThirdPartyDesc:
+		"攔截所有跨來源請求（圖片、指令碼、樣式、媒體等），改為回傳安全的佔位符，保護私隱。",
+	thirdPartyAllowTitle: "第三方白名單",
+	thirdPartyAllowDesc:
+		"Service Worker 攔截過的 host 會列在這裡，預設不啟用；可手動啟用／停用，也可手動輸入項目。",
+	thirdPartyAllowPlaceholder: "host、*.example.com 或 https://origin",
+	thirdPartyAllowAdd: "新增",
+	thirdPartyAllowInvalid:
+		"請輸入有效的 host、萬用字元（*.example.com）或 http(s) 來源位址。",
+	thirdPartyAllowEmpty: "暫時沒有記錄到被攔截的第三方 host。",
+	thirdPartyAllowLoading: "正在讀取被攔截的 host…",
+	thirdPartyAllowRecorded: "SW 記錄",
+	thirdPartyAllowManual: "手動",
+	thirdPartyAllowRemove: "移除",
+	thirdPartyAllowRefresh: "重新整理",
 	actionsTitle: "維護操作",
 	actionCheck: "檢查更新",
 	actionPrecache: "全量預快取",

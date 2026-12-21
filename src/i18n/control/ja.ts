@@ -38,6 +38,23 @@ export const ja: Partial<Record<ControlKey, string>> = {
 	offlineFallbackDesc:
 		"オフラインでページに到達できないとき、白画面の代わりにホームを表示します。",
 
+	blockThirdParty: "サードパーティリソースをブロック",
+	blockThirdPartyDesc:
+		"すべてのクロスオリジンリクエスト（画像、スクリプト、スタイル、メディアなど）をブロックし、安全なプレースホルダーを返してプライバシーを保護します。",
+	thirdPartyAllowTitle: "サードパーティ許可リスト",
+	thirdPartyAllowDesc:
+		"Service Worker がブロックしたホストはここに表示されますが、有効にするまで無効です。手動で追加もできます。",
+	thirdPartyAllowPlaceholder: "host、*.example.com、または https://origin",
+	thirdPartyAllowAdd: "追加",
+	thirdPartyAllowInvalid:
+		"有効な host、ワイルドカード（*.example.com）、または http(s) オリジンを入力してください。",
+	thirdPartyAllowEmpty:
+		"ブロックされたサードパーティホストの記録はまだありません。",
+	thirdPartyAllowLoading: "ブロック済みホストを読み込み中…",
+	thirdPartyAllowRecorded: "SW の記録",
+	thirdPartyAllowManual: "手動",
+	thirdPartyAllowRemove: "削除",
+	thirdPartyAllowRefresh: "更新",
 	actionsTitle: "メンテナンス",
 	actionCheck: "更新を確認",
 	actionPrecache: "すべて先読み",

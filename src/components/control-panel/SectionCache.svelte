@@ -20,6 +20,7 @@ import { prefs, updatePrefs } from "@utils/prefs";
 import { onMount } from "svelte";
 import Row from "./Row.svelte";
 import Section from "./Section.svelte";
+import ThirdPartyAllowlist from "./ThirdPartyAllowlist.svelte";
 import Toggle from "./Toggle.svelte";
 
 interface SwStatus {
@@ -221,6 +222,19 @@ onMount(() => {
 				onchange={(v) => updatePrefs({ offlineFallback: v })}
 			/>
 		</Row>
+		<Row
+			label={ct("blockThirdParty", $language)}
+			desc={ct("blockThirdPartyDesc", $language)}
+		>
+			<Toggle
+				checked={$prefs.blockThirdParty}
+				label={ct("blockThirdParty", $language)}
+				onchange={(v) => updatePrefs({ blockThirdParty: v })}
+			/>
+		</Row>
+		{#if $prefs.blockThirdParty}
+			<ThirdPartyAllowlist />
+		{/if}
 	</div>
 
 	<div class="divider"></div>
