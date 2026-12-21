@@ -23,7 +23,6 @@
     "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.8",
     "@astrojs/svelte": "^8.1.2",
-    "@astrojs/vue": "^7.1.2",
     "@expressive-code/core": "0.44.4",
     "@expressive-code/plugin-collapsible-sections": "0.44.4",
     "@expressive-code/plugin-line-numbers": "0.44.4",
@@ -75,8 +74,7 @@
     "svgo": "^4.1.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
-    "unist-util-visit": "^5.2.0",
-    "vue": "^3.5.48"
+    "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
     "@astrojs/ts-plugin": "^1.11.1",

@@ -1,7 +1,6 @@
 import { fileURLToPath } from "node:url";
 import sitemap from "@astrojs/sitemap";
 import svelte from "@astrojs/svelte";
-import vue from "@astrojs/vue";
 import { pluginCollapsibleSections } from "@expressive-code/plugin-collapsible-sections";
 import { pluginLineNumbers } from "@expressive-code/plugin-line-numbers";
 import { iconifyBundlePlugin } from "@kirchdev/vite-plugin-iconify-bundle";
@@ -24,18 +23,18 @@ import {
 	contentSourcesPlugin,
 	materializeContentSources,
 } from "./scripts/content-sources.mjs";
+import { loadSiteConfig } from "./scripts/load-site-config.mjs";
 import { lockedImageOutputs } from "./scripts/locked-image-outputs.mjs";
 import { discoverLockedPosts } from "./scripts/locked-manifest.mjs";
 import { taxonomySourcesPlugin } from "./scripts/taxonomy-sources.mjs";
-import { loadSiteConfig } from "./scripts/load-site-config.mjs";
 import { expressiveCodeConfig } from "./src/config.ts";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
 import { pluginDynamicLineNumberWidth } from "./src/plugins/expressive-code/dynamic-line-number-width.ts";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge.ts";
 import { AdmonitionComponent } from "./src/plugins/rehype-component-admonition.mjs";
 import { GithubCardComponent } from "./src/plugins/rehype-component-github-card.mjs";
-import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype.js";
 import { rehypeMermaid } from "./src/plugins/rehype-mermaid.mjs";
+import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype.js";
 import { remarkExcerpt } from "./src/plugins/remark-excerpt.js";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
 import { remarkResource } from "./src/plugins/remark-resource.mjs";
@@ -140,7 +139,6 @@ export default defineConfig({
 				return true;
 			},
 		}),
-		vue(),
 		lockedImageOutputs(site),
 	],
 	markdown: {
