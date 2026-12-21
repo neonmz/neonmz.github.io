@@ -101,6 +101,9 @@ $: captchaProvider =
 
 $: showImage = !!config.IMAGE_CDN;
 
+$: owoActiveItems = owoData?.[owoPkgNames[owoActive]]?.container ?? [];
+$: owoImageMode = owoActiveItems.some((item) => /<img\b/i.test(item.icon ?? ""));
+
 $: canSend = !isSending && isMetaValid && !!comment.trim();
 
 $: rawPlaceholder =
@@ -953,8 +956,8 @@ onMount(() => {
 						</div>
 					{:else if owoOpen && owoData}
 						<div class="tk-owo-panel" role="dialog">
-							<div class="tk-owo-items">
-								{#each owoData[owoPkgNames[owoActive]]?.container ?? [] as emotion}
+							<div class="tk-owo-items" class:tk-owo-items--grid={owoImageMode}>
+								{#each owoActiveItems as emotion}
 									<button
 										type="button"
 										class="tk-owo-item"
@@ -1004,7 +1007,7 @@ onMount(() => {
 			{/if}
 		</div>
 		<a
-			class="tk-submit-action-icon tk-markdown-link"
+			class="tk-submit-action-icon tk-markdown-link no-styling"
 			title="Markdown is supported"
 			href="https://guides.github.com/features/mastering-markdown/"
 			target="_blank"
@@ -1085,9 +1088,11 @@ onMount(() => {
 		width: 100%;
 		min-height: 5.6rem;
 		resize: none;
-		border: 1px solid var(--line-divider);
+		border: 1px solid color-mix(in oklab, var(--line-divider) 75%, transparent);
 		border-radius: 0.7rem;
-		background-color: var(--btn-regular-bg);
+		background-color: color-mix(in oklab, var(--btn-regular-bg) 62%, transparent);
+		backdrop-filter: blur(10px);
+		-webkit-backdrop-filter: blur(10px);
 		background-position: right bottom;
 		background-repeat: no-repeat;
 		background-size: auto 100%;
@@ -1163,9 +1168,11 @@ onMount(() => {
 	.tk-preview-container {
 		margin-top: 0.55rem;
 		padding: 0.65rem 0.8rem;
-		border: 1px dashed var(--line-divider);
+		border: 1px dashed color-mix(in oklab, var(--line-divider) 80%, transparent);
 		border-radius: 0.7rem;
-		background: color-mix(in oklab, var(--btn-regular-bg) 55%, transparent);
+		background: color-mix(in oklab, var(--btn-regular-bg) 52%, transparent);
+		backdrop-filter: blur(10px);
+		-webkit-backdrop-filter: blur(10px);
 		font-size: 0.85rem;
 		line-height: 1.65;
 		overflow-wrap: anywhere;
@@ -1203,38 +1210,66 @@ onMount(() => {
 		opacity: 0.75;
 	}
 	.tk-owo-items {
-		display: grid;
-		grid-template-columns: repeat(8, minmax(0, 1fr));
-		gap: 0.15rem;
+		display: flex;
+		flex-wrap: wrap;
+		align-content: flex-start;
+		gap: 0.22rem;
 		max-height: 12.5rem;
 		overflow-y: auto;
 		padding: 0.1rem;
 	}
+	.tk-owo-items--grid {
+		display: grid;
+		grid-template-columns: repeat(8, minmax(0, 1fr));
+		grid-auto-rows: 2.55rem;
+		gap: 0.15rem;
+	}
 	.tk-owo-item {
-		display: flex;
+		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		aspect-ratio: 1 / 1;
-		padding: 0.18rem;
+		min-width: 0;
+		max-width: 100%;
+		min-height: 2.1rem;
+		padding: 0.2rem 0.45rem;
 		border: 0;
 		border-radius: 0.45rem;
 		background: transparent;
-		font-size: 1.15rem;
-		line-height: 1;
+		color: inherit;
+		font-size: 0.95rem;
+		line-height: 1.35;
+		white-space: pre;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		transition: background 0.12s ease, transform 0.12s ease;
+	}
+	.tk-owo-items--grid .tk-owo-item {
+		height: 100%;
+		min-height: 0;
+		padding: 0.14rem;
+		font-size: 1.05rem;
+		white-space: normal;
 	}
 	.tk-owo-item:hover {
 		background: var(--btn-regular-bg);
-		transform: scale(1.08);
+	}
+	.tk-owo-items:not(.tk-owo-items--grid) .tk-owo-item:hover {
+		background: color-mix(in oklab, var(--primary) 18%, transparent);
 	}
 	.tk-owo-item :global(img),
 	.tk-owo-item :global(svg) {
-		width: 100%;
-		height: 100%;
-		max-width: 2rem;
-		max-height: 2rem;
+		display: block;
+		width: auto;
+		height: auto;
+		max-width: 100%;
+		max-height: 100%;
 		object-fit: contain;
 		pointer-events: none;
+	}
+	.tk-owo-items--grid .tk-owo-item :global(img),
+	.tk-owo-items--grid .tk-owo-item :global(svg) {
+		max-width: 100%;
+		max-height: 2rem;
 	}
 	.tk-owo-tabs {
 		display: flex;
@@ -1266,7 +1301,7 @@ onMount(() => {
 		color: #fff;
 	}
 	@media (max-width: 640px) {
-		.tk-owo-items {
+		.tk-owo-items--grid {
 			grid-template-columns: repeat(7, minmax(0, 1fr));
 		}
 	}

@@ -367,7 +367,7 @@ onMount(() => {
 			<div class="tk-meta">
 				{#if convertedLink}
 					<a
-						class="tk-nick tk-nick-link"
+						class="tk-nick tk-nick-link no-styling"
 						href={convertedLink}
 						target="_blank"
 						rel="noopener noreferrer nofollow ugc"
@@ -452,7 +452,7 @@ onMount(() => {
 				<span class="tk-reply-to">
 					{translate("COMMENT_REPLIED", $commentLanguage)}
 					<a
-						class="tk-ruser"
+						class="tk-ruser no-styling"
 						href={`#${comment.pid}`}
 						data-no-swup="true"
 						onclick={(event) => {

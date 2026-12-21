@@ -172,9 +172,11 @@ onMount(() => {
 		display: flex;
 		align-items: stretch;
 		border-radius: 0.55rem;
-		background: var(--btn-regular-bg);
+		background: color-mix(in oklab, var(--btn-regular-bg) 66%, transparent);
+		backdrop-filter: blur(10px);
+		-webkit-backdrop-filter: blur(10px);
 		overflow: hidden;
-		border: 1px solid transparent;
+		border: 1px solid color-mix(in oklab, var(--line-divider) 70%, transparent);
 		transition: border-color 0.15s ease, background 0.15s ease;
 	}
 	.tk-meta-field:focus-within {
@@ -187,7 +189,7 @@ onMount(() => {
 		font-size: 0.72rem;
 		font-weight: 600;
 		color: var(--btn-content);
-		background: var(--btn-regular-bg-hover);
+		background: color-mix(in oklab, var(--btn-regular-bg-hover) 64%, transparent);
 		white-space: nowrap;
 	}
 	.tk-meta-input .tk-meta-input__inner {
