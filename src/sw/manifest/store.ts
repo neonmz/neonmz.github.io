@@ -173,7 +173,8 @@ export async function fetchAllSpecBuckets(): Promise<Record<string, Manifest>> {
 	);
 	const buckets: Record<string, Manifest> = Object.create(null);
 	results.forEach((r, i) => {
-		if (r.status === "fulfilled") buckets[ids[i]] = parseManifest(r.value);
+		if (r.status === "fulfilled")
+			buckets[ids[i]] = parseManifest(r.value, ids[i]);
 		else
 			console.warn(
 				`[sw] manifest ${ids[i]} bootstrap failed, skip until next sync`,

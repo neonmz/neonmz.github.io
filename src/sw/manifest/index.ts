@@ -597,7 +597,7 @@ async function refreshSpecBucket(
 	const shouldBroadcast = options.broadcast !== false;
 	const bid = bucketIdOf(spec);
 	const text = await fetchManifestText(bid, options.expectedHash);
-	const entries = parseManifest(text);
+	const entries = parseManifest(text, bid);
 	const set = await loadStoredSet();
 	const prev = set.buckets[bid];
 	const changed = !sameManifest(prev, entries);
@@ -850,7 +850,10 @@ export async function doSync({
 
 	const primaryBuckets: Record<string, Manifest> = Object.create(null);
 	primarySpecs.forEach((_spec, i) => {
-		primaryBuckets[primaryIds[i]] = parseManifest(primaryTexts[i]);
+		primaryBuckets[primaryIds[i]] = parseManifest(
+			primaryTexts[i],
+			primaryIds[i],
+		);
 	});
 
 	// 主清单是否发生更新（hash / pragma 变化、新增、移除或首次出现该桶）
@@ -890,7 +893,7 @@ export async function doSync({
 		dueSpecs.map(async (spec) => {
 			const bid = bucketIdOf(spec);
 			try {
-				const m = parseManifest(await fetchManifestText(bid));
+				const m = parseManifest(await fetchManifestText(bid), bid);
 				return { bid, m };
 			} catch (err) {
 				console.warn(`[sw] manifest ${bid} refresh failed, keep old`, err);
@@ -960,7 +963,7 @@ export async function doSync({
 			const newHash = containerHashOf(buckets, spec);
 			if (hasBucket && newHash === oldHash) continue;
 			try {
-				const m = parseManifest(await fetchManifestText(bid, newHash));
+				const m = parseManifest(await fetchManifestText(bid, newHash), bid);
 				if (!hasBucket || !sameManifest(buckets[bid], m)) {
 					manifestsChanged = true;
 				}
