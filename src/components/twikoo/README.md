@@ -1,38 +1,79 @@
-> This component is based on [twikoo@2.0.17/packages/client](https://github.com/twikoojs/twikoo/tree/2.0.17/packages/client)
+# Twikoo comments client (Svelte)
 
-# twikoo
+A Svelte rewrite of the [twikoo@2.0.17 client](https://github.com/twikoojs/twikoo/tree/2.0.17/packages/client) (MIT),
+integrated directly into the Fuwari theme. The Vue components, Element-UI shims and
+the bundled OwO picker DOM builder were replaced by Svelte components; the
+backend protocol is unchanged, so any existing Twikoo deployment works without
+changes.
 
-💬 一个简洁、安全、免费的静态网站评论系统 —— **前端库**（UMD 产物）。服务端需另行部署。
+- Website / docs: <https://twikoo.js.org>
+- Backend deployment guide: <https://twikoo.js.org/backend.html>
 
-- 官网与文档：<https://twikoo.js.org>
-- 部署指引（选一个平台，按步骤做）：<https://twikoo.js.org/backend.html>
-- 更新日志：<https://github.com/twikoojs/twikoo/blob/main/CHANGELOG.md>
+## Layout
 
-## 用法
-
-在需要显示评论的位置放一个容器，然后初始化：
-
-```html
-<div id="twikoo"></div>
-<script src="https://cdn.jsdelivr.net/npm/twikoo@latest/dist/twikoo.min.js"></script>
-<script>
-  twikoo.init({
-    envId: "https://your-twikoo.vercel.app", // 服务端地址（腾讯云环境填 envId）
-    el: "#twikoo",
-  });
-</script>
+```
+src/components/twikoo/
+├── TwikooApp.svelte        # root: comment tree + footer
+├── TkComments.svelte       # lazy mount, config/list fetching, sort, search, error state
+├── TkComment.svelte        # recursive comment item (replies, like/dislike, admin actions, lightbox)
+├── TkSubmit.svelte         # editor, preview, OwO picker, image upload, CAPTCHA, draft
+├── TkMetaInput.svelte      # nickname / email / website fields (QQ shortcut, localStorage)
+├── TkAction.svelte         # like / dislike / reply / delete action bar
+├── TkAvatar.svelte         # avatar resolution + fallback icon
+├── TkError.svelte          # unified error card
+├── TkIcon.svelte           # inline SVG icon renderer
+├── icons.ts                # Font Awesome Free SVG registry (build-time inlined)
+├── twikoo.css              # global layer: resets, shared controls, rendered markdown, lightbox
+├── i18n/                   # locale JSON tables + Svelte store-backed runtime (all locales kept)
+├── types/                  # shared client types
+└── utils/                  # API transport, markdown, highlight, avatar, emotion, etc.
 ```
 
-也可以用 npm：`npm i twikoo`。
+`src/components/Twikoo.astro` provides the card/heading wrapper and imports
+`twikoo.css`; its island is mounted with `client:only="svelte"`.
 
-## 产物
+## Features kept from the original client
 
-| 文件                     | 说明                                               |
-| ------------------------ | -------------------------------------------------- |
-| `dist/twikoo.min.js`     | 推荐。不含腾讯云 SDK                               |
-| `dist/twikoo.all.min.js` | 含腾讯云 SDK，腾讯云云开发环境用                   |
-| `dist/*.nocss.js`        | 不带样式的版本，样式自备（另附 `dist/twikoo.css`） |
-| `dist/locales/*.js`      | 非英语语言分片，按需自动加载                       |
+- Public config (`GET_CONFIG`), comment list (`COMMENT_GET`) with lazy first load
+  (IntersectionObserver, 100px prefetch margin), sort (newest / oldest / popular),
+  keyword search, refresh, cursor-based "load more" and state-preserving refresh.
+- Markdown submission payload (`comment` HTML + `markdown` source), preview,
+  draft persistence (`twikoo-draft`), `Ctrl/Cmd + Enter` submit.
+- Meta fields honoring `DISPLAYED_FIELDS` / `REQUIRED_FIELDS`, persisted to
+  `localStorage.twikoo`, QQ number shortcut with `GET_QQ_NICK`, required/optional
+  validation.
+- OwO emotion loader (`EMOTION_CDN`, multiple sources): the picker is rendered
+  as a native Svelte panel; text emotions insert their literal text and image
+  emotions insert `:name:` (or Markdown image) syntax. `marked` gets the emotion
+  mapping for previews.
+- Image upload (`IMAGE_CDN`): extension check, WebP compression (max edge 1920,
+  non-GIF), paste/select upload, placeholder replacement, `UPLOAD_IMAGE` errors
+  and NSFW code 1041 handling.
+- CAPTCHA providers: Cloudflare Turnstile, GeeTest v4 and Cap (including
+  `CAP_BUILTIN` challenge/redeem bridge via `CAP_CHALLENGE` / `CAP_REDEEM`).
+- Comment rendering: sanitized HTML, safe external links, KaTeX hook, code
+  highlighting via `HIGHLIGHT*` or the site `codeRenderer` (Expressive Code when
+  `useSiteCodeRenderer` is enabled), content/reply collapsing, hash scrolling,
+  image lightbox (`LIGHTBOX`), UA/region extras.
+- Like / dislike optimistic updates, author delete, inline admin hide/show,
+  pin/unpin and delete when `GET_CONFIG` reports `IS_ADMIN`.
+- Page view counter (`COUNTER_GET` with `scope: "url"`) + `moecounter:view`
+  CustomEvent for `MoeCounter`, gated by the same visibility trigger as comments.
+- Comment language preference (control panel `commentLanguage`) driven by the
+  `commentLanguage` Svelte store; `twikooConfig.lang` overrides it when set.
 
-> 浏览器基线 ES2022（Chrome/Edge 94+、Firefox 93+、Safari 15.4+）。想锁版本就把 CDN 地址里的
-> `latest` 换成具体版本号。
+## Styling
+
+Every component owns its layout styles in a scoped `<style>` block; only shared
+that must reach runtime HTML (`{@html}` comment bodies and preview content) or
+dynamically appended nodes (lightbox) live in `twikoo.css`. All colors, radii,
+dividers and button states use Fuwari CSS variables (`--primary`,
+`--btn-regular-bg*`, `--line-divider`, `--card-bg`, `--codeblock-bg`, ...), so
+the comment area follows hue, dark mode and theme switches automatically.
+
+## Configuration
+
+Options live in `twikooConfig` (`src/config.ts`); `envId` is read from
+`PUBLIC_TWIKOO_ENVID` and can be overridden at runtime from the debug panel's
+backend override. The debug page may also override `twikoo` to any HTTP Twikoo
+backend (for example a local server on `http://127.0.0.1:3001`).
