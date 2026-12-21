@@ -32,6 +32,7 @@ const MSG = {
 	SECURITY_SET: "sw:security-set",
 	PREFS_GET: "sw:prefs-get",
 	PREFS_SET: "sw:prefs-set",
+	THIRD_PARTY_HOSTS: "sw:third-party-hosts",
 } as const;
 
 /* ============================ 类型 ============================ */
@@ -44,6 +45,13 @@ export interface SecurityLogEntry {
 	reason: string;
 	rule?: string;
 	ts: number;
+}
+
+/** 被拦截的第三方 host 记录（供控制面板白名单展示） */
+export interface BlockedThirdPartyHost {
+	host: string;
+	count: number;
+	lastSeen: number;
 }
 
 /** 安全策略统计 */
@@ -147,7 +155,8 @@ export type SwEventType =
 	| "error"
 	| "security"
 	| "routing"
-	| "prefs";
+	| "prefs"
+	| "third-party-hosts";
 
 export interface SwEventMap {
 	update: {
@@ -172,6 +181,7 @@ export interface SwEventMap {
 	security: SecurityStats & { log: SecurityLogEntry[] };
 	routing: Record<string, unknown>;
 	prefs: { prefs: SwPrefs };
+	"third-party-hosts": { hosts: BlockedThirdPartyHost[] };
 }
 
 type Handler<T> = (payload: T) => void;
@@ -580,6 +590,11 @@ export function setPrefs(patch: Partial<SwPrefs>): void {
 /** 查询 SW 当前生效的偏好（结果通过 on('prefs') 接收） */
 export function getPrefs(): void {
 	void post({ type: MSG.PREFS_GET });
+}
+
+/** 查询 SW 记录的被拦截第三方 host（结果通过 on('third-party-hosts') 接收） */
+export function getThirdPartyHosts(): void {
+	void post({ type: MSG.THIRD_PARTY_HOSTS });
 }
 
 /**

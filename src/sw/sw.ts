@@ -21,6 +21,7 @@ import {
 	OPAQUE_ENABLED,
 	PRECACHE_FILL_MISSING_ON_ACTIVATE,
 	routing,
+	THIRD_PARTY_BLOCK_ENABLED,
 } from "./config";
 import {
 	broadcast,
@@ -53,6 +54,7 @@ import {
 	registerStaticRoutes,
 	shouldBypassStatic,
 } from "./serve";
+import { guardThirdParty } from "./third-party";
 
 /* ============================ 导航触发的兜底同步 ============================ */
 /**
@@ -179,6 +181,36 @@ sw.addEventListener("activate", (event) => {
 	})();
 });
 
+/* ============================ 跨源请求（第三方拦截 / 缓存 / 透明放行） ============================ */
+
+async function handleCrossOrigin(
+	ctx: { clientId: string; waitUntil: (p: Promise<unknown>) => void },
+	url: URL,
+	req: Request,
+	dest: string,
+): Promise<Response> {
+	await ensurePrefs();
+	const blocked = guardThirdParty(url, req, dest, ctx.waitUntil);
+	if (blocked) return blocked;
+	const secure = guard({ request: req }, url, dest);
+	if (secure) return secure;
+	if (req.method !== "GET") return fetch(req);
+	if (OPAQUE_ENABLED && OPAQUE_DESTINATIONS.indexOf(dest) >= 0) {
+		return handleOpaque(
+			ctx,
+			url,
+			priorityOf({ request: req, clientId: ctx.clientId }),
+		);
+	}
+	if (
+		EXTERNAL_FETCH_ENABLED &&
+		EXTERNAL_FETCH_DESTINATIONS.indexOf(dest) >= 0
+	) {
+		return handleExternalFetch(ctx, url, req);
+	}
+	return fetch(req);
+}
+
 /* ============================ fetch ============================ */
 
 sw.addEventListener("fetch", (event) => {
@@ -189,8 +221,28 @@ sw.addEventListener("fetch", (event) => {
 			event.respondWith(serveLockedAsset(event, url));
 		return;
 	}
-	if (req.method !== "GET") return;
 	if (!/^https?:$/.test(url.protocol)) return;
+
+	// Swup / SPA 用 fetch() 拉 HTML 时 destination 是 empty，这里也要接管
+	const acceptHtml = /text\/html/i.test(req.headers.get("accept") || "");
+	// fetch()/XHR 的 req.destination 是空串 ""（不是字面 "empty"），统一归一化，
+	// 否则 EXTERNAL_FETCH_DESTINATIONS / PASSTHROUGH_DESTINATIONS 永远匹配不上
+	const dest = acceptHtml ? "document" : String(req.destination) || "empty";
+	const ctx = {
+		clientId: event.clientId,
+		waitUntil: (p: Promise<unknown>) => event.waitUntil(p as Promise<void>),
+	};
+
+	// 跨源：先做第三方拦截（需异步读 prefs），再走安全规则 / opaque / 外部清单 / 放行。
+	// 顶层导航（点击外链）不接管，直接交给浏览器。
+	if (url.origin !== ORIGIN) {
+		if (req.mode === "navigate" && dest === "document") return;
+		if (!THIRD_PARTY_BLOCK_ENABLED && req.method !== "GET") return;
+		event.respondWith(handleCrossOrigin(ctx, url, req, dest));
+		return;
+	}
+
+	if (req.method !== "GET") return;
 	const pathname = url.pathname;
 
 	// —— magic 调试命令路径检测（/_sw/<cmd>）。是否接管由 handleMagicUrl 依据
@@ -201,12 +253,6 @@ sw.addEventListener("fetch", (event) => {
 	if (isManifestPath(pathname)) return; // 清单本体（可能有多份）不走缓存策略
 	if (pathname.endsWith("/sw.js")) return;
 	if (req.headers.has("range")) return; // 分片请求（音视频）放行
-
-	// Swup / SPA 用 fetch() 拉 HTML 时 destination 是 empty，这里也要接管
-	const acceptHtml = /text\/html/i.test(req.headers.get("accept") || "");
-	// fetch()/XHR 的 req.destination 是空串 ""（不是字面 "empty"），统一归一化，
-	// 否则 EXTERNAL_FETCH_DESTINATIONS / PASSTHROUGH_DESTINATIONS 永远匹配不上
-	const dest = acceptHtml ? "document" : String(req.destination) || "empty";
 
 	// 导航请求兜底触发一次限流 sync（不依赖页面 JS 存活）
 	if (req.mode === "navigate") maybeSyncOnNavigation(event);
@@ -227,46 +273,23 @@ sw.addEventListener("fetch", (event) => {
 		return; // ← 故意不 respondWith
 	}
 
-	const ctx = {
-		clientId: event.clientId,
-		waitUntil: (p: Promise<unknown>) => event.waitUntil(p as Promise<void>),
-	};
-
-	let p: Promise<Response>;
-	if (url.origin === ORIGIN) {
+	const p: Promise<Response> = (async () => {
 		// 顺序：magic 调试命令 → URL 规范化 / 多语言劫持 → 「清单即全部」404 → 正常缓存+网络
 		// （magic 在最前：清单或缓存损坏时命令仍可达）
-		p = (async () => {
-			if (magic !== null) {
-				const handled = await handleMagicUrl(req, magic);
-				if (handled) return handled;
-			}
-			const routed = await handleRouting(ctx, url, req, dest, acceptHtml);
-			if (routed) return routed;
-			const miss = await handleManifestMiss(
-				ctx,
-				url,
-				dest,
-				req.mode === "navigate" || acceptHtml,
-			);
-			return miss || handleSameOrigin(ctx, url, req);
-		})();
-	} else if (OPAQUE_ENABLED && OPAQUE_DESTINATIONS.indexOf(dest) >= 0) {
-		p = handleOpaque(
+		if (magic !== null) {
+			const handled = await handleMagicUrl(req, magic);
+			if (handled) return handled;
+		}
+		const routed = await handleRouting(ctx, url, req, dest, acceptHtml);
+		if (routed) return routed;
+		const miss = await handleManifestMiss(
 			ctx,
 			url,
-			priorityOf({ request: req, clientId: event.clientId }),
+			dest,
+			req.mode === "navigate" || acceptHtml,
 		);
-	} else if (
-		EXTERNAL_FETCH_ENABLED &&
-		EXTERNAL_FETCH_DESTINATIONS.indexOf(dest) >= 0
-	) {
-		// 清单登记的跨源请求（页面 fetch()，dest=empty）：按需缓存；
-		// 未登记的原样放行（handler 内部 fetch(req) ≈ 浏览器直连）
-		p = handleExternalFetch(ctx, url, req);
-	} else {
-		return; // 其余跨域请求交给浏览器
-	}
+		return miss || handleSameOrigin(ctx, url, req);
+	})();
 
 	event.respondWith(p);
 });

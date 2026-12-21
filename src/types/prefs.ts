@@ -29,6 +29,12 @@ export interface SwPrefs {
 	imageCacheMinutes: number;
 	/** 跨源图片过期后先返回旧图、再后台更新 */
 	imageBackgroundRefresh: boolean;
+	/** 拦截所有第三方（跨源）资源，返回占位符以保护隐私 */
+	blockThirdParty: boolean;
+	/** 已启用的第三方白名单条目（host / *.domain / origin URL） */
+	thirdPartyAllow: string[];
+	/** 用户手动录入的白名单条目（未启用时也保留在列表里） */
+	thirdPartyCustom: string[];
 }
 
 export const DEFAULT_SW_PREFS: SwPrefs = {
@@ -40,6 +46,9 @@ export const DEFAULT_SW_PREFS: SwPrefs = {
 	offlineFallback: true,
 	imageCacheMinutes: 10,
 	imageBackgroundRefresh: true,
+	blockThirdParty: false,
+	thirdPartyAllow: [],
+	thirdPartyCustom: [],
 };
 
 /** 面板里可选的图片缓存时长（分钟） */
@@ -53,6 +62,7 @@ const SW_BOOL_KEYS = [
 	"cacheOutsideManifest",
 	"offlineFallback",
 	"imageBackgroundRefresh",
+	"blockThirdParty",
 ] as const;
 
 /** 只接受类型正确的字段，数值做范围收敛；未知字段一律丢弃 */
@@ -68,5 +78,78 @@ export function sanitizeSwPrefs(raw: unknown): Partial<SwPrefs> {
 	if (Number.isFinite(minutes)) {
 		out.imageCacheMinutes = Math.min(10080, Math.max(1, Math.round(minutes)));
 	}
+	for (const key of ["thirdPartyAllow", "thirdPartyCustom"] as const) {
+		const list = r[key];
+		if (!Array.isArray(list)) continue;
+		const outList: string[] = [];
+		for (const item of list) {
+			if (typeof item !== "string") continue;
+			const value = item.trim().toLowerCase();
+			if (!value || outList.includes(value)) continue;
+			outList.push(value);
+			if (outList.length >= 200) break;
+		}
+		out[key] = outList;
+	}
 	return out;
+}
+
+/** 判断一条白名单条目是否匹配某个 URL（host / *.host / http(s) origin） */
+export function thirdPartyEntryMatches(entry: string, url: URL): boolean {
+	const value = String(entry || "")
+		.trim()
+		.toLowerCase();
+	if (!value) return false;
+	if (/^[a-z][a-z\d+.-]*:\/\//i.test(value)) {
+		try {
+			const u = new URL(value);
+			return (
+				url.origin === u.origin &&
+				(u.pathname === "/" || url.pathname.startsWith(u.pathname))
+			);
+		} catch {
+			return false;
+		}
+	}
+	const host = value.replace(/:\d+$/, "");
+	if (host.startsWith("*.")) {
+		const suffix = host.slice(1);
+		return url.hostname.toLowerCase().endsWith(suffix);
+	}
+	return url.hostname.toLowerCase() === host;
+}
+
+/** 校验并规范化手动输入的白名单条目；无效返回 null */
+export function normalizeThirdPartyEntry(raw: unknown): string | null {
+	const text = String(raw ?? "")
+		.trim()
+		.toLowerCase();
+	if (!text || /\s/.test(text)) return null;
+	if (/^[a-z][a-z\d+.-]*:\/\//i.test(text)) {
+		try {
+			const u = new URL(text);
+			if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+			return (
+				u.origin + (u.pathname === "/" ? "" : u.pathname.replace(/\/+$/, ""))
+			);
+		} catch {
+			return null;
+		}
+	}
+	const host = text.replace(/:\d+$/, "");
+	if (host.startsWith("*.")) {
+		const rest = host.slice(2);
+		return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(
+			rest,
+		)
+			? host
+			: null;
+	}
+	return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(
+		host,
+	)
+		? host
+		: /^localhost$/.test(host)
+			? host
+			: null;
 }

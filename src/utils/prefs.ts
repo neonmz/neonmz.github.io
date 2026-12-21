@@ -172,6 +172,9 @@ function writeStorage(p: Prefs): void {
 		offlineFallback: p.offlineFallback,
 		imageCacheMinutes: p.imageCacheMinutes,
 		imageBackgroundRefresh: p.imageBackgroundRefresh,
+		blockThirdParty: p.blockThirdParty,
+		thirdPartyAllow: p.thirdPartyAllow,
+		thirdPartyCustom: p.thirdPartyCustom,
 	};
 	try {
 		localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(data));
@@ -190,6 +193,9 @@ function pickSwPrefs(p: Prefs): SwPrefs {
 		offlineFallback: p.offlineFallback,
 		imageCacheMinutes: p.imageCacheMinutes,
 		imageBackgroundRefresh: p.imageBackgroundRefresh,
+		blockThirdParty: p.blockThirdParty,
+		thirdPartyAllow: p.thirdPartyAllow,
+		thirdPartyCustom: p.thirdPartyCustom,
 	};
 }
 

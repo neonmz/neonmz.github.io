@@ -61,6 +61,7 @@ import {
 	securityStats,
 } from "./security";
 import { cacheKeyOf, opaqueIndex, putOpaque } from "./serve";
+import { getBlockedHosts } from "./third-party";
 
 export interface RefreshResult {
 	url: string;
@@ -400,6 +401,14 @@ export function onMessage(event: ExtendableMessageEvent): void {
 			event.waitUntil(
 				applyPrefs(data.prefs).then((snapshot) =>
 					reply({ type: "sw:prefs", prefs: snapshot }),
+				),
+			);
+			break;
+
+		case "sw:third-party-hosts":
+			event.waitUntil(
+				getBlockedHosts().then((hosts) =>
+					reply({ type: "sw:third-party-hosts", hosts }),
 				),
 			);
 			break;

@@ -228,6 +228,15 @@ function record(url: string, dest: string, v: SecurityVerdict): void {
 	}
 }
 
+/** 第三方资源拦截记账（third-party.ts 调用；沿用安全日志与广播） */
+export function noteThirdPartyBlock(url: URL, dest: string): void {
+	record(url.href, dest, {
+		action: "block",
+		reason: "third-party",
+		handled: true,
+	});
+}
+
 /** 按 action 构造响应 */
 export function buildResponse(
 	v: SecurityVerdict,

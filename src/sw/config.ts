@@ -305,6 +305,16 @@ export const EXTERNAL_FETCH_ENABLED = true;
  */
 export const EXTERNAL_FETCH_DESTINATIONS: string[] = ["empty"];
 
+/* ------------------------------ 第三方资源拦截 ------------------------------ */
+
+/** 是否启用第三方拦截能力（实际拦截由控制面板偏好 blockThirdParty 开启） */
+export const THIRD_PARTY_BLOCK_ENABLED = true;
+/**
+ * 第三方放行白名单（确切 host / 带协议 origin / `*.example.com` 子域）。
+ * 本站自有 CDN 由 cdn 模块单独识别，不需要写在这里。
+ */
+export const THIRD_PARTY_BLOCK_ALLOW: string[] = [];
+
 /* ------------------------------ group 联动预取（清单 group= pragma） ------------------------------ */
 
 /** 是否启用 group 联动预取 */
