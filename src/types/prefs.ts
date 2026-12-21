@@ -31,7 +31,7 @@ export interface SwPrefs {
 	imageBackgroundRefresh: boolean;
 	/** 拦截所有第三方（跨源）资源，返回占位符以保护隐私 */
 	blockThirdParty: boolean;
-	/** 已启用的第三方白名单条目（host / *.domain / origin URL） */
+	/** 已启用的第三方白名单条目（host / *.domain / origin / 完整 URL） */
 	thirdPartyAllow: string[];
 	/** 用户手动录入的白名单条目（未启用时也保留在列表里） */
 	thirdPartyCustom: string[];
@@ -84,7 +84,8 @@ export function sanitizeSwPrefs(raw: unknown): Partial<SwPrefs> {
 		const outList: string[] = [];
 		for (const item of list) {
 			if (typeof item !== "string") continue;
-			const value = item.trim().toLowerCase();
+			// 完整 URL 的 path / query 区分大小写，不能整体转小写
+			const value = normalizeThirdPartyEntry(item) ?? item.trim().toLowerCase();
 			if (!value || outList.includes(value)) continue;
 			outList.push(value);
 			if (outList.length >= 200) break;
@@ -94,49 +95,23 @@ export function sanitizeSwPrefs(raw: unknown): Partial<SwPrefs> {
 	return out;
 }
 
-/** 判断一条白名单条目是否匹配某个 URL（host / *.host / http(s) origin） */
-export function thirdPartyEntryMatches(entry: string, url: URL): boolean {
-	const value = String(entry || "")
-		.trim()
-		.toLowerCase();
-	if (!value) return false;
-	if (/^[a-z][a-z\d+.-]*:\/\//i.test(value)) {
-		try {
-			const u = new URL(value);
-			return (
-				url.origin === u.origin &&
-				(u.pathname === "/" || url.pathname.startsWith(u.pathname))
-			);
-		} catch {
-			return false;
-		}
+/** URL 条目的规范化：去 hash / 凭据；根路径且无 query 时只保留 origin */
+function normalizeEntryUrl(raw: string): string | null {
+	try {
+		const u = new URL(raw);
+		if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+		if (u.username || u.password) return null;
+		u.hash = "";
+		if (u.pathname === "/" && !u.search) return u.origin;
+		return u.href;
+	} catch {
+		return null;
 	}
-	const host = value.replace(/:\d+$/, "");
-	if (host.startsWith("*.")) {
-		const suffix = host.slice(1);
-		return url.hostname.toLowerCase().endsWith(suffix);
-	}
-	return url.hostname.toLowerCase() === host;
 }
 
-/** 校验并规范化手动输入的白名单条目；无效返回 null */
-export function normalizeThirdPartyEntry(raw: unknown): string | null {
-	const text = String(raw ?? "")
-		.trim()
-		.toLowerCase();
-	if (!text || /\s/.test(text)) return null;
-	if (/^[a-z][a-z\d+.-]*:\/\//i.test(text)) {
-		try {
-			const u = new URL(text);
-			if (u.protocol !== "http:" && u.protocol !== "https:") return null;
-			return (
-				u.origin + (u.pathname === "/" ? "" : u.pathname.replace(/\/+$/, ""))
-			);
-		} catch {
-			return null;
-		}
-	}
-	const host = text.replace(/:\d+$/, "");
+/** host / *.domain 条目的规范化（统一小写、去掉端口） */
+function normalizeHostEntry(raw: string): string | null {
+	const host = raw.trim().toLowerCase().replace(/:\d+$/, "");
 	if (host.startsWith("*.")) {
 		const rest = host.slice(2);
 		return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(
@@ -152,4 +127,42 @@ export function normalizeThirdPartyEntry(raw: unknown): string | null {
 		: /^localhost$/.test(host)
 			? host
 			: null;
+}
+
+/**
+ * 判断一条白名单条目是否匹配某个 URL：
+ *   - host（example.com）：任意协议 / 路径，仅比较 hostname
+ *   - 通配符（*.example.com）：匹配子域名
+ *   - origin（https://example.com）：同源全部路径
+ *   - 完整 URL（https://example.com/a.png?x=1）：精确匹配 origin + pathname + query（忽略 hash）
+ */
+export function thirdPartyEntryMatches(entry: string, url: URL): boolean {
+	const value = String(entry || "").trim();
+	if (!value) return false;
+	if (/^[a-z][a-z\d+.-]*:\/\//i.test(value)) {
+		let u: URL;
+		try {
+			u = new URL(value);
+		} catch {
+			return false;
+		}
+		if (url.origin !== u.origin) return false;
+		if (u.pathname === "/" && !u.search) return true;
+		const target = new URL(url.href);
+		target.hash = "";
+		return target.href === u.href;
+	}
+	const host = value.toLowerCase().replace(/:\d+$/, "");
+	if (host.startsWith("*.")) {
+		return url.hostname.toLowerCase().endsWith(host.slice(1));
+	}
+	return url.hostname.toLowerCase() === host;
+}
+
+/** 校验并规范化手动输入的白名单条目；无效返回 null */
+export function normalizeThirdPartyEntry(raw: unknown): string | null {
+	const text = String(raw ?? "").trim();
+	if (!text || /\s/.test(text)) return null;
+	if (/^[a-z][a-z\d+.-]*:\/\//i.test(text)) return normalizeEntryUrl(text);
+	return normalizeHostEntry(text);
 }

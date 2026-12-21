@@ -14,7 +14,10 @@
  * THIRD_PARTY_ALLOW 白名单内的源同样放行。
  * ========================================================================== */
 
-import { thirdPartyEntryMatches } from "../types/prefs";
+import {
+	normalizeThirdPartyEntry,
+	thirdPartyEntryMatches,
+} from "../types/prefs";
 import { isSiteCdnOrigin } from "./cdn";
 import { THIRD_PARTY_BLOCK_ALLOW, THIRD_PARTY_BLOCK_ENABLED } from "./config";
 import { mark, metaGetJSON, metaPutJSON, ORIGIN } from "./core";
@@ -49,31 +52,18 @@ const BLOCKED_CSS: string = "/* third-party resource blocked */\n";
 const BLOCKED_JSON: string =
 	'{"blocked":true,"reason":"third-party","placeholder":true}\n';
 
-const ORIGIN_ALLOW = new Set<string>();
-const HOST_ALLOW: string[] = [];
-const HOST_SUFFIX_ALLOW: string[] = [];
-
+/** 编译期白名单（THIRD_PARTY_BLOCK_ALLOW）：统一规范化后复用同一匹配器 */
+const CONFIG_ALLOW: string[] = [];
 for (const raw of THIRD_PARTY_BLOCK_ALLOW) {
-	const value = String(raw).trim().toLowerCase();
-	if (!value) continue;
-	if (value.startsWith("*.")) HOST_SUFFIX_ALLOW.push(value.slice(1));
-	else if (/^[a-z][a-z\d+.-]*:\/\//i.test(value)) {
-		try {
-			ORIGIN_ALLOW.add(new URL(value).origin);
-		} catch {
-			/* 忽略无效配置 */
-		}
-	} else {
-		HOST_ALLOW.push(value.replace(/:\d+$/, ""));
-	}
+	const normalized = normalizeThirdPartyEntry(raw);
+	if (normalized) CONFIG_ALLOW.push(normalized);
 }
 
-/** 用户显式放行的第三方 host / origin（不含本站 CDN，后者在 cdn 模块判定） */
+/** 用户显式放行的第三方条目（不含本站 CDN，后者在 cdn 模块判定） */
 export function isThirdPartyAllowed(url: URL): boolean {
-	if (ORIGIN_ALLOW.has(url.origin)) return true;
-	const host = url.hostname.toLowerCase();
-	if (HOST_ALLOW.indexOf(host) >= 0) return true;
-	if (HOST_SUFFIX_ALLOW.some((suffix) => host.endsWith(suffix))) return true;
+	for (const entry of CONFIG_ALLOW) {
+		if (thirdPartyEntryMatches(entry, url)) return true;
+	}
 	const allow = prefs.thirdPartyAllow;
 	for (let i = 0; i < allow.length; i++) {
 		if (thirdPartyEntryMatches(allow[i], url)) return true;
@@ -81,44 +71,191 @@ export function isThirdPartyAllowed(url: URL): boolean {
 	return false;
 }
 
-/** 拦截记录的 host 列表（meta 缓存持久化） */
+/* ---------------------------- 拦截记录（保留 7 天） ---------------------------- */
+
 const HOSTS_KEY = "/__third_party_hosts__.json";
 const HOSTS_LIMIT = 100;
+const URLS_PER_HOST_LIMIT = 50;
+const URL_MAX_LENGTH = 2048;
+const PERSIST_DEBOUNCE_MS = 800;
+const PRUNE_INTERVAL_MS = 60 * 60 * 1000;
+/** 超过该时间未被再次拦截的记录会被丢弃（host 与其 URL 明细一起回收） */
+export const BLOCKED_RETENTION_MS: number = 7 * 24 * 60 * 60 * 1000;
 
 export interface BlockedThirdPartyHost {
 	host: string;
+	/** 保留窗口内的拦截总次数（有明细时等于名下各 URL 次数之和） */
 	count: number;
+	/** 名下有明细的 URL 条数 */
+	urlCount: number;
 	lastSeen: number;
 }
 
-let blockedHosts: Record<string, { count: number; lastSeen: number }> | null =
-	null;
-let blockedHostsLoading: Promise<
-	Record<string, { count: number; lastSeen: number }>
-> | null = null;
-let persistTimer: ReturnType<typeof setTimeout> | null = null;
+export interface BlockedThirdPartyUrl {
+	url: string;
+	count: number;
+	firstSeen: number;
+	lastSeen: number;
+}
 
-async function loadBlockedHosts(): Promise<
-	Record<string, { count: number; lastSeen: number }>
-> {
+interface StoredUrlStat {
+	count: number;
+	firstSeen: number;
+	lastSeen: number;
+}
+
+interface StoredHostStat {
+	count: number;
+	firstSeen: number;
+	lastSeen: number;
+	urls: Record<string, StoredUrlStat>;
+}
+
+let blockedHosts: Record<string, StoredHostStat> | null = null;
+let blockedHostsLoading: Promise<Record<string, StoredHostStat>> | null = null;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingFlush: Promise<void> | null = null;
+let persistDirty = false;
+let persistChain: Promise<void> = Promise.resolve();
+let lastPruneAt = 0;
+
+function validTs(value: unknown, fallback: number): number {
+	const n = Number(value);
+	return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+function trimUrlStats(urls: Record<string, StoredUrlStat>): boolean {
+	const keys = Object.keys(urls);
+	if (keys.length <= URLS_PER_HOST_LIMIT) return false;
+	keys.sort((a, b) => urls[a].lastSeen - urls[b].lastSeen);
+	for (const key of keys.slice(URLS_PER_HOST_LIMIT)) delete urls[key];
+	return true;
+}
+
+function trimHostStats(hosts: Record<string, StoredHostStat>): void {
+	const keys = Object.keys(hosts);
+	if (keys.length <= HOSTS_LIMIT) return;
+	keys.sort((a, b) => hosts[a].lastSeen - hosts[b].lastSeen);
+	for (const key of keys.slice(HOSTS_LIMIT)) delete hosts[key];
+}
+
+/** 有 URL 明细时把 host 汇总字段重算为明细之和（过期 / 裁剪的计数一起丢弃） */
+function recomputeHostTotals(rec: StoredHostStat): void {
+	const keys = Object.keys(rec.urls);
+	if (!keys.length) return;
+	let count = 0;
+	let firstSeen = Number.POSITIVE_INFINITY;
+	let lastSeen = 0;
+	for (const key of keys) {
+		const stat = rec.urls[key];
+		count += stat.count;
+		firstSeen = Math.min(firstSeen, stat.firstSeen);
+		lastSeen = Math.max(lastSeen, stat.lastSeen);
+	}
+	rec.count = count;
+	rec.firstSeen = Number.isFinite(firstSeen) ? firstSeen : rec.firstSeen;
+	rec.lastSeen = lastSeen;
+}
+
+/** 删除超过保留期的记录；返回是否有改动 */
+function pruneExpired(
+	hosts: Record<string, StoredHostStat>,
+	now: number,
+): boolean {
+	const cutoff = now - BLOCKED_RETENTION_MS;
+	let changed = false;
+	for (const host of Object.keys(hosts)) {
+		const rec = hosts[host];
+		const urlKeys = Object.keys(rec.urls);
+		if (urlKeys.length) {
+			let urlsChanged = false;
+			for (const url of urlKeys) {
+				if (rec.urls[url].lastSeen < cutoff) {
+					delete rec.urls[url];
+					urlsChanged = true;
+				}
+			}
+			if (!Object.keys(rec.urls).length) {
+				delete hosts[host];
+				changed = true;
+				continue;
+			}
+			if (urlsChanged) {
+				recomputeHostTotals(rec);
+				changed = true;
+			}
+			continue;
+		}
+		// 旧格式（仅 host 计数、无 URL 明细）按其 lastSeen 整体过期
+		if (rec.lastSeen < cutoff) {
+			delete hosts[host];
+			changed = true;
+		}
+	}
+	return changed;
+}
+
+function normalizeStoredHost(raw: unknown, now: number): StoredHostStat | null {
+	if (!raw || typeof raw !== "object") return null;
+	const r = raw as Record<string, unknown>;
+	const lastSeen = validTs(r.lastSeen, 0);
+	if (!lastSeen || now - lastSeen > BLOCKED_RETENTION_MS) return null;
+	const hasUrls = !!r.urls && typeof r.urls === "object";
+	if (!hasUrls) {
+		// 旧格式 { count, lastSeen }：保留为无明细的 host 记录直到过期
+		const count = Number(r.count);
+		return {
+			count: Number.isFinite(count) && count > 0 ? Math.floor(count) : 1,
+			firstSeen: validTs(r.firstSeen, lastSeen),
+			lastSeen,
+			urls: {},
+		};
+	}
+	const urls: Record<string, StoredUrlStat> = {};
+	for (const [url, itemRaw] of Object.entries(
+		r.urls as Record<string, unknown>,
+	)) {
+		if (!url || !itemRaw || typeof itemRaw !== "object") continue;
+		const item = itemRaw as Record<string, unknown>;
+		const urlLast = validTs(item.lastSeen, lastSeen);
+		if (now - urlLast > BLOCKED_RETENTION_MS) continue;
+		const rawCount = Number(item.count);
+		urls[url] = {
+			count:
+				Number.isFinite(rawCount) && rawCount > 0 ? Math.floor(rawCount) : 1,
+			firstSeen: validTs(item.firstSeen, urlLast),
+			lastSeen: urlLast,
+		};
+	}
+	if (!Object.keys(urls).length) return null;
+	trimUrlStats(urls);
+	const rec: StoredHostStat = {
+		count: 0,
+		firstSeen: lastSeen,
+		lastSeen,
+		urls,
+	};
+	recomputeHostTotals(rec);
+	return rec;
+}
+
+async function loadBlockedHosts(): Promise<Record<string, StoredHostStat>> {
 	if (blockedHosts) return blockedHosts;
 	if (!blockedHostsLoading) {
 		blockedHostsLoading = metaGetJSON<Record<string, unknown>>(HOSTS_KEY)
 			.then((raw) => {
-				const out: Record<string, { count: number; lastSeen: number }> = {};
+				const now = Date.now();
+				const out: Record<string, StoredHostStat> = {};
 				if (raw && typeof raw === "object") {
-					for (const key of Object.keys(raw)) {
-						const item = raw[key] as { count?: unknown; lastSeen?: unknown };
+					for (const [key, value] of Object.entries(raw)) {
 						const host = key.trim().toLowerCase();
-						if (!host || !item || typeof item !== "object") continue;
-						const count = Number(item.count);
-						const lastSeen = Number(item.lastSeen);
-						out[host] = {
-							count: Number.isFinite(count) && count > 0 ? count : 1,
-							lastSeen: Number.isFinite(lastSeen) ? lastSeen : 0,
-						};
+						if (!host) continue;
+						const rec = normalizeStoredHost(value, now);
+						if (rec) out[host] = rec;
 					}
 				}
+				trimHostStats(out);
+				lastPruneAt = now;
 				blockedHosts = out;
 				return out;
 			})
@@ -133,45 +270,133 @@ async function loadBlockedHosts(): Promise<
 	return blockedHostsLoading;
 }
 
-function trimBlockedHosts(
-	hosts: Record<string, { count: number; lastSeen: number }>,
-): void {
-	const keys = Object.keys(hosts);
-	if (keys.length <= HOSTS_LIMIT) return;
-	keys.sort((a, b) => hosts[b].lastSeen - hosts[a].lastSeen);
-	for (const key of keys.slice(HOSTS_LIMIT)) delete hosts[key];
+/** 写入 meta 缓存（合并 800ms 内的多次拦截，避免每张图都写一次盘） */
+function schedulePersist(): Promise<void> {
+	persistDirty = true;
+	if (pendingFlush) return pendingFlush;
+	pendingFlush = new Promise<void>((resolve) => {
+		persistTimer = setTimeout(() => {
+			persistTimer = null;
+			const finish = (): void => {
+				pendingFlush = null;
+				if (persistDirty) void schedulePersist();
+				resolve();
+			};
+			void flushBlockedHosts().then(finish, finish);
+		}, PERSIST_DEBOUNCE_MS);
+	});
+	return pendingFlush;
 }
 
-async function persistBlockedHosts(): Promise<void> {
-	if (!blockedHosts) return;
-	trimBlockedHosts(blockedHosts);
-	await metaPutJSON(HOSTS_KEY, blockedHosts);
-}
-
-/** 记录被拦截 URL 的 host（供控制面板展示，默认不启用） */
-export async function recordBlockedHost(host: string): Promise<void> {
-	const key = host.trim().toLowerCase();
-	if (!key) return;
-	const hosts = await loadBlockedHosts();
-	const prev = hosts[key];
-	hosts[key] = {
-		count: (prev?.count || 0) + 1,
-		lastSeen: Date.now(),
-	};
-	if (persistTimer) clearTimeout(persistTimer);
-	persistTimer = setTimeout(() => {
+async function flushBlockedHosts(): Promise<void> {
+	if (persistTimer) {
+		clearTimeout(persistTimer);
 		persistTimer = null;
-		void persistBlockedHosts();
-	}, 400);
-	await persistBlockedHosts();
+	}
+	if (!persistDirty || !blockedHosts) return;
+	persistDirty = false;
+	const snapshot = blockedHosts;
+	persistChain = persistChain
+		.catch(() => undefined)
+		.then(() => metaPutJSON(HOSTS_KEY, snapshot))
+		.catch(() => {
+			// 写失败：下次再试，避免丢掉尚未落盘的统计
+			persistDirty = true;
+		});
+	await persistChain;
 }
 
-/** 当前记录的第三方 host（按最近拦截时间倒序） */
+function maybePrune(hosts: Record<string, StoredHostStat>): boolean {
+	const now = Date.now();
+	if (now - lastPruneAt < PRUNE_INTERVAL_MS) return false;
+	lastPruneAt = now;
+	const changed = pruneExpired(hosts, now);
+	if (changed) void schedulePersist();
+	return changed;
+}
+
+function clampUrl(href: string): string {
+	return href.length > URL_MAX_LENGTH
+		? `${href.slice(0, URL_MAX_LENGTH)}…`
+		: href;
+}
+
+/** 记录一次被拦截的 URL（累计到所属 host 与 URL 明细，只保留窗口内记录） */
+export function recordBlockedUrl(target: URL | string): Promise<void> {
+	let url: URL;
+	try {
+		url = typeof target === "string" ? new URL(target) : target;
+	} catch {
+		return Promise.resolve();
+	}
+	const host = url.hostname.toLowerCase();
+	if (!host) return Promise.resolve();
+	const href = clampUrl(url.href);
+	const now = Date.now();
+	return loadBlockedHosts().then((hosts) => {
+		maybePrune(hosts);
+		let rec = hosts[host];
+		if (!rec) {
+			rec = { count: 0, firstSeen: now, lastSeen: now, urls: {} };
+			hosts[host] = rec;
+		}
+		const prevUrl = rec.urls[href];
+		if (prevUrl) {
+			prevUrl.count += 1;
+			prevUrl.lastSeen = now;
+		} else {
+			rec.urls[href] = { count: 1, firstSeen: now, lastSeen: now };
+			// 旧格式 host 只有总数没有明细：出现第一条 URL 明细后以明细为准
+			if (Object.keys(rec.urls).length === 1) {
+				rec.count = 0;
+				rec.firstSeen = now;
+			}
+		}
+		rec.count += 1;
+		rec.lastSeen = now;
+		if (trimUrlStats(rec.urls)) recomputeHostTotals(rec);
+		trimHostStats(hosts);
+		return schedulePersist();
+	});
+}
+
+/** 当前记录的第三方 host（仅统计保留窗口内的记录；按最近拦截时间倒序） */
 export async function getBlockedHosts(): Promise<BlockedThirdPartyHost[]> {
 	const hosts = await loadBlockedHosts();
+	maybePrune(hosts);
 	return Object.keys(hosts)
-		.map((host) => ({ host, ...hosts[host] }))
-		.sort((a, b) => b.lastSeen - a.lastSeen);
+		.map((host) => {
+			const rec = hosts[host];
+			return {
+				host,
+				count: rec.count,
+				urlCount: Object.keys(rec.urls).length,
+				lastSeen: rec.lastSeen,
+			};
+		})
+		.sort((a, b) => b.lastSeen - a.lastSeen || a.host.localeCompare(b.host));
+}
+
+/** 某个 host 的完整拦截 URL 明细（按最近拦截时间倒序） */
+export async function getBlockedUrls(
+	hostRaw: string,
+): Promise<BlockedThirdPartyUrl[]> {
+	const host = String(hostRaw || "")
+		.trim()
+		.toLowerCase();
+	if (!host) return [];
+	const hosts = await loadBlockedHosts();
+	maybePrune(hosts);
+	const rec = hosts[host];
+	if (!rec) return [];
+	return Object.entries(rec.urls)
+		.map(([url, stat]) => ({
+			url,
+			count: stat.count,
+			firstSeen: stat.firstSeen,
+			lastSeen: stat.lastSeen,
+		}))
+		.sort((a, b) => b.lastSeen - a.lastSeen || a.url.localeCompare(b.url));
 }
 
 /** 顶层页面导航（点击外链等）不属于子资源拦截范围 */
@@ -278,7 +503,7 @@ export function guardThirdParty(
 	if (!shouldBlockThirdParty(url, req, dest)) return null;
 	mark("blocked", 0, req.url, req.destination);
 	noteThirdPartyBlock(url, dest);
-	const record = recordBlockedHost(url.hostname);
+	const record = recordBlockedUrl(url);
 	if (waitUntil) waitUntil(record);
 	else void record;
 	return thirdPartyPlaceholder(dest);

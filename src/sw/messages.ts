@@ -62,7 +62,7 @@ import {
 	securityStats,
 } from "./security";
 import { cacheKeyOf, opaqueIndex, putOpaque } from "./serve";
-import { getBlockedHosts } from "./third-party";
+import { getBlockedHosts, getBlockedUrls } from "./third-party";
 
 export interface RefreshResult {
 	url: string;
@@ -414,6 +414,20 @@ export function onMessage(event: ExtendableMessageEvent): void {
 				),
 			);
 			break;
+
+		case "sw:third-party-urls": {
+			const host = typeof data.host === "string" ? data.host : "";
+			event.waitUntil(
+				getBlockedUrls(host).then((urls) =>
+					reply({
+						type: "sw:third-party-urls",
+						host: host.trim().toLowerCase(),
+						urls,
+					}),
+				),
+			);
+			break;
+		}
 
 		case "sw:cdn":
 			event.waitUntil(

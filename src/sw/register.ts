@@ -33,6 +33,7 @@ const MSG = {
 	PREFS_GET: "sw:prefs-get",
 	PREFS_SET: "sw:prefs-set",
 	THIRD_PARTY_HOSTS: "sw:third-party-hosts",
+	THIRD_PARTY_URLS: "sw:third-party-urls",
 	CDN: "sw:cdn",
 	CDN_PROBE: "sw:cdn-probe",
 } as const;
@@ -52,7 +53,18 @@ export interface SecurityLogEntry {
 /** 被拦截的第三方 host 记录（供控制面板白名单展示） */
 export interface BlockedThirdPartyHost {
 	host: string;
+	/** 保留窗口内的拦截次数（有 URL 明细时为其汇总） */
 	count: number;
+	/** 名下有明细的拦截 URL 条数 */
+	urlCount: number;
+	lastSeen: number;
+}
+
+/** 单条被拦截的第三方 URL 明细 */
+export interface BlockedThirdPartyUrl {
+	url: string;
+	count: number;
+	firstSeen: number;
 	lastSeen: number;
 }
 
@@ -159,6 +171,7 @@ export type SwEventType =
 	| "routing"
 	| "prefs"
 	| "third-party-hosts"
+	| "third-party-urls"
 	| "cdn";
 
 export interface SwEventMap {
@@ -185,6 +198,7 @@ export interface SwEventMap {
 	routing: Record<string, unknown>;
 	prefs: { prefs: SwPrefs };
 	"third-party-hosts": { hosts: BlockedThirdPartyHost[] };
+	"third-party-urls": { host: string; urls: BlockedThirdPartyUrl[] };
 	cdn: { cdn: Record<string, unknown> | null; error?: string };
 }
 
@@ -599,6 +613,11 @@ export function getPrefs(): void {
 /** 查询 SW 记录的被拦截第三方 host（结果通过 on('third-party-hosts') 接收） */
 export function getThirdPartyHosts(): void {
 	void post({ type: MSG.THIRD_PARTY_HOSTS });
+}
+
+/** 查询某个 host 下被拦截的全部 URL 明细（结果通过 on('third-party-urls') 接收） */
+export function getThirdPartyUrls(host: string): void {
+	void post({ type: MSG.THIRD_PARTY_URLS, host });
 }
 
 /** 查询 CDN 测速与采用状态（结果通过 on('cdn') 接收） */
