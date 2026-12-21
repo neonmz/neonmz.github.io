@@ -112,6 +112,16 @@ password: my-password    # plaintext only in the private repo
 ---
 ```
 
+Magic meta passwords use a dedicated field so they never collide with real
+passwords:
+
+```yaml
+passwordMeta: random     # build-time random password; unrecoverable until a key backend exists
+passwordMeta: inherit    # multi-language bundle: inherit the password written in one sibling language file
+```
+
+`passwordMeta: random` derives a fresh random password on every build (stored only in the local ignored build manifest); it intentionally makes the entry cryptographically locked until a key delivery backend is built. For a multi-language bundle, write the real password (or `passwordMeta: random`) in one language file and `passwordMeta: inherit` in the other languages of the same translation group; each language keeps its own hashed URL. Do not combine `password` and `passwordMeta` on the same entry.
+
 Configure content repositories with the `CONTENT_REPOS` secret (JSON array). Each repo may be public or private; token is only required for private repos. Checkout happens **before** `astro build`, so Pagefind and all postbuild steps (`encrypt-locked`, `copy-404`, `merge-ec`, `_hash` generation) see the final site.
 
 ```json
@@ -256,6 +266,7 @@ In addition to Astro's default support for [GitHub Flavored Markdown](https://gi
 | `description`      | Second line, shown before the file size                                   |
 | `download="false"` | Render a normal link instead of a download                                |
 | `password`         | Encrypt this file independently with its own password (relative `src` only) |
+| `password-meta`    | Magic meta password: `random` (build-time random, permanently locked) or `inherit` (follow the article password; invalid on public posts) |
 | `meta="hidden"`    | With `password`, also hide the card's name/description/size/type until unlocked |
 
 The file must exist at build time — a missing attachment fails the build instead of shipping a dead link.
