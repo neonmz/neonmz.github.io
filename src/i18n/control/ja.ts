@@ -7,14 +7,15 @@ export const ja: Partial<Record<ControlKey, string>> = {
 	intro:
 		"ここでの設定は自分のブラウザにだけ影響します。キャッシュ設定はすぐに Service Worker へ反映されます。",
 
-	tabCache: "キャッシュ",
+	tabCache: "キャッシュとプライバシー",
 	tabDebug: "デバッグ",
 	tabAppearance: "外観",
 	tabLanguage: "言語",
 	tabAdvanced: "詳細",
 
-	cacheTitle: "キャッシュとオフライン",
-	cacheDesc: "Service Worker の先読みと更新の挙動を設定します。",
+	cacheTitle: "キャッシュ・オフライン・プライバシー",
+	cacheDesc:
+		"Service Worker の先読み、更新、オフライン時のフォールバック、サードパーティリソースのブロックを設定します。",
 	prefetchOnInstall: "インストール時に全件先読み",
 	prefetchOnInstallDesc:
 		"Service Worker のインストール時にマニフェスト全体を取得します。オフにすると通信量を節約できます。",
@@ -43,11 +44,12 @@ export const ja: Partial<Record<ControlKey, string>> = {
 		"すべてのクロスオリジンリクエスト（画像、スクリプト、スタイル、メディアなど）をブロックし、安全なプレースホルダーを返してプライバシーを保護します。",
 	thirdPartyAllowTitle: "サードパーティ許可リスト",
 	thirdPartyAllowDesc:
-		"Service Worker がブロックしたホストはここに表示されますが、有効にするまで無効です。手動で追加もできます。",
-	thirdPartyAllowPlaceholder: "host、*.example.com、または https://origin",
+		"Service Worker がブロックしたホストはここに表示されますが、有効にするまで無効です。ホスト、ワイルドカード、オリジン、完全な URL を手動で追加できます。記録済みのホストをクリックすると、ブロックされたすべての URL を確認できます。",
+	thirdPartyAllowPlaceholder:
+		"host、*.example.com、https://origin、または完全な URL",
 	thirdPartyAllowAdd: "追加",
 	thirdPartyAllowInvalid:
-		"有効な host、ワイルドカード（*.example.com）、または http(s) オリジンを入力してください。",
+		"有効な host、ワイルドカード（*.example.com）、http(s) オリジン、または完全な URL を入力してください。",
 	thirdPartyAllowEmpty:
 		"ブロックされたサードパーティホストの記録はまだありません。",
 	thirdPartyAllowLoading: "ブロック済みホストを読み込み中…",
@@ -55,6 +57,11 @@ export const ja: Partial<Record<ControlKey, string>> = {
 	thirdPartyAllowManual: "手動",
 	thirdPartyAllowRemove: "削除",
 	thirdPartyAllowRefresh: "更新",
+	thirdPartyAllowUrls: "件の URL",
+	thirdPartyAllowUrlsLoading: "ブロック済み URL を読み込み中…",
+	thirdPartyAllowNoUrls: "このホストのブロック URL 詳細はまだありません。",
+	thirdPartyAllowLastSeen: "最終ブロック",
+	thirdPartyAllowRetention: "7 日を超えた記録は自動的に破棄されます。",
 	actionsTitle: "メンテナンス",
 	actionCheck: "更新を確認",
 	actionPrecache: "すべて先読み",

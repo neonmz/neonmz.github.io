@@ -6,13 +6,14 @@ export const th: Partial<Record<ControlKey, string>> = {
 		"ปรับวิธีที่เว็บไซต์แคช ดึงล่วงหน้า และแสดงผล ทุกอย่างถูกเก็บไว้ในเบราว์เซอร์ของคุณเท่านั้น",
 	intro:
 		"สวิตช์เหล่านี้มีผลกับเบราว์เซอร์ของคุณเท่านั้น ตัวเลือกแคชจะถูกนำไปใช้กับ Service Worker ทันที",
-	tabCache: "แคช",
+	tabCache: "แคชและความเป็นส่วนตัว",
 	tabDebug: "ดีบัก",
 	tabAppearance: "รูปลักษณ์",
 	tabLanguage: "ภาษา",
 	tabAdvanced: "ขั้นสูง",
-	cacheTitle: "แคชและออฟไลน์",
-	cacheDesc: "ควบคุมวิธีที่ Service Worker ดึงและรีเฟรชทรัพยากร",
+	cacheTitle: "แคช ออฟไลน์ และความเป็นส่วนตัว",
+	cacheDesc:
+		"ควบคุมวิธีที่ Service Worker ดึงข้อมูลล่วงหน้า รีเฟรช จัดการโหมดออฟไลน์ และบล็อกคำขอจากบุคคลที่สาม",
 	prefetchOnInstall: "ดึงทั้งหมดเมื่อติดตั้ง",
 	prefetchOnInstallDesc:
 		"ดาวน์โหลดรายการทั้งหมดเมื่อติดตั้ง Service Worker ปิดเพื่อประหยัดแบนด์วิดท์",

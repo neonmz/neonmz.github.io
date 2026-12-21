@@ -6,14 +6,14 @@ export const id: Partial<Record<ControlKey, string>> = {
 		"Atur cara situs ini melakukan cache, pramuat, dan tampilan. Semua disimpan secara lokal di browser Anda.",
 	intro:
 		"Sakelar ini hanya memengaruhi browser Anda sendiri. Opsi cache langsung diterapkan ke Service Worker.",
-	tabCache: "Cache",
+	tabCache: "Cache & Privasi",
 	tabDebug: "Debug",
 	tabAppearance: "Tampilan",
 	tabLanguage: "Bahasa",
 	tabAdvanced: "Lanjutan",
-	cacheTitle: "Cache & Luring",
+	cacheTitle: "Cache, Luring & Privasi",
 	cacheDesc:
-		"Kontrol cara Service Worker melakukan pramuat dan menyegarkan sumber daya.",
+		"Kontrol cara Service Worker melakukan pramuat, menyegarkan, menangani mode luring, dan memblokir permintaan pihak ketiga.",
 	prefetchOnInstall: "Pramuat penuh saat pemasangan",
 	prefetchOnInstallDesc:
 		"Unduh seluruh manifes saat Service Worker dipasang. Matikan untuk menghemat bandwidth.",

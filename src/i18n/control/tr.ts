@@ -6,14 +6,14 @@ export const tr: Partial<Record<ControlKey, string>> = {
 		"Bu sitenin önbelleğe alma, önceden yükleme ve görünümünü ayarlayın. Her şey yalnızca tarayıcınızda saklanır.",
 	intro:
 		"Bu anahtarlar yalnızca kendi tarayıcınızı etkiler. Önbellek seçenekleri Service Worker'a hemen uygulanır.",
-	tabCache: "Önbellek",
+	tabCache: "Önbellek ve Gizlilik",
 	tabDebug: "Hata ayıklama",
 	tabAppearance: "Görünüm",
 	tabLanguage: "Dil",
 	tabAdvanced: "Gelişmiş",
-	cacheTitle: "Önbellek ve Çevrimdışı",
+	cacheTitle: "Önbellek, Çevrimdışı ve Gizlilik",
 	cacheDesc:
-		"Service Worker'ın kaynakları nasıl önceden yükleyip yenileyeceğini kontrol edin.",
+		"Service Worker'ın kaynakları nasıl önceden yükleyip yenileyeceğini, çevrimdışı yedeği nasıl yöneteceğini ve üçüncü taraf isteklerini nasıl engelleyeceğini kontrol edin.",
 	prefetchOnInstall: "Kurulumda tam ön yükleme",
 	prefetchOnInstallDesc:
 		"Service Worker kurulduğunda tüm bildirimi indir. Bant genişliğinden tasarruf etmek için kapatın.",

@@ -6,13 +6,14 @@ export const vi: Partial<Record<ControlKey, string>> = {
 		"Điều chỉnh cách trang này lưu đệm, tải trước và hiển thị. Mọi thứ được lưu cục bộ trong trình duyệt của bạn.",
 	intro:
 		"Các công tắc này chỉ ảnh hưởng trình duyệt của bạn. Tùy chọn bộ đệm được áp dụng cho Service Worker ngay lập tức.",
-	tabCache: "Bộ đệm",
+	tabCache: "Bộ đệm & Quyền riêng tư",
 	tabDebug: "Gỡ lỗi",
 	tabAppearance: "Giao diện",
 	tabLanguage: "Ngôn ngữ",
 	tabAdvanced: "Nâng cao",
-	cacheTitle: "Bộ đệm & Ngoại tuyến",
-	cacheDesc: "Kiểm soát cách Service Worker tải trước và làm mới tài nguyên.",
+	cacheTitle: "Bộ đệm, Ngoại tuyến & Quyền riêng tư",
+	cacheDesc:
+		"Kiểm soát cách Service Worker tải trước, làm mới, xử lý chế độ ngoại tuyến và chặn yêu cầu của bên thứ ba.",
 	prefetchOnInstall: "Tải trước toàn bộ khi cài đặt",
 	prefetchOnInstallDesc:
 		"Tải toàn bộ danh sách khi Service Worker được cài đặt. Tắt để tiết kiệm băng thông.",

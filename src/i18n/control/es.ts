@@ -6,14 +6,14 @@ export const es: Partial<Record<ControlKey, string>> = {
 		"Ajusta cómo este sitio almacena en caché, precarga y se ve. Todo se guarda localmente en tu navegador.",
 	intro:
 		"Estos interruptores solo afectan a tu navegador. Las opciones de caché se aplican al Service Worker de inmediato.",
-	tabCache: "Caché",
+	tabCache: "Caché y privacidad",
 	tabDebug: "Depuración",
 	tabAppearance: "Apariencia",
 	tabLanguage: "Idioma",
 	tabAdvanced: "Avanzado",
-	cacheTitle: "Caché y sin conexión",
+	cacheTitle: "Caché, sin conexión y privacidad",
 	cacheDesc:
-		"Controla cómo el Service Worker precarga y actualiza los recursos.",
+		"Controla cómo el Service Worker precarga, actualiza, gestiona el modo sin conexión y bloquea solicitudes de terceros.",
 	prefetchOnInstall: "Precarga completa al instalar",
 	prefetchOnInstallDesc:
 		"Descarga todo el manifiesto al instalar el Service Worker. Desactívalo para ahorrar ancho de banda.",
@@ -43,17 +43,24 @@ export const es: Partial<Record<ControlKey, string>> = {
 		"Bloquea todas las solicitudes de otro origen (imágenes, scripts, estilos, medios…) y devuelve marcadores seguros para proteger tu privacidad.",
 	thirdPartyAllowTitle: "Lista blanca de terceros",
 	thirdPartyAllowDesc:
-		"Los hosts bloqueados por el Service Worker aparecen aquí pero permanecen desactivados hasta que los actives. También puedes añadir hosts manualmente.",
-	thirdPartyAllowPlaceholder: "Host, *.example.com u https://origin",
+		"Los hosts bloqueados por el Service Worker aparecen aquí pero permanecen desactivados hasta que los actives. También puedes añadir hosts, comodines, orígenes o URLs completas manualmente. Haz clic en un host registrado para ver todas las URLs bloqueadas.",
+	thirdPartyAllowPlaceholder:
+		"Host, *.example.com, https://origin o URL completa",
 	thirdPartyAllowAdd: "Añadir",
 	thirdPartyAllowInvalid:
-		"Introduce un host válido, comodín (*.example.com) u origen http(s).",
+		"Introduce un host válido, comodín (*.example.com), origen http(s) o URL completa.",
 	thirdPartyAllowEmpty: "Aún no hay hosts de terceros bloqueados registrados.",
 	thirdPartyAllowLoading: "Cargando hosts bloqueados…",
 	thirdPartyAllowRecorded: "registrado por SW",
 	thirdPartyAllowManual: "manual",
 	thirdPartyAllowRemove: "Eliminar",
 	thirdPartyAllowRefresh: "Actualizar",
+	thirdPartyAllowUrls: "URLs",
+	thirdPartyAllowUrlsLoading: "Cargando URLs bloqueadas…",
+	thirdPartyAllowNoUrls: "Aún no hay detalles de URL bloqueada para este host.",
+	thirdPartyAllowLastSeen: "último bloqueo",
+	thirdPartyAllowRetention:
+		"Los registros de más de 7 días se eliminan automáticamente.",
 	actionsTitle: "Mantenimiento",
 	actionCheck: "Buscar actualizaciones",
 	actionPrecache: "Precargar todo",

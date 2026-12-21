@@ -3,8 +3,10 @@ import { ct } from "@/i18n/control";
 import { language } from "@/i18n/client";
 import {
 	getThirdPartyHosts,
+	getThirdPartyUrls,
 	on,
 	type BlockedThirdPartyHost,
+	type BlockedThirdPartyUrl,
 } from "@/sw/register";
 import { normalizeThirdPartyEntry } from "@/types/prefs";
 import { prefs, updatePrefs } from "@utils/prefs";
@@ -16,6 +18,7 @@ interface AllowlistItem {
 	recorded: boolean;
 	custom: boolean;
 	count: number;
+	urlCount: number;
 	lastSeen: number;
 }
 
@@ -23,6 +26,9 @@ let recorded: BlockedThirdPartyHost[] = [];
 let input = "";
 let error = "";
 let loaded = false;
+let expanded = "";
+let urlsLoading = "";
+let urlsByHost: Record<string, BlockedThirdPartyUrl[]> = {};
 
 function buildItems(
 	allow: readonly string[],
@@ -45,6 +51,7 @@ function buildItems(
 			recorded: !!hit,
 			custom: customSet.has(value),
 			count: hit?.count ?? 0,
+			urlCount: hit?.urlCount ?? 0,
 			lastSeen: hit?.lastSeen ?? 0,
 		});
 	}
@@ -58,10 +65,39 @@ function buildItems(
 
 $: items = buildItems($prefs.thirdPartyAllow, $prefs.thirdPartyCustom, recorded);
 
+function formatTime(ts: number, lang: string): string {
+	if (!ts) return "—";
+	const locale = String(lang || "en").replace(/_/g, "-");
+	try {
+		return new Date(ts).toLocaleString(locale, {
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+			hour: "2-digit",
+			minute: "2-digit",
+			second: "2-digit",
+			hour12: false,
+		});
+	} catch {
+		return new Date(ts).toISOString();
+	}
+}
+
 function toggle(value: string, enabled: boolean): void {
 	const next = $prefs.thirdPartyAllow.filter((item) => item !== value);
 	if (enabled) next.push(value);
 	updatePrefs({ thirdPartyAllow: next });
+}
+
+function toggleDetails(value: string): void {
+	if (!recorded.some((item) => item.host === value)) return;
+	if (expanded === value) {
+		expanded = "";
+		return;
+	}
+	expanded = value;
+	urlsLoading = value;
+	getThirdPartyUrls(value);
 }
 
 function addEntry(): void {
@@ -89,20 +125,34 @@ function removeEntry(value: string): void {
 		thirdPartyAllow: $prefs.thirdPartyAllow.filter((item) => item !== value),
 		thirdPartyCustom: $prefs.thirdPartyCustom.filter((item) => item !== value),
 	});
+	if (expanded === value) expanded = "";
 }
 
 function refresh(): void {
 	loaded = false;
+	urlsByHost = {};
+	urlsLoading = "";
 	getThirdPartyHosts();
+	if (expanded) getThirdPartyUrls(expanded);
 }
 
 onMount(() => {
-	const off = on("third-party-hosts", (payload) => {
+	const offHosts = on("third-party-hosts", (payload) => {
 		recorded = payload.hosts;
 		loaded = true;
+		if (expanded && !recorded.some((item) => item.host === expanded)) {
+			expanded = "";
+		}
+	});
+	const offUrls = on("third-party-urls", (payload) => {
+		urlsByHost = { ...urlsByHost, [payload.host]: payload.urls };
+		if (urlsLoading === payload.host) urlsLoading = "";
 	});
 	getThirdPartyHosts();
-	return off;
+	return () => {
+		offHosts();
+		offUrls();
+	};
 });
 </script>
 
@@ -136,6 +186,7 @@ onMount(() => {
 			{ct("thirdPartyAllowAdd", $language)}
 		</button>
 	</form>
+	<p class="tp-note text-50">{ct("thirdPartyAllowRetention", $language)}</p>
 	{#if error}
 		<p class="tp-error" role="alert">{error}</p>
 	{/if}
@@ -149,41 +200,90 @@ onMount(() => {
 	{:else}
 		<ul class="tp-list">
 			{#each items as item (item.value)}
-				<li class="tp-item">
-					<div class="tp-item-text">
-						<span class="tp-host">{item.value}</span>
-						<span class="tp-meta text-50">
+				<li class="tp-item" class:expanded={expanded === item.value}>
+					<div class="tp-item-main">
+						<div class="tp-item-text">
 							{#if item.recorded}
-								{item.count}× · {ct("thirdPartyAllowRecorded", $language)}
+								<button
+									type="button"
+									class="tp-host tp-host-btn"
+									aria-expanded={expanded === item.value}
+									title={item.value}
+									onclick={() => toggleDetails(item.value)}
+								>
+									<span
+										class="tp-caret"
+										class:open={expanded === item.value}
+										aria-hidden="true">▸</span
+									>
+									<span class="tp-host-label">{item.value}</span>
+								</button>
 							{:else}
-								{ct("thirdPartyAllowManual", $language)}
+								<span class="tp-host" title={item.value}>{item.value}</span>
 							{/if}
-						</span>
-					</div>
-					<div class="tp-item-actions">
-						<button
-							type="button"
-							role="switch"
-							aria-checked={item.enabled}
-							aria-label={item.value}
-							class="tp-toggle"
-							class:on={item.enabled}
-							onclick={() => toggle(item.value, !item.enabled)}
-						>
-							<span class="tp-knob"></span>
-						</button>
-						{#if item.custom || (!item.recorded && item.enabled)}
+							<span class="tp-meta text-50">
+								{#if item.recorded}
+									{item.count}×
+									{#if item.urlCount > 0}
+										· {item.urlCount}
+										{ct("thirdPartyAllowUrls", $language)}
+									{/if}
+									· {ct("thirdPartyAllowRecorded", $language)}
+								{:else}
+									{ct("thirdPartyAllowManual", $language)}
+								{/if}
+							</span>
+						</div>
+						<div class="tp-item-actions">
 							<button
 								type="button"
-								class="tp-remove"
-								aria-label={ct("thirdPartyAllowRemove", $language)}
-								title={ct("thirdPartyAllowRemove", $language)}
-								onclick={() => removeEntry(item.value)}
+								role="switch"
+								aria-checked={item.enabled}
+								aria-label={item.value}
+								class="tp-toggle"
+								class:on={item.enabled}
+								onclick={() => toggle(item.value, !item.enabled)}
 							>
-								×
+								<span class="tp-knob"></span>
 							</button>
-						{/if}
+							{#if item.custom || (!item.recorded && item.enabled)}
+								<button
+									type="button"
+									class="tp-remove"
+									aria-label={ct("thirdPartyAllowRemove", $language)}
+									title={ct("thirdPartyAllowRemove", $language)}
+									onclick={() => removeEntry(item.value)}
+								>
+									×
+								</button>
+							{/if}
+						</div>
 					</div>
+					{#if item.recorded && expanded === item.value}
+						<div class="tp-details">
+							{#if urlsLoading === item.value && !urlsByHost[item.value]}
+								<p class="tp-detail-empty text-50">
+									{ct("thirdPartyAllowUrlsLoading", $language)}
+								</p>
+							{:else if (urlsByHost[item.value] ?? []).length === 0}
+								<p class="tp-detail-empty text-50">
+									{ct("thirdPartyAllowNoUrls", $language)}
+								</p>
+							{:else}
+								<ul class="tp-url-list">
+									{#each urlsByHost[item.value] ?? [] as entry (entry.url)}
+										<li class="tp-url-item">
+											<span class="tp-url" title={entry.url}>{entry.url}</span>
+											<span class="tp-url-meta text-50">
+												{entry.count}× · {ct("thirdPartyAllowLastSeen", $language)}
+												{formatTime(entry.lastSeen, $language)}
+											</span>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</div>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -209,10 +309,14 @@ onMount(() => {
 	}
 	.tp-desc,
 	.tp-empty,
-	.tp-error {
+	.tp-error,
+	.tp-note {
 		margin: 0.3rem 0 0;
 		font-size: 0.76rem;
 		line-height: 1.5;
+	}
+	.tp-note {
+		font-size: 0.7rem;
 	}
 	.tp-refresh,
 	.tp-add {
@@ -248,17 +352,19 @@ onMount(() => {
 		margin: 0.75rem 0 0;
 		padding: 0;
 		list-style: none;
-		max-height: 16rem;
+		max-height: 20rem;
 		overflow: auto;
 	}
 	.tp-item {
+		padding: 0.5rem 0.65rem;
+		border-radius: 0.5rem;
+		background: var(--btn-regular-bg);
+	}
+	.tp-item-main {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem;
-		padding: 0.5rem 0.65rem;
-		border-radius: 0.5rem;
-		background: var(--btn-regular-bg);
 	}
 	.tp-item-text {
 		display: flex;
@@ -273,6 +379,42 @@ onMount(() => {
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.tp-host-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		min-width: 0;
+		max-width: 100%;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.tp-host-btn:hover .tp-host-label {
+		color: var(--primary);
+	}
+	.tp-host-btn:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 2px;
+		border-radius: 0.25rem;
+	}
+	.tp-host-label {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.tp-caret {
+		flex: 0 0 auto;
+		font-size: 0.68rem;
+		line-height: 1;
+		transition: transform 0.15s ease;
+	}
+	.tp-caret.open {
+		transform: rotate(90deg);
+	}
 	.tp-meta {
 		font-size: 0.68rem;
 	}
@@ -281,6 +423,41 @@ onMount(() => {
 		align-items: center;
 		gap: 0.4rem;
 		flex: 0 0 auto;
+	}
+	.tp-details {
+		margin-top: 0.5rem;
+		padding-top: 0.5rem;
+		border-top: 1px dashed var(--line-divider);
+	}
+	.tp-detail-empty {
+		margin: 0;
+		font-size: 0.7rem;
+	}
+	.tp-url-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		max-height: 12rem;
+		overflow: auto;
+	}
+	.tp-url-item {
+		display: flex;
+		flex-direction: column;
+		gap: 0.1rem;
+		padding: 0.3rem 0.45rem;
+		border-radius: 0.35rem;
+		background: var(--btn-regular-bg-hover);
+	}
+	.tp-url {
+		font-size: 0.68rem;
+		line-height: 1.4;
+		word-break: break-all;
+	}
+	.tp-url-meta {
+		font-size: 0.64rem;
 	}
 	.tp-toggle {
 		position: relative;

@@ -5,15 +5,15 @@ export const en = {
 	intro:
 		"These switches only affect your own browser. Cache options are applied to the Service Worker immediately.",
 
-	tabCache: "Cache",
+	tabCache: "Cache & Privacy",
 	tabDebug: "Debug",
 	tabAppearance: "Appearance",
 	tabLanguage: "Language",
 	tabAdvanced: "Advanced",
 
-	cacheTitle: "Cache & Offline",
+	cacheTitle: "Cache, Offline & Privacy",
 	cacheDesc:
-		"Control how the Service Worker prefetches and refreshes resources.",
+		"Control how the Service Worker prefetches and refreshes resources, handles offline fallback and blocks third-party requests.",
 	prefetchOnInstall: "Full prefetch on install",
 	prefetchOnInstallDesc:
 		"Download the whole manifest when the Service Worker is installed. Turn it off to save bandwidth.",
@@ -44,17 +44,23 @@ export const en = {
 		"Block every cross-origin request (images, scripts, styles, media and more) and serve safe placeholders instead to protect your privacy.",
 	thirdPartyAllowTitle: "Third-party allowlist",
 	thirdPartyAllowDesc:
-		"Hosts blocked by the Service Worker are listed here but stay disabled until you enable them. You can also add hosts manually.",
-	thirdPartyAllowPlaceholder: "Host, *.example.com or https://origin",
+		"Hosts blocked by the Service Worker are listed here but stay disabled until you enable them. You can also add hosts, wildcards, origins or full URLs manually. Click a recorded host to inspect every blocked URL.",
+	thirdPartyAllowPlaceholder: "Host, *.example.com, https://origin or full URL",
 	thirdPartyAllowAdd: "Add",
 	thirdPartyAllowInvalid:
-		"Enter a valid host, wildcard (*.example.com) or http(s) origin.",
+		"Enter a valid host, wildcard (*.example.com), http(s) origin or full URL.",
 	thirdPartyAllowEmpty: "No blocked third-party hosts recorded yet.",
 	thirdPartyAllowLoading: "Loading blocked hosts…",
 	thirdPartyAllowRecorded: "recorded by SW",
 	thirdPartyAllowManual: "manual",
 	thirdPartyAllowRemove: "Remove",
 	thirdPartyAllowRefresh: "Refresh",
+	thirdPartyAllowUrls: "URLs",
+	thirdPartyAllowUrlsLoading: "Loading blocked URLs…",
+	thirdPartyAllowNoUrls: "No blocked URL details recorded for this host.",
+	thirdPartyAllowLastSeen: "last blocked",
+	thirdPartyAllowRetention:
+		"Records older than 7 days are dropped automatically.",
 	actionsTitle: "Maintenance",
 	actionCheck: "Check for updates",
 	actionPrecache: "Prefetch everything",

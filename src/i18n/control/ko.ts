@@ -6,14 +6,14 @@ export const ko: Partial<Record<ControlKey, string>> = {
 		"이 사이트의 캐시, 미리 불러오기 및 모양을 조정합니다. 모든 설정은 브라우저에만 저장됩니다.",
 	intro:
 		"이 스위치는 현재 브라우저에만 영향을 줍니다. 캐시 옵션은 Service Worker에 즉시 적용됩니다.",
-	tabCache: "캐시",
+	tabCache: "캐시 및 개인정보",
 	tabDebug: "디버그",
 	tabAppearance: "모양",
 	tabLanguage: "언어",
 	tabAdvanced: "고급",
-	cacheTitle: "캐시 및 오프라인",
+	cacheTitle: "캐시, 오프라인 및 개인정보",
 	cacheDesc:
-		"Service Worker가 리소스를 미리 불러오고 새로 고치는 방식을 제어합니다.",
+		"Service Worker가 리소스를 미리 불러오고, 새로 고치고, 오프라인 폴백을 처리하고, 서드파티 요청을 차단하는 방식을 제어합니다.",
 	prefetchOnInstall: "설치 시 전체 미리 불러오기",
 	prefetchOnInstallDesc:
 		"Service Worker 설치 시 전체 매니페스트를 다운로드합니다. 대역폭을 절약하려면 끄세요.",
