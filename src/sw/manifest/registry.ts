@@ -76,7 +76,15 @@ export interface DynamicSpecSyncResult {
 export function syncDynamicSpecs(
 	buckets: Record<string, Manifest>,
 ): DynamicSpecSyncResult {
-	const desired = new Map<string, { path: string; scope: string }>();
+	const desired = new Map<
+		string,
+		{
+			path: string;
+			scope: string;
+			metaMode: ManifestSpec["metaMode"];
+			metaBase: string | null;
+		}
+	>();
 	for (const bid of Object.keys(buckets)) {
 		const entries = buckets[bid];
 		if (!entries) continue;
@@ -86,9 +94,14 @@ export function syncDynamicSpecs(
 			if (!key.startsWith("/")) continue; // 仅本站路径可作为清单
 			if (hardcodedPaths.has(key)) continue; // 与硬编码清单幂等
 			const abs = bucketIdOfUrl(key);
-			if (desired.has(abs)) continue;
 			const scope = entry.pragmas.manifestScope || "/";
-			desired.set(abs, { path: key, scope });
+			// 后来出现的声明覆盖先前的声明（含 meta）
+			desired.set(abs, {
+				path: key,
+				scope,
+				metaMode: entry.pragmas.metaMode ?? null,
+				metaBase: entry.pragmas.metaBase ?? null,
+			});
 		}
 	}
 
@@ -96,11 +109,17 @@ export function syncDynamicSpecs(
 	const removedBucketIds: string[] = [];
 	let scopeChanged = false;
 
-	for (const [abs, { path, scope }] of desired) {
+	for (const [abs, { path, scope, metaMode, metaBase }] of desired) {
 		const existing = dynamicSpecs.get(abs);
 		if (existing) {
-			if (existing.scope !== scope) {
+			if (
+				existing.scope !== scope ||
+				existing.metaMode !== metaMode ||
+				existing.metaBase !== metaBase
+			) {
 				existing.scope = scope;
+				existing.metaMode = metaMode;
+				existing.metaBase = metaBase;
 				scopeChanged = true;
 			}
 			continue;
@@ -112,6 +131,8 @@ export function syncDynamicSpecs(
 			update: "periodic",
 			interval: MANIFEST_DEFAULT_INTERVAL_MS,
 			ttl: MANIFEST_DEFAULT_INTERVAL_MS,
+			metaMode,
+			metaBase,
 		};
 		dynamicSpecs.set(abs, spec);
 		dynamicPaths.add(path);

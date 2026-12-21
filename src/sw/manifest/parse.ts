@@ -22,7 +22,7 @@
  *   - 元信息只对下方条目生效，可在清单中途重复出现切换 base / 模式。
  * ========================================================================== */
 
-import type { Manifest, Pragmas } from "../config";
+import type { Manifest, ManifestMetaMode, Pragmas } from "../config";
 import { canonicalUrl, manifestPathOf, sw } from "../core";
 
 export const EMPTY_PRAGMAS: Pragmas = {
@@ -35,6 +35,8 @@ export const EMPTY_PRAGMAS: Pragmas = {
 	groupTrigger: false,
 	manifest: false,
 	manifestScope: null,
+	metaMode: null,
+	metaBase: null,
 };
 
 /** 行 → [file, hashAndPragmas?]；分隔符是最后一个空白串，故文件名可含空格 */
@@ -61,16 +63,18 @@ function parseMetaLine(line: string, meta: ManifestMeta): void {
 				meta.mode = "host";
 				meta.base = null;
 				break;
-			case "mode":
+			case "meta-mode":
 			case "root-mode":
-			case "base-mode": {
+			case "base-mode":
+			case "mode": {
 				const v = val.toLowerCase();
 				if (v === "1" || v === "host") meta.mode = "host";
 				else if (v === "2" || v === "url") meta.mode = "url";
 				break;
 			}
-			case "base":
+			case "meta-base":
 			case "root":
+			case "base":
 				meta.base = val || null;
 				break;
 			default:
@@ -156,6 +160,22 @@ function parsePragmas(parts: string[]): Pragmas {
 				p.manifest = true;
 				if (val) p.manifestScope = val;
 				break;
+			case "meta-mode":
+			case "manifest-mode":
+			case "root-mode":
+			case "mode":
+				if (val) {
+					const v = val.toLowerCase();
+					if (v === "url" || v === "2") p.metaMode = "url";
+					else if (v === "host" || v === "1") p.metaMode = "host";
+				}
+				break;
+			case "meta-base":
+			case "manifest-base":
+			case "root":
+			case "base":
+				p.metaBase = val || null;
+				break;
 			default:
 				// 未知 pragma：忽略，保证未来向前兼容
 				break;
@@ -180,12 +200,22 @@ function parsePragmas(parts: string[]): Pragmas {
  * （跨源拉取可能没有 CORS 头，预下载注定失败还会反复重试），只做
  * 「登记 + 请求时按需缓存」。
  */
+/** 父清单 pragma 传给子清单的初始 meta（未指定的字段留 undefined） */
+export interface ManifestMetaInit {
+	mode?: ManifestMetaMode | null;
+	base?: string | null;
+}
+
 export function parseManifest(
 	text: string,
 	manifestUrl: string = sw.location.href,
+	metaInit: ManifestMetaInit = {},
 ): Manifest {
 	const out: Manifest = Object.create(null);
-	const meta: ManifestMeta = { mode: "host", base: null };
+	const meta: ManifestMeta = {
+		mode: metaInit.mode ?? "host",
+		base: metaInit.base ?? null,
+	};
 	for (const rawLine of String(text).split("\n")) {
 		const line = rawLine.trim();
 		if (!line) continue;
@@ -226,6 +256,8 @@ export function serializeManifest(m: Manifest): string {
 					? `manifest=${e.pragmas.manifestScope}`
 					: "manifest",
 			);
+		if (e.pragmas.metaMode) bits.push(`meta-mode=${e.pragmas.metaMode}`);
+		if (e.pragmas.metaBase) bits.push(`meta-base=${e.pragmas.metaBase}`);
 		if (e.pragmas.ttl != null) bits.push(`ttl=${e.pragmas.ttl}`);
 		if (e.pragmas.status != null) bits.push(`status=${e.pragmas.status}`);
 		// group 只对 noprefetch 条目有意义，序列化时同样只在 noprefetch 下输出

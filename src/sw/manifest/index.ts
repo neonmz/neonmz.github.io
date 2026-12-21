@@ -79,6 +79,7 @@ import {
 	bucketIdOf,
 	clearSatisfied,
 	containerHashOf,
+	containerSignatureOf,
 	delegatedSpecIds,
 	fetchAllSpecBuckets,
 	fetchManifestText,
@@ -530,7 +531,9 @@ function samePragmas(
 		a.group === b.group &&
 		a.groupTrigger === b.groupTrigger &&
 		a.manifest === b.manifest &&
-		a.manifestScope === b.manifestScope
+		a.manifestScope === b.manifestScope &&
+		a.metaMode === b.metaMode &&
+		a.metaBase === b.metaBase
 	);
 }
 
@@ -597,7 +600,10 @@ async function refreshSpecBucket(
 	const shouldBroadcast = options.broadcast !== false;
 	const bid = bucketIdOf(spec);
 	const text = await fetchManifestText(bid, options.expectedHash);
-	const entries = parseManifest(text, bid);
+	const entries = parseManifest(text, bid, {
+		mode: spec.metaMode,
+		base: spec.metaBase,
+	});
 	const set = await loadStoredSet();
 	const prev = set.buckets[bid];
 	const changed = !sameManifest(prev, entries);
@@ -849,10 +855,11 @@ export async function doSync({
 	markNetOk();
 
 	const primaryBuckets: Record<string, Manifest> = Object.create(null);
-	primarySpecs.forEach((_spec, i) => {
+	primarySpecs.forEach((spec, i) => {
 		primaryBuckets[primaryIds[i]] = parseManifest(
 			primaryTexts[i],
 			primaryIds[i],
+			{ mode: spec.metaMode, base: spec.metaBase },
 		);
 	});
 
@@ -885,7 +892,8 @@ export async function doSync({
 		// 容器里该清单文件的 hash 变化 / 首次托管 / 本地桶缺失 → 重拉本体
 		if (!Object.hasOwn(set.buckets, bid)) return true;
 		return (
-			containerHashOf(mergedNow, spec) !== containerHashOf(set.buckets, spec)
+			containerSignatureOf(mergedNow, spec) !==
+			containerSignatureOf(set.buckets, spec)
 		);
 	});
 	const dueSpecs = dueSecondarySpecs(set, now, primaryChanged, delegatedIds);
@@ -893,7 +901,10 @@ export async function doSync({
 		dueSpecs.map(async (spec) => {
 			const bid = bucketIdOf(spec);
 			try {
-				const m = parseManifest(await fetchManifestText(bid), bid);
+				const m = parseManifest(await fetchManifestText(bid), bid, {
+					mode: spec.metaMode,
+					base: spec.metaBase,
+				});
 				return { bid, m };
 			} catch (err) {
 				console.warn(`[sw] manifest ${bid} refresh failed, keep old`, err);
@@ -959,11 +970,15 @@ export async function doSync({
 			if (attempted.has(bid)) continue;
 			attempted.add(bid);
 			const hasBucket = Object.hasOwn(buckets, bid);
-			const oldHash = containerHashOf(baselineBuckets, spec);
+			const oldSignature = containerSignatureOf(baselineBuckets, spec);
+			const newSignature = containerSignatureOf(buckets, spec);
 			const newHash = containerHashOf(buckets, spec);
-			if (hasBucket && newHash === oldHash) continue;
+			if (hasBucket && newSignature === oldSignature) continue;
 			try {
-				const m = parseManifest(await fetchManifestText(bid, newHash), bid);
+				const m = parseManifest(await fetchManifestText(bid, newHash), bid, {
+					mode: spec.metaMode,
+					base: spec.metaBase,
+				});
 				if (!hasBucket || !sameManifest(buckets[bid], m)) {
 					manifestsChanged = true;
 				}

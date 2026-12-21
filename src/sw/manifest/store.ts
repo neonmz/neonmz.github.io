@@ -70,18 +70,43 @@ export function specEntryKeyOf(spec: ManifestSpec): string {
  * 在桶集合里查找「清单文件被哪个【其它】清单登记」的 hash（跳过它自己的桶）。
  * 返回找到的第一个登记 hash（可能是占位符空串）；null = 未被任何清单登记。
  */
-export function containerHashOf(
+export function containerEntryOf(
 	buckets: Record<string, Manifest>,
 	spec: ManifestSpec,
-): string | null {
+): ManifestEntry | null {
 	const sid = bucketIdOf(spec);
 	const k = specEntryKeyOf(spec);
 	for (const bid of Object.keys(buckets)) {
 		if (bid === sid) continue;
 		const e = buckets[bid][k];
-		if (e) return e.hash || "";
+		if (e) return e;
 	}
 	return null;
+}
+
+export function containerHashOf(
+	buckets: Record<string, Manifest>,
+	spec: ManifestSpec,
+): string | null {
+	const e = containerEntryOf(buckets, spec);
+	return e ? e.hash || "" : null;
+}
+
+/**
+ * 父清单条目的完整签名（hash + meta pragma）：子清单刷新/托管判定要连
+ * 父条目上的 meta 变化一起感知，否则 hash 不变时新的 base/mode 不生效。
+ */
+export function containerSignatureOf(
+	buckets: Record<string, Manifest>,
+	spec: ManifestSpec,
+): string | null {
+	const e = containerEntryOf(buckets, spec);
+	if (!e) return null;
+	return [
+		e.hash || "",
+		e.pragmas.metaMode || "",
+		e.pragmas.metaBase || "",
+	].join("|");
 }
 
 /**
@@ -141,6 +166,14 @@ function normalizeBucket(raw: unknown): Manifest {
 				pragmas.manifestScope.trim()
 					? pragmas.manifestScope.trim()
 					: null;
+			pragmas.metaMode =
+				pragmas.metaMode === "url" || pragmas.metaMode === "host"
+					? pragmas.metaMode
+					: null;
+			pragmas.metaBase =
+				typeof pragmas.metaBase === "string" && pragmas.metaBase.trim()
+					? pragmas.metaBase.trim()
+					: null;
 			out[k] = { hash: String(e.hash || ""), pragmas };
 		}
 	}
@@ -167,14 +200,18 @@ export function mergeBuckets(set: SourceSet): Manifest {
  * 半份清单是安全的。
  */
 export async function fetchAllSpecBuckets(): Promise<Record<string, Manifest>> {
-	const ids = getManifestSpecs().map(bucketIdOf);
+	const specs = getManifestSpecs();
+	const ids = specs.map(bucketIdOf);
 	const results = await Promise.allSettled(
 		ids.map((id) => fetchManifestText(id)),
 	);
 	const buckets: Record<string, Manifest> = Object.create(null);
 	results.forEach((r, i) => {
 		if (r.status === "fulfilled")
-			buckets[ids[i]] = parseManifest(r.value, ids[i]);
+			buckets[ids[i]] = parseManifest(r.value, ids[i], {
+				mode: specs[i].metaMode,
+				base: specs[i].metaBase,
+			});
 		else
 			console.warn(
 				`[sw] manifest ${ids[i]} bootstrap failed, skip until next sync`,

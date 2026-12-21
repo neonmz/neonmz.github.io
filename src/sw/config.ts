@@ -69,7 +69,18 @@ export interface Pragmas {
 	manifest: boolean;
 	/** `manifest=<scope>` 指定的作用域；未写时为 null（动态注册默认 "/"） */
 	manifestScope: string | null;
+	/**
+	 * 子清单解析 meta（父清单声明 `manifest` 条目时通过 pragma 设置）：
+	 * `meta-mode=host|url`（别名 mode / root-mode / manifest-mode）与
+	 * `meta-base=<url>`（别名 base / root / manifest-base）。
+	 * 子清单内部的 `#meta` 行出现在其后，会覆盖这里传入的值。
+	 */
+	metaMode: ManifestMetaMode | null;
+	metaBase: string | null;
 }
+
+/** 清单条目 base 解析模式（见 manifest/parse.ts） */
+export type ManifestMetaMode = "host" | "url";
 
 export interface ManifestEntry {
 	hash: string;
@@ -140,6 +151,9 @@ export interface ManifestSpec {
 	interval: number;
 	/** on-request / on-primary 条件触发的超时（ms）；默认回落 interval */
 	ttl: number;
+	/** 子清单解析 meta（来自父清单 manifest pragma；硬编码清单也可配置） */
+	metaMode: ManifestMetaMode | null;
+	metaBase: string | null;
 }
 
 /** 清单地址列表 —— 支持多清单与逐清单配置 */
@@ -209,6 +223,12 @@ export function normalizeManifestSpecs(list: ManifestConfig): ManifestSpec[] {
 				? raw.interval
 				: MANIFEST_DEFAULT_INTERVAL_MS;
 		const ttl = typeof raw.ttl === "number" && raw.ttl > 0 ? raw.ttl : interval;
+		const metaMode: ManifestMetaMode | null =
+			raw.metaMode === "url" || raw.metaMode === "host" ? raw.metaMode : null;
+		const metaBase =
+			typeof raw.metaBase === "string" && raw.metaBase.trim()
+				? raw.metaBase.trim()
+				: null;
 		return {
 			url: raw.url,
 			scope: raw.scope || "/",
@@ -216,6 +236,8 @@ export function normalizeManifestSpecs(list: ManifestConfig): ManifestSpec[] {
 			update,
 			interval,
 			ttl,
+			metaMode,
+			metaBase,
 		};
 	});
 	// 均未标记 primary → 全部视为主清单（旧配置的行为：每次同步 all-or-nothing）
