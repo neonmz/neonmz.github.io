@@ -359,3 +359,8 @@ export const authConfig: { apiBase: string } = {
 		(import.meta.env.PUBLIC_AUTH_API_BASE as string | undefined) ?? ""
 	).replace(/\/$/, ""),
 };
+
+export const isPublicRepository: boolean =
+	import.meta.env.IS_PUBLIC_REPO === "true";
+export const githubRepository: string | undefined = import.meta.env
+	.GITHUB_REPOSITORY;
