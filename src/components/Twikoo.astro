@@ -1,9 +1,8 @@
 ---
 import I18nKey from "@/i18n/i18nKey";
 import { i18n } from "@/i18n/translation";
-import TwikooApp from "./twikoo/App.vue";
-import "./twikoo/twikoo.scss";
-import "./twikoo/lib/owo.css";
+import TwikooApp from "./twikoo/TwikooApp.svelte";
+import "./twikoo/twikoo.css";
 
 interface Props {
 	class?: string;
@@ -18,7 +17,7 @@ const style = Astro.props.style;
         before:w-1 before:h-4 before:rounded-md before:bg-[var(--primary)]
         before:absolute before:left-[-16px] before:top-[5.5px]" data-i18n-key={I18nKey.comments}>{i18n(I18nKey.comments)}</div>
         <div id="comments" class:list={["collapse-wrapper px-4", className]} style={style}>
-            <TwikooApp client:only="vue"></TwikooApp>
+            <TwikooApp client:only="svelte"></TwikooApp>
         </div>
     </div>
 </div>

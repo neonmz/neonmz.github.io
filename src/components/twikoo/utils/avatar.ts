@@ -1,5 +1,5 @@
 /**
- * 头像地址推导（1.x `utils/avatar.js` + `TkAvatar.vue` 的 computed 逻辑合并下沉）。
+ * 头像地址推导（1.x `utils/avatar.js` + `TkAvatar` 的推导逻辑合并下沉）。
  *
  * 优先级（与 1.x 完全一致）：
  * 1. 服务端下发的 `avatar` 字段；

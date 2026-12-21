@@ -238,6 +238,13 @@ export interface KnownServerAdminConfig {
  */
 export type ServerAdminConfig = ServerConfig & KnownServerAdminConfig;
 
+/** 评论提交框的 meta 数据（昵称 / 邮箱 / 网址） */
+export interface MetaData {
+	nick: string;
+	mail: string;
+	link: string;
+}
+
 /** 评论 DTO（服务端 `parseComment` 产出，含渲染所需的派生字段） */
 export interface CommentDto {
 	/** 评论 ID */

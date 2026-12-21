@@ -184,7 +184,7 @@ export const highlightPlugins: readonly string[] = [
 	"copyButton",
 ];
 
-/** 图床服务（`IMAGE_CDN` 取值；与 TkAdminConfig 的下拉项一一对应） */
+/** 图床服务（`IMAGE_CDN` 取值；与管理面板配置项的下拉项一一对应） */
 export const imageBedServices: readonly string[] = [
 	"qcloud",
 	"7bu (https://7bu.top)",
@@ -199,7 +199,7 @@ export const imageBedServices: readonly string[] = [
 /**
  * 需要用户填写 `IMAGE_CDN_URL` 的图床（即服务端唯一会读取该配置的图床）。
  *
- * TkAdminConfig 用它决定 `IMAGE_CDN_URL` 输入框的显示条件；S3 走 `S3_ENDPOINT` / `S3_CDN_URL`。
+ * 管理面板用它决定 `IMAGE_CDN_URL` 输入框的显示条件；S3 走 `S3_ENDPOINT` / `S3_CDN_URL`。
  */
 export const customImageBedServices: readonly string[] = [
 	"lskypro",

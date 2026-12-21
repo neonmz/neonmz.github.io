@@ -10,22 +10,22 @@
  * 2.0 改为经 `utils/api.ts` 的 appState 单例解耦）。
  */
 
-import { t } from "../i18n/";
+import { translate } from "../i18n/";
 import { call, getAppState, getResponse, type TcbInstance } from "./api";
 import { logger } from "./logger";
 
 export {
+	commentLanguage,
 	getLanguage,
 	loadLanguage,
 	setLanguage,
 	setLocaleBaseUrl,
-	t,
+	translate,
 } from "../i18n";
 export type { TcbInstance } from "./api";
 export { call } from "./api";
 export type { AvatarConfig, AvatarSource } from "./avatar";
 export { getQQAvatar, resolveAvatarUrl } from "./avatar";
-export { vClickoutside, vLoading } from "./directives";
 export type { OwoData, OwoItem, OwoPackage } from "./emotion";
 export { initMarkedOwo, initOwoEmotions } from "./emotion";
 export { renderCode, shouldRenderCode } from "./highlight";
@@ -97,7 +97,7 @@ export function convertLink(link?: string): string {
  * @param date 时间戳或 Date
  * @returns 相对时间文案
  */
-export function timeago(date?: number | Date): string {
+export function timeago(date?: number | Date, lang?: string): string {
 	const value = typeof date === "number" ? new Date(date) : date;
 	if (!value) return "";
 	try {
@@ -110,14 +110,14 @@ export function timeago(date?: number | Date): string {
 				const leave2 = leave1 % 3600000;
 				const minutes = Math.floor(leave2 / 60000);
 				if (minutes === 0) {
-					return `${Math.round((leave2 % 60000) / 1000)} ${t("TIMEAGO_SECONDS").value}`;
+					return `${Math.round((leave2 % 60000) / 1000)} ${translate("TIMEAGO_SECONDS", lang)}`;
 				}
-				return `${minutes} ${t("TIMEAGO_MINUTES").value}`;
+				return `${minutes} ${translate("TIMEAGO_MINUTES", lang)}`;
 			}
-			return `${hours} ${t("TIMEAGO_HOURS").value}`;
+			return `${hours} ${translate("TIMEAGO_HOURS", lang)}`;
 		}
-		if (days < 0) return t("TIMEAGO_NOW").value;
-		if (days < 8) return `${days} ${t("TIMEAGO_DAYS").value}`;
+		if (days < 0) return translate("TIMEAGO_NOW", lang);
+		if (days < 8) return `${days} ${translate("TIMEAGO_DAYS", lang)}`;
 		return dateFormat(value);
 	} catch (error) {
 		logger.warn("timeago 计算失败", error);

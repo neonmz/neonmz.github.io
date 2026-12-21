@@ -1,0 +1,438 @@
+/* ==========================================================================
+ * Twikoo 客户端公共层（Svelte 重写）
+ *
+ * 各组件自己的布局样式放在对应 `.svelte` 的 <style> 中；这里只保留：
+ *   1. `.twikoo` 作用域内的基础重置与共享控件（按钮 / 输入框 / 展开按钮 / 转圈）
+ *   2. 评论正文与预览区由 `{@html}` 注入的动态 HTML（含公式 / 高亮 / 表情）
+ *   3. `popupLightbox` 动态追加的灯箱节点
+ * 视觉全部沿用 fuwari 主题 CSS 变量（--primary / --btn-*-bg / --line-divider 等）。
+ * ========================================================================== */
+
+.twikoo {
+	position: relative;
+	color: inherit;
+	font-size: 0.9rem;
+	line-height: 1.6;
+	word-break: break-word;
+}
+
+.twikoo button,
+.twikoo input,
+.twikoo textarea {
+	font: inherit;
+	color: inherit;
+}
+
+.twikoo button {
+	cursor: pointer;
+}
+
+.twikoo button:disabled {
+	cursor: not-allowed;
+}
+
+.twikoo :focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: 2px;
+}
+
+.twikoo [hidden] {
+	display: none !important;
+}
+
+.twikoo .tk-hidden {
+	display: none !important;
+}
+
+.twikoo .tk-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.7rem;
+}
+
+/* ------------------------------ 共享按钮 ------------------------------ */
+
+.twikoo .tk-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.3rem;
+	padding: 0.42rem 0.8rem;
+	border: 0;
+	border-radius: 0.55rem;
+	background: var(--btn-regular-bg);
+	color: var(--btn-content);
+	font-size: 0.78rem;
+	font-weight: 600;
+	line-height: 1.2;
+	transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.twikoo .tk-btn:hover:not(:disabled) {
+	background: var(--btn-regular-bg-hover);
+}
+
+.twikoo .tk-btn:disabled {
+	opacity: 0.5;
+}
+
+.twikoo .tk-btn--small {
+	padding: 0.32rem 0.65rem;
+	font-size: 0.74rem;
+}
+
+.twikoo .tk-btn--primary {
+	background: var(--primary);
+	color: #fff;
+}
+
+.twikoo .tk-btn--primary:hover:not(:disabled) {
+	background: color-mix(in oklab, var(--primary) 88%, black);
+}
+
+/* ------------------------------ 共享图标按钮 / 转圈 ------------------------------ */
+
+.twikoo .tk-spinner {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.15em;
+	height: 1.15em;
+	font-size: 1.1rem;
+	animation: tk-spin 0.9s linear infinite;
+}
+
+.twikoo .tk-spinner svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	fill: currentColor;
+}
+
+@keyframes tk-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* ------------------------------ 共享展开 / 收起 ------------------------------ */
+
+.twikoo .tk-expand-wrap,
+.twikoo .tk-collapse-wrap {
+	display: flex;
+	justify-content: center;
+	margin-top: 0.35rem;
+}
+
+.twikoo .tk-expand {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.35rem;
+	padding: 0.24rem 0.8rem;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--btn-content);
+	font-size: 0.72rem;
+	transition: background 0.15s ease, color 0.15s ease;
+}
+
+.twikoo .tk-expand:hover:not(:disabled) {
+	background: var(--btn-regular-bg);
+}
+
+.twikoo .tk-expand--collapse {
+	opacity: 0.75;
+}
+
+.twikoo .tk-expand--more {
+	width: 100%;
+	padding: 0.5rem;
+	border-radius: 0.6rem;
+	background: var(--btn-regular-bg);
+	font-weight: 600;
+}
+
+.twikoo .tk-expand--more:hover:not(:disabled) {
+	background: var(--btn-regular-bg-hover);
+}
+
+.twikoo .tk-expand--more:disabled {
+	opacity: 0.65;
+}
+
+/* ------------------------------ 共享输入框 ------------------------------ */
+
+.twikoo .tk-input__inner {
+	display: block;
+	width: 100%;
+	padding: 0.42rem 0.65rem;
+	border: 1px solid var(--line-divider);
+	border-radius: 0.55rem;
+	background: var(--btn-regular-bg);
+	font-size: 0.78rem;
+	outline: none;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.twikoo .tk-input__inner:focus {
+	border-color: var(--primary);
+	box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 20%, transparent);
+}
+
+.twikoo .tk-input-wrapper {
+	position: relative;
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+}
+
+.twikoo .tk-input-wrapper .tk-input__inner {
+	padding-right: 1.9rem;
+}
+
+.twikoo .tk-input-clear {
+	position: absolute;
+	right: 0.25rem;
+	top: 50%;
+	transform: translateY(-50%);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.4rem;
+	height: 1.4rem;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: inherit;
+	opacity: 0.5;
+	font-size: 0.8rem;
+}
+
+.twikoo .tk-input-clear:hover {
+	opacity: 1;
+	background: var(--btn-regular-bg-hover);
+}
+
+/* ==========================================================================
+ * 评论富文本（正文 / 预览区由 {@html} 注入，不能使用组件作用域样式）
+ * ========================================================================== */
+
+.twikoo .tk-content-inner > :first-child,
+.twikoo .tk-preview-container > :first-child {
+	margin-top: 0;
+}
+
+.twikoo .tk-content-inner > :last-child,
+.twikoo .tk-preview-container > :last-child {
+	margin-bottom: 0;
+}
+
+.twikoo .tk-content-inner p,
+.twikoo .tk-preview-container p {
+	margin: 0.4em 0;
+}
+
+.twikoo .tk-content-inner a,
+.twikoo .tk-preview-container a {
+	color: var(--primary);
+	text-decoration: underline;
+	text-decoration-style: dashed;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.22em;
+	word-break: break-word;
+}
+
+.twikoo .tk-content-inner a:hover,
+.twikoo .tk-preview-container a:hover {
+	background: var(--btn-plain-bg-hover);
+	border-radius: 0.25rem;
+}
+
+.twikoo .tk-content-inner h1,
+.twikoo .tk-preview-container h1 {
+	font-size: 1.35em;
+}
+
+.twikoo .tk-content-inner h2,
+.twikoo .tk-preview-container h2 {
+	font-size: 1.25em;
+}
+
+.twikoo .tk-content-inner h3,
+.twikoo .tk-preview-container h3 {
+	font-size: 1.15em;
+}
+
+.twikoo .tk-content-inner h4,
+.twikoo .tk-preview-container h4,
+.twikoo .tk-content-inner h5,
+.twikoo .tk-preview-container h5,
+.twikoo .tk-content-inner h6,
+.twikoo .tk-preview-container h6 {
+	font-size: 1.05em;
+}
+
+.twikoo .tk-content-inner :is(h1, h2, h3, h4, h5, h6),
+.twikoo .tk-preview-container :is(h1, h2, h3, h4, h5, h6) {
+	margin: 0.9em 0 0.45em;
+	font-weight: 700;
+	line-height: 1.35;
+}
+
+.twikoo .tk-content-inner code,
+.twikoo .tk-preview-container code {
+	padding: 0.12em 0.36em;
+	border-radius: 0.35em;
+	background: var(--inline-code-bg);
+	color: var(--inline-code-color);
+	font-family: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo,
+		Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+	font-size: 0.86em;
+}
+
+.twikoo .tk-content-inner pre,
+.twikoo .tk-preview-container pre {
+	margin: 0.55em 0;
+	padding: 0.65rem 0.8rem;
+	max-width: 100%;
+	overflow-x: auto;
+	border-radius: 0.6rem;
+	background: var(--codeblock-bg);
+	font-size: 0.8rem;
+	line-height: 1.55;
+}
+
+.twikoo .tk-content-inner pre code,
+.twikoo .tk-preview-container pre code {
+	padding: 0;
+	background: transparent;
+	color: inherit;
+	font-size: inherit;
+	white-space: pre;
+}
+
+.twikoo .tk-content-inner blockquote,
+.twikoo .tk-preview-container blockquote {
+	margin: 0.55em 0;
+	padding: 0.15em 0.8em;
+	border-left: 3px solid var(--primary);
+	color: color-mix(in oklab, currentColor 78%, transparent);
+}
+
+.twikoo .tk-content-inner ul,
+.twikoo .tk-preview-container ul,
+.twikoo .tk-content-inner ol,
+.twikoo .tk-preview-container ol {
+	margin: 0.45em 0;
+	padding-left: 1.4em;
+}
+
+.twikoo .tk-content-inner ul,
+.twikoo .tk-preview-container ul {
+	list-style: disc;
+}
+
+.twikoo .tk-content-inner ol,
+.twikoo .tk-preview-container ol {
+	list-style: decimal;
+}
+
+.twikoo .tk-content-inner li,
+.twikoo .tk-preview-container li {
+	margin: 0.15em 0;
+}
+
+.twikoo .tk-content-inner hr,
+.twikoo .tk-preview-container hr {
+	margin: 0.85em 0;
+	border: 0;
+	border-top: 1px solid var(--line-divider);
+}
+
+.twikoo .tk-content-inner table,
+.twikoo .tk-preview-container table {
+	display: block;
+	max-width: 100%;
+	overflow-x: auto;
+	border-collapse: collapse;
+	font-size: 0.82em;
+}
+
+.twikoo .tk-content-inner th,
+.twikoo .tk-preview-container th,
+.twikoo .tk-content-inner td,
+.twikoo .tk-preview-container td {
+	padding: 0.3rem 0.55rem;
+	border: 1px solid var(--line-divider);
+}
+
+.twikoo .tk-content-inner th,
+.twikoo .tk-preview-container th {
+	background: var(--btn-regular-bg);
+	font-weight: 600;
+}
+
+.twikoo .tk-content img,
+.twikoo .tk-preview-container img {
+	display: inline-block;
+	vertical-align: middle;
+	max-width: min(100%, 320px);
+	max-height: 320px;
+	width: auto;
+	height: auto;
+	border-radius: 0.5rem;
+	transition: opacity 0.15s ease;
+}
+
+.twikoo .tk-content img {
+	cursor: zoom-in;
+}
+
+.twikoo .tk-content img:hover {
+	opacity: 0.92;
+}
+
+.twikoo .tk-content img.tk-owo-emotion,
+.twikoo .tk-content .vemoji,
+.twikoo .tk-preview-container img.tk-owo-emotion {
+	display: inline-block;
+	width: 1.9em;
+	height: auto;
+	max-width: none;
+	max-height: none;
+	margin: 0 0.08em;
+	border-radius: 0;
+	vertical-align: middle;
+	cursor: default;
+}
+
+/* ------------------------------ 图片灯箱（动态节点） ------------------------------ */
+
+.twikoo .tk-lightbox {
+	display: block;
+	position: fixed;
+	inset: 0;
+	z-index: 999;
+	background: rgba(0, 0, 0, 0.55);
+	backdrop-filter: blur(4px);
+	cursor: zoom-out;
+}
+
+.twikoo .tk-lightbox-image {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	width: auto;
+	height: auto;
+	max-width: 95vw;
+	max-height: 95vh;
+	min-width: 100px;
+	min-height: 30px;
+	border-radius: 0.6rem;
+	box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+}

@@ -14,7 +14,7 @@
  * 不需要「加载完成后重新渲染」。运行中切换语言可再次调用 `loadLanguage`。
  */
 
-import { type ComputedRef, computed, type Ref, ref } from "vue";
+import { type Writable, writable } from "svelte/store";
 import keys from "./locales/_keys.json";
 import en from "./locales/en.json";
 import id_ID from "./locales/id-ID.json";
@@ -111,8 +111,19 @@ const LANG_ALIASES: Record<string, string> = {
 	"id-id": "id-ID",
 };
 
-/** 当前语言（初始化后生效） */
-export const currentLang: Ref<string> = ref(FALLBACK);
+/** 当前语言（供非响应式工具函数同步读取） */
+let activeLang: string = FALLBACK;
+
+/**
+ * 当前语言（响应式 store；Svelte 组件模板订阅 `$commentLanguage` 即可在切换时重渲染）。
+ */
+export const commentLanguage: Writable<string> = writable<string>(FALLBACK);
+
+/** 同步写入当前语言（工具函数读取 + 通知订阅组件） */
+function applyLanguage(target: string): void {
+	activeLang = target;
+	commentLanguage.set(target);
+}
 
 /** 分片基址（显式覆写优先；否则从主脚本 URL 推导） */
 let localeBaseUrl = "";
@@ -175,8 +186,9 @@ function resolveLanguage(options: { lang?: string } = {}): string {
  * @param options 前端选项（lang）
  */
 export function setLanguage(options: { lang?: string } = {}): void {
-	currentLang.value = resolveLanguage(options);
-	loadLanguage({ lang: currentLang.value });
+	const target = resolveLanguage(options);
+	applyLanguage(target);
+	void loadLanguage({ lang: target });
 }
 
 /**
@@ -184,7 +196,7 @@ export function setLanguage(options: { lang?: string } = {}): void {
  * @returns 语言标识（如 `zh-CN`）
  */
 export function getLanguage(): string {
-	return currentLang.value;
+	return activeLang;
 }
 
 /**
@@ -198,7 +210,7 @@ export async function loadLanguage(
 	options: { lang?: string; localeBaseUrl?: string } = {},
 ): Promise<void> {
 	const target = resolveLanguage(options);
-	currentLang.value = target;
+	applyLanguage(target);
 	if (BUILTIN[target] || loadedLocales[target]) return;
 	// 必须用 `||` 而非 `??`：localeBaseUrl 的初值是空串（语义为「未设置」），
 	// 而 `??` 只对 null / undefined 回退 —— 空串会直接短路，detectLocaleBaseUrl()
@@ -242,12 +254,7 @@ export async function loadLanguage(
  * @returns 翻译文案
  */
 export function translate(key: TranslationKey, lang?: string): string {
-	const target =
-		(lang && LANG_ALIASES[lang.toLowerCase()]) || currentLang.value;
+	const target = (lang && LANG_ALIASES[lang.toLowerCase()]) || activeLang;
 	const table = loadedLocales[target] ?? BUILTIN[target];
 	return table?.[key] ?? BUILTIN[FALLBACK]?.[key] ?? "";
-}
-
-export function t(key: TranslationKey, lang?: string): ComputedRef<string> {
-	return computed(() => translate(key, lang));
 }

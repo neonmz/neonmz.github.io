@@ -12,9 +12,9 @@
  * - **只 import 本表用到的图标文件**（Vite `?raw` 原样内联），未引入的图标不进产物；
  *   新增图标 = 加一行 import + 一行注册；
  * - 命名约定：solid 图标用短名（如 `comment`），regular（线性）图标加 `-regular`
- *   后缀（如 `comment-regular`）——与 1.x `TkAction.vue` 的「实心/线性双图标切换」
+ *   后缀（如 `comment-regular`）——与 `TkAction` 的「实心/线性双图标切换」
  *   用法对应（1.x 的 `iconLike` = regular、`iconLikeSolid` = solid）；
- * - 图标文件与 1.x 完全同源（1.x 直接 `import ... from '@fortawesome/.../x.svg'`），
+ * - 图标文件与 1.x 完全同源（1.x 直接按需引入 SVG），
  *   因此视觉表现与 1.x 一致。
  */
 
