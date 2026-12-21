@@ -24,7 +24,7 @@ export interface ContentSection {
 	name: "posts" | "changelog";
 	/** 逻辑 URL 前缀（无尾斜杠） */
 	basePath: string;
-	/** 加密条目临时渲染页前缀（无尾斜杠），与 .locked-manifest.json 的 source 对应 */
+	/** 加密条目临时渲染页前缀（无尾斜杠），与 .build-cache/locked-manifest.json 的 source 对应 */
 	lockedSourceBase: string;
 }
 

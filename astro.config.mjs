@@ -27,6 +27,7 @@ import {
 import { lockedImageOutputs } from "./scripts/locked-image-outputs.mjs";
 import { discoverLockedPosts } from "./scripts/locked-manifest.mjs";
 import { taxonomySourcesPlugin } from "./scripts/taxonomy-sources.mjs";
+import { loadSiteConfig } from "./scripts/load-site-config.mjs";
 import { expressiveCodeConfig } from "./src/config.ts";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
 import { pluginDynamicLineNumberWidth } from "./src/plugins/expressive-code/dynamic-line-number-width.ts";
@@ -49,17 +50,9 @@ import {
 	ecThemeCssSelector,
 } from "./src/utils/ec-shared.ts";
 
-// const site =
-// 	process.env.SITE ||
-// 	(process.env.GITHUB_ACTIONS === "true"
-// 		? "https://zjhcx.github.io"
-// 		: "https://cx12.pages.dev");
-// const base =
-// 	process.env.SITE_BASE ||
-// 	process.env.BASE_PATH ||
-// 	(process.env.GITHUB_ACTIONS === "true" ? "/blog" : "/");
-
-const site = "https://neonmz.github.io";
+const siteConfig = loadSiteConfig();
+const site = siteConfig.site;
+const base = siteConfig.base;
 // astro.config 在 prebuild 之外的场景（astro dev / astro check / 直接 astro build）
 // 也会被加载，因此这里先物化内容视图，保证后面的 locked 扫描和 collection 读取到。
 materializeContentSources();
@@ -71,7 +64,7 @@ const lockedPosts = discoverLockedPosts().map((entry) => ({
 // https://astro.build/config
 export default defineConfig({
 	site,
-	// base,
+	base,
 	// public/ 也先物化成视图（本地 public/ + 内容仓库 public/），dev/build 统一从视图读取。
 	publicDir: `./${CONTENT_PUBLIC_VIEW_REL}`,
 	trailingSlash: "ignore",

@@ -3,25 +3,30 @@
 //
 // Content sections are declared in src/utils/content-sections.ts. Locked entries
 // are selected by frontmatter, not by directory. Their public URL uses a hash of
-// the collection entry id; the mapping lives in .locked-manifest.json, which is
-// consumed by the encryption and SW-manifest postbuild steps. Content roots are
-// the materialized view (.build-cache/content), built by scripts/content-sources.mjs.
+// the collection entry id; the mapping lives in .build-cache/locked-manifest.json,
+// which is consumed by the encryption and SW-manifest postbuild steps. Content
+// roots are the materialized view (.build-cache/content), built by
+// scripts/content-sources.mjs.
 
 import { createHash } from "node:crypto";
 import {
 	existsSync,
+	mkdirSync,
 	readdirSync,
 	readFileSync,
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { extname, join, relative, resolve } from "node:path";
+import { dirname, extname, join, relative, resolve } from "node:path";
 import {
 	CONTENT_SECTIONS,
 	contentRootOf,
 } from "../src/utils/content-sections.ts";
 
-const MANIFEST_FILE = resolve(process.cwd(), ".locked-manifest.json");
+const MANIFEST_FILE = resolve(
+	process.cwd(),
+	".build-cache/locked-manifest.json",
+);
 export const POSTS_ROOT = contentRootOf("posts");
 const MD_EXTENSIONS = new Set([".md", ".mdx"]);
 
@@ -38,6 +43,7 @@ export function readLockedManifest() {
 
 /** @param {{slug: string, urlSlug: string, algorithm: string, password: string, file: string, page: string, source: string, payload: string}[]} entries */
 export function writeLockedManifest(entries) {
+	mkdirSync(dirname(MANIFEST_FILE), { recursive: true });
 	writeFileSync(MANIFEST_FILE, `${JSON.stringify(entries, null, 2)}\n`);
 }
 
