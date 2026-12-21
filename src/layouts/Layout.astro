@@ -73,7 +73,10 @@ if (!lang) {
 }
 const siteLang = lang.replace("_", "-");
 
-const pageUrl = canonicalUrl ?? Astro.url.toString();
+const pageUrl = new URL(
+	canonicalUrl ?? Astro.url.toString(),
+	Astro.site ?? Astro.url,
+).href;
 
 const bannerOffsetByPosition = {
 	top: `${BANNER_HEIGHT_EXTEND}vh`,
