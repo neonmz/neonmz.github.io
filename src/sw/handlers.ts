@@ -3,6 +3,7 @@
  * handlers.ts —— 同源请求处理主线
  * ========================================================================== */
 
+import { tryFetchFromCdn } from "./cdn";
 import type { From } from "./config";
 import {
 	CACHEABLE_DESTINATIONS,
@@ -137,19 +138,26 @@ export async function handleSameOrigin(
 	const noStore =
 		entry?.pragmas.nocache || (RESPECT_NO_STORE && req.cache === "no-store");
 	const cacheMode = isManifestReady() ? cacheModeFor("normal") : "no-cache";
-	const netFetch = async (priority: number): Promise<Response> =>
-		scheduledFetch(
-			req.url,
-			priority,
-			{
-				// failOpen 透传窗口（清单未就位）强制 no-cache：绕过浏览器 HTTP 缓存
-				// （GH Pages 对 HTML 有 max-age=600），保证写入缓存的副本是最新的，
-				// 无需事后再用清单验证。清单就位后恢复默认策略（允许 304 省流量）。
-				// nocache（如加密文章）也强制 no-store，避免 HTTP 缓存残留。
-				cache: noStore ? "no-store" : cacheMode,
-			},
-			queueTimeoutFor(priority),
+	const netFetch = async (priority: number): Promise<Response> => {
+		const init: RequestInit = {
+			// failOpen 透传窗口（清单未就位）强制 no-cache：绕过浏览器 HTTP 缓存
+			// （GH Pages 对 HTML 有 max-age=600），保证写入缓存的副本是最新的，
+			// 无需事后再用清单验证。清单就位后恢复默认策略（允许 304 省流量）。
+			// nocache（如加密文章）也强制 no-store，避免 HTTP 缓存残留。
+			cache: noStore ? "no-store" : cacheMode,
+		};
+		const timeout = queueTimeoutFor(priority);
+		const fromCdn = await tryFetchFromCdn(url, dest, (target) =>
+			scheduledFetch(
+				target,
+				priority,
+				{ ...init, mode: "cors", credentials: "omit" },
+				timeout,
+			),
 		);
+		if (fromCdn) return fromCdn;
+		return scheduledFetch(req.url, priority, init, timeout);
+	};
 
 	/* ---------------- no-store ---------------- */
 	if (noStore) {
@@ -245,12 +253,24 @@ export async function handleSameOrigin(
 					ctx.waitUntil(
 						(async () => {
 							try {
-								const fresh = await scheduledFetch(
-									cacheTarget.href,
-									P.IDLE,
-									{ cache: cacheModeFor("normal") },
-									QUEUE_TIMEOUT_MS,
-								);
+								const init: RequestInit = {
+									cache: cacheModeFor("normal"),
+								};
+								const fresh =
+									(await tryFetchFromCdn(cacheTarget, dest, (target) =>
+										scheduledFetch(
+											target,
+											P.IDLE,
+											{ ...init, mode: "cors", credentials: "omit" },
+											QUEUE_TIMEOUT_MS,
+										),
+									)) ||
+									(await scheduledFetch(
+										cacheTarget.href,
+										P.IDLE,
+										init,
+										QUEUE_TIMEOUT_MS,
+									));
 								if (fresh && (fresh.ok || fresh.type === "opaque")) {
 									await cache.put(key, fresh.clone());
 									await writeTtl(key, ttl * 1000);
@@ -317,7 +337,11 @@ export async function handleSameOrigin(
 	if (entry) {
 		// 第 5 点：清单里的文件，前台请求下载过就记账，prefetch 不再二次下载。
 		// 记账键必须是清单键（与 sync 的 manifestPathOf 对齐），目录 URL 才不漏记。
-		if (!entry.pragmas.nocache && res.ok && res.type === "basic") {
+		if (
+			!entry.pragmas.nocache &&
+			res.ok &&
+			(res.type === "basic" || res.type === "default")
+		) {
 			await cache.put(key, res.clone()).catch(() => undefined);
 			memFeed(key, res, dest);
 			// 无 hash 条目：从现在起按 ttl（默认间隔）计时，用于独立再校验
@@ -338,13 +362,17 @@ export async function handleSameOrigin(
 	if (
 		prefs.cacheOutsideManifest &&
 		res.ok &&
-		res.type === "basic" &&
+		(res.type === "basic" || res.type === "default") &&
 		CACHEABLE_DESTINATIONS.has(dest)
 	) {
 		await cache.put(key, res.clone()).catch(() => undefined);
 		memFeed(key, res, dest);
 	}
-	if (acceptHtml && res.ok && res.type === "basic") {
+	if (
+		acceptHtml &&
+		res.ok &&
+		(res.type === "basic" || res.type === "default")
+	) {
 		memFeed(cacheKeyOf(url, "document"), res, "document");
 	}
 

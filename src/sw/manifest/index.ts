@@ -22,6 +22,7 @@
  *     → 该路径放行回源（相当于 excludePath），已就绪的 scope 不受影响。
  * ========================================================================== */
 
+import { tryFetchFromCdn } from "../cdn";
 import type { Manifest, ManifestEntry, ManifestSpec } from "../config";
 import {
 	BACKGROUND_LIMIT,
@@ -334,9 +335,17 @@ export async function downloadIntoCache(
 		}
 		const bust = opts.bustKeys ? opts.bustKeys.has(key) : false;
 		const job = (async () => {
-			const res = await fetchWithTimeout(url, NETWORK_TIMEOUT_MS, {
+			const init: RequestInit = {
 				cache: bust ? "reload" : cacheModeFor("normal"),
-			});
+			};
+			const res =
+				(await tryFetchFromCdn(new URL(url), undefined, (target) =>
+					fetchWithTimeout(target, NETWORK_TIMEOUT_MS, {
+						...init,
+						mode: "cors",
+						credentials: "omit",
+					}),
+				)) || (await fetchWithTimeout(url, NETWORK_TIMEOUT_MS, init));
 			if (!res?.ok) throw new Error(`bad ${res?.status}`);
 			// 直接消费响应体，不做 clone：clone 会 tee 出两条流，
 			// 未读取的那条会在内存里堆积并拖住连接复用

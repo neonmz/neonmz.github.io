@@ -18,15 +18,13 @@
  * ========================================================================== */
 
 import {
+	EXTERNAL_CDN_DESTINATIONS,
 	EXTERNAL_CDN_ENABLED,
 	EXTERNAL_CDN_EXCLUDE_PREFIXES,
 	EXTERNAL_CDN_MAX_STATS_AGE_MS,
 	EXTERNAL_CDN_PROBE_INTERVAL_MS,
 	EXTERNAL_CDN_PROBE_PATH,
 	EXTERNAL_CDN_PROBE_TIMEOUT_MS,
-	EXTERNAL_CDN_REDIRECT_DESTINATIONS,
-	EXTERNAL_CDN_REDIRECT_NAVIGATION,
-	EXTERNAL_CDN_REDIRECT_STATUS,
 	EXTERNAL_CDN_SITE_PREFIX,
 	EXTERNAL_CDN_SOURCES,
 	MANIFEST_URL,
@@ -474,23 +472,21 @@ function excludedFromCdn(pathname: string): boolean {
 	);
 }
 
-/** 判断是否需要重定向为 CDN 请求；返回目标 URL 或 null */
-export async function cdnRedirectTarget(
+/**
+ * 判断该请求是否可透明走 CDN：返回 CDN 目标 URL 或 null。
+ * 仅对本站 GET 请求、非排除路径、测速数据未过期且 preferred 合格时生效。
+ */
+export async function cdnTransparentTarget(
 	url: URL,
-	req: Request,
-	dest: string,
+	dest?: string | null,
 ): Promise<string | null> {
 	if (!EXTERNAL_CDN_ENABLED) return null;
-	if (url.origin !== ORIGIN || req.method !== "GET") return null;
+	if (url.origin !== ORIGIN) return null;
 	if (excludedFromCdn(url.pathname)) return null;
 	if (
-		!EXTERNAL_CDN_REDIRECT_NAVIGATION &&
-		(req.mode === "navigate" || dest === "document")
-	)
-		return null;
-	if (
-		EXTERNAL_CDN_REDIRECT_DESTINATIONS &&
-		EXTERNAL_CDN_REDIRECT_DESTINATIONS.indexOf(dest) < 0
+		dest &&
+		EXTERNAL_CDN_DESTINATIONS &&
+		EXTERNAL_CDN_DESTINATIONS.indexOf(dest) < 0
 	)
 		return null;
 	const state = await loadCdnState();
@@ -501,22 +497,30 @@ export async function cdnRedirectTarget(
 	return cdnTargetUrl(url, state.preferred);
 }
 
-/** 需要重定向时构造 302 响应；否则返回 null */
-export async function cdnRedirectResponse(
+/**
+ * 透明 CDN 取回：成功返回包装后的响应（缓存 key 仍由调用方使用源站 URL），
+ * 失败/未命中返回 null，由调用方回源到 hosted 源站。
+ * fetcher 由调用方提供以复用其调度优先级与超时策略。
+ */
+export async function tryFetchFromCdn(
 	url: URL,
-	req: Request,
-	dest: string,
+	dest: string | null | undefined,
+	fetcher: (target: string) => Promise<Response>,
 ): Promise<Response | null> {
-	const target = await cdnRedirectTarget(url, req, dest);
+	const target = await cdnTransparentTarget(url, dest);
 	if (!target) return null;
-	const state = cdnState;
-	return new Response(null, {
-		status: EXTERNAL_CDN_REDIRECT_STATUS,
-		statusText: "Found",
-		headers: {
-			Location: target,
-			"Cache-Control": "no-store",
-			"X-SW-CDN": state?.preferred || "",
-		},
-	});
+	try {
+		const res = await fetcher(target);
+		if (!res?.ok) return null;
+		const headers = new Headers(res.headers);
+		headers.set("X-SW-CDN", cdnState?.preferred || "1");
+		// 重新包装为普通响应：Cache API 与页面侧都按源站请求处理
+		return new Response(res.body, {
+			status: res.status,
+			statusText: res.statusText,
+			headers,
+		});
+	} catch {
+		return null;
+	}
 }

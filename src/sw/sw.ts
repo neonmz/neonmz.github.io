@@ -10,7 +10,7 @@
  * ========================================================================== */
 
 import { LOCKED_RESOURCE_ROUTE } from "../utils/locked-asset-format";
-import { cdnRedirectResponse, maybeProbeCdn } from "./cdn";
+import { maybeProbeCdn } from "./cdn";
 import {
 	CACHE_NAME,
 	CLAIM_ON_ACTIVATE,
@@ -282,13 +282,8 @@ sw.addEventListener("fetch", (event) => {
 	}
 
 	const p: Promise<Response> = (async () => {
-		// 顺序：CDN 前缀替换重定向 → magic 调试命令 → 规范化/语言劫持 → 404 → 缓存+网络
-		const cdnRedirect = await cdnRedirectResponse(url, req, dest);
-		if (cdnRedirect) {
-			mark("redirect", 0, req.url, req.destination);
-			return cdnRedirect;
-		}
-		// （magic 在最前：清单或缓存损坏时命令仍可达）
+		// 顺序：magic 调试命令 → 规范化/语言劫持 → 404 → 缓存+网络
+		// （CDN 在缓存未命中/后台刷新取网络时透明替换源站地址，缓存 key 不变）
 		if (magic !== null) {
 			const handled = await handleMagicUrl(req, magic);
 			if (handled) return handled;
