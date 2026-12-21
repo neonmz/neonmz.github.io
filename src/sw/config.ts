@@ -315,6 +315,49 @@ export const THIRD_PARTY_BLOCK_ENABLED = true;
  */
 export const THIRD_PARTY_BLOCK_ALLOW: string[] = [];
 
+/* ------------------------------ 外部 CDN（本站自有资源的镜像） ------------------------------ */
+
+/** 是否启用基于测速结果的 CDN 重定向（默认关闭，先实现不接入） */
+export const EXTERNAL_CDN_ENABLED = false;
+/**
+ * CDN 源站 base URL 列表（如 "https://cdn1.example.com" 或带路径前缀）。
+ * 配置后 SW 会在闲时探测；空数组时完全不发起探测请求。
+ */
+export const EXTERNAL_CDN_SOURCES: string[] = [];
+/** 本站 URL 前缀（如 "/blog"）；前缀替换时替换为 CDN base。留空表示站点在根路径 */
+export const EXTERNAL_CDN_SITE_PREFIX = "";
+/** 测速探针路径（相对 CDN base / 源站拼接） */
+export const EXTERNAL_CDN_PROBE_PATH = "/sw.js";
+/** 闲时重新探测间隔（ms） */
+export const EXTERNAL_CDN_PROBE_INTERVAL_MS: number = 6 * 60 * 60 * 1000;
+/** 测速结果最长可用时间（ms）；过期后不再重定向 */
+export const EXTERNAL_CDN_MAX_STATS_AGE_MS: number = 24 * 60 * 60 * 1000;
+/** 单次探测超时（ms） */
+export const EXTERNAL_CDN_PROBE_TIMEOUT_MS = 8000;
+/** CDN 重定向状态码 */
+export const EXTERNAL_CDN_REDIRECT_STATUS = 302;
+/**
+ * 允许重定向的请求 destination；null = 除排除项外的全部。
+ * 默认只重定向静态资源，避免导航/接口/加密会话离开本站。
+ */
+export const EXTERNAL_CDN_REDIRECT_DESTINATIONS: string[] | null = [
+	"script",
+	"style",
+	"font",
+	"image",
+	"audio",
+	"video",
+];
+/** 是否同时重定向页面导航（默认否，避免丢失 SW 控制与登录态） */
+export const EXTERNAL_CDN_REDIRECT_NAVIGATION = false;
+/** 不参与 CDN 重定向的 pathname 前缀 */
+export const EXTERNAL_CDN_EXCLUDE_PREFIXES: string[] = [
+	"/locked/",
+	"/hash/",
+	"/_sw/",
+	"/api/",
+];
+
 /* ------------------------------ group 联动预取（清单 group= pragma） ------------------------------ */
 
 /** 是否启用 group 联动预取 */

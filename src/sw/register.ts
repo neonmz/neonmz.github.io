@@ -33,6 +33,8 @@ const MSG = {
 	PREFS_GET: "sw:prefs-get",
 	PREFS_SET: "sw:prefs-set",
 	THIRD_PARTY_HOSTS: "sw:third-party-hosts",
+	CDN: "sw:cdn",
+	CDN_PROBE: "sw:cdn-probe",
 } as const;
 
 /* ============================ 类型 ============================ */
@@ -156,7 +158,8 @@ export type SwEventType =
 	| "security"
 	| "routing"
 	| "prefs"
-	| "third-party-hosts";
+	| "third-party-hosts"
+	| "cdn";
 
 export interface SwEventMap {
 	update: {
@@ -182,6 +185,7 @@ export interface SwEventMap {
 	routing: Record<string, unknown>;
 	prefs: { prefs: SwPrefs };
 	"third-party-hosts": { hosts: BlockedThirdPartyHost[] };
+	cdn: { cdn: Record<string, unknown> | null; error?: string };
 }
 
 type Handler<T> = (payload: T) => void;
@@ -595,6 +599,16 @@ export function getPrefs(): void {
 /** 查询 SW 记录的被拦截第三方 host（结果通过 on('third-party-hosts') 接收） */
 export function getThirdPartyHosts(): void {
 	void post({ type: MSG.THIRD_PARTY_HOSTS });
+}
+
+/** 查询 CDN 测速与采用状态（结果通过 on('cdn') 接收） */
+export function getCdn(): void {
+	void post({ type: MSG.CDN });
+}
+
+/** 立即触发一次 CDN 测速（结果通过 on('cdn') 接收） */
+export function probeCdn(): void {
+	void post({ type: MSG.CDN_PROBE });
 }
 
 /**

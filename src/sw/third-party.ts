@@ -15,6 +15,7 @@
  * ========================================================================== */
 
 import { thirdPartyEntryMatches } from "../types/prefs";
+import { isSiteCdnOrigin } from "./cdn";
 import { THIRD_PARTY_BLOCK_ALLOW, THIRD_PARTY_BLOCK_ENABLED } from "./config";
 import { mark, metaGetJSON, metaPutJSON, ORIGIN } from "./core";
 import { prefs } from "./prefs";
@@ -189,6 +190,7 @@ export function shouldBlockThirdParty(
 ): boolean {
 	if (!THIRD_PARTY_BLOCK_ENABLED || !prefs.blockThirdParty) return false;
 	if (url.origin === ORIGIN) return false;
+	if (isSiteCdnOrigin(url.origin)) return false;
 	if (!/^https?:$/.test(url.protocol)) return false;
 	if (isTopLevelNavigation(req, dest)) return false;
 	return !isThirdPartyAllowed(url);

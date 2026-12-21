@@ -10,6 +10,7 @@
  * ========================================================================== */
 
 import { LOCKED_RESOURCE_ROUTE } from "../utils/locked-asset-format";
+import { cdnRedirectResponse, maybeProbeCdn } from "./cdn";
 import {
 	CACHE_NAME,
 	CLAIM_ON_ACTIVATE,
@@ -81,6 +82,8 @@ let lastNavFill = 0;
 void ensurePrefs();
 
 function maybeSyncOnNavigation(event: ExtendableEvent): void {
+	// CDN 测速走空闲后台额度；无 CDN 地址时 maybeProbeCdn 不发任何请求
+	event.waitUntil(maybeProbeCdn().catch(() => undefined));
 	// 面板里关闭「后台自动更新」后，导航不再触发 sync（手动操作仍可用）
 	if (!prefs.backgroundSync) return;
 	const now = Date.now();
@@ -175,6 +178,11 @@ sw.addEventListener("activate", (event) => {
 		}
 		try {
 			await warmMemory();
+		} catch {
+			/* noop */
+		}
+		try {
+			await maybeProbeCdn();
 		} catch {
 			/* noop */
 		}
@@ -274,7 +282,12 @@ sw.addEventListener("fetch", (event) => {
 	}
 
 	const p: Promise<Response> = (async () => {
-		// 顺序：magic 调试命令 → URL 规范化 / 多语言劫持 → 「清单即全部」404 → 正常缓存+网络
+		// 顺序：CDN 前缀替换重定向 → magic 调试命令 → 规范化/语言劫持 → 404 → 缓存+网络
+		const cdnRedirect = await cdnRedirectResponse(url, req, dest);
+		if (cdnRedirect) {
+			mark("redirect", 0, req.url, req.destination);
+			return cdnRedirect;
+		}
 		// （magic 在最前：清单或缓存损坏时命令仍可达）
 		if (magic !== null) {
 			const handled = await handleMagicUrl(req, magic);

@@ -6,6 +6,7 @@ import {
 	LOCKED_DIRECTORY,
 	LOCKED_RESOURCE_ROUTE,
 } from "../utils/locked-asset-format";
+import { cdnStateSnapshot, loadCdnState, probeCdnSources } from "./cdn";
 import {
 	MATCH_IGNORE_VARY,
 	MEMORY_MAX_ENTRY_BYTES,
@@ -333,6 +334,7 @@ export function onMessage(event: ExtendableMessageEvent): void {
 				headers: headerStats(),
 				lang: currentLang(),
 				defaultLang: defaultLangOf(),
+				cdn: cdnStateSnapshot(),
 			});
 			if (data.reset) {
 				perf.requests =
@@ -410,6 +412,22 @@ export function onMessage(event: ExtendableMessageEvent): void {
 				getBlockedHosts().then((hosts) =>
 					reply({ type: "sw:third-party-hosts", hosts }),
 				),
+			);
+			break;
+
+		case "sw:cdn":
+			event.waitUntil(
+				loadCdnState().then((cdn) => reply({ type: "sw:cdn", cdn })),
+			);
+			break;
+
+		case "sw:cdn-probe":
+			event.waitUntil(
+				probeCdnSources()
+					.then((cdn) => reply({ type: "sw:cdn", cdn }))
+					.catch((err: Error) =>
+						reply({ type: "sw:cdn", cdn: null, error: String(err) }),
+					),
 			);
 			break;
 
