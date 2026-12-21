@@ -86,32 +86,32 @@ canonical cache key.
 
 ## Module map
 
-| File | Responsibility |
-| --- | --- |
-| `sw.ts` | Worker entry, lifecycle (`install` / `activate` / `fetch` / `message`), navigation-triggered sync and CDN probing. |
-| `config.ts` | All build-time constants, `Pragmas` / `ManifestSpec` types, manifest URL configuration, security and CDN config. |
-| `core.ts` | Worker globals, URL normalization (`canonicalUrl`, `manifestPathOf`, ...), Cache Storage handles, meta KV helpers, TTL helpers, memory LRU, broadcast and perf counters. |
-| `net.ts` | Dual-quota `PriorityScheduler` (realtime vs background), per-origin reachability tracking, coalesced `scheduledFetch`, timeout helpers. |
-| `prefs.ts` | Mutable SW-side copy of control-panel preferences, persisted in `/__prefs__.json` in the meta cache. |
-| `serve.ts` | Cache match/materialization, static route registration (`addRoutes`), header injection, `finalize`, cross-origin opaque image cache. |
-| `handlers.ts` | Same-origin handler, external manifest fetch handler, `manifestOnly` miss/404/error-page handling. |
-| `routing.ts` | Multi-language fallback resolution, URL normalization redirects, language-version hijack/serve. |
-| `lang.ts` | Current language state, language-change handling, error page prefetch/cache. |
-| `headers.ts` | Parses `/_headers` (Netlify-style) and injects matching response headers. |
-| `security.ts` | Configurable allowlist/denylist XSS/third-party injection guard and security log/stats. |
-| `third-party.ts` | Full third-party resource blocking with per-destination placeholders, dynamic allowlist and blocked-host recording. |
-| `cdn.ts` | Idle multi-CDN probing (integrity, CORS, latency/speed vs hosted origin) and transparent CDN proxying. |
-| `manifest/index.ts` | Manifest facade: lookups, batch downloads, group prefetch, `on-request` scope refresh, sync orchestration, missing fill, memory warm-up. |
-| `manifest/parse.ts` | Strict manifest parser/serializer, `#meta` directives, pragma parsing, entry URL resolution. |
-| `manifest/store.ts` | Per-manifest buckets persisted in meta storage, status stamps, sub-manifest cache, container signatures, "downloaded" accounting. |
-| `manifest/registry.ts` | Hardcoded manifest specs + dynamic manifest registration from `manifest` pragma entries. |
-| `manifest/graveyard.ts` | Grace period for removed entries so old cached HTML can still load its referenced assets. |
-| `locked-assets.ts` | Serves sealed asset bytes under a per-page session after the page provides the key material. |
-| `messages.ts` | `postMessage` RPC handlers (`sw:*` messages), manual refresh, stats, preferences, CDN and allowlist queries. |
-| `magic.ts` | Debug command URLs under `/_sw/<cmd>` for recovery when page JS is broken. |
-| `maintenance.ts` | Cache clearing helpers used by messages and magic commands. |
-| `register.ts` | Page-side registration module (pure ESM): registers `sw.js`, sends language/visibility/network/prefs messages, exposes event subscriptions. |
-| `update.ts` | Page-side update notifications for content manifest diffs and waiting workers. |
+| File                    | Responsibility                                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sw.ts`                 | Worker entry, lifecycle (`install` / `activate` / `fetch` / `message`), navigation-triggered sync and CDN probing.                                                       |
+| `config.ts`             | All build-time constants, `Pragmas` / `ManifestSpec` types, manifest URL configuration, security and CDN config.                                                         |
+| `core.ts`               | Worker globals, URL normalization (`canonicalUrl`, `manifestPathOf`, ...), Cache Storage handles, meta KV helpers, TTL helpers, memory LRU, broadcast and perf counters. |
+| `net.ts`                | Dual-quota `PriorityScheduler` (realtime vs background), per-origin reachability tracking, coalesced `scheduledFetch`, timeout helpers.                                  |
+| `prefs.ts`              | Mutable SW-side copy of control-panel preferences, persisted in `/__prefs__.json` in the meta cache.                                                                     |
+| `serve.ts`              | Cache match/materialization, static route registration (`addRoutes`), header injection, `finalize`, cross-origin opaque image cache.                                     |
+| `handlers.ts`           | Same-origin handler, external manifest fetch handler, `manifestOnly` miss/404/error-page handling.                                                                       |
+| `routing.ts`            | Multi-language fallback resolution, URL normalization redirects, language-version hijack/serve.                                                                          |
+| `lang.ts`               | Current language state, language-change handling, error page prefetch/cache.                                                                                             |
+| `headers.ts`            | Parses `/_headers` (Netlify-style) and injects matching response headers.                                                                                                |
+| `security.ts`           | Configurable allowlist/denylist XSS/third-party injection guard and security log/stats.                                                                                  |
+| `third-party.ts`        | Full third-party resource blocking with per-destination placeholders, dynamic allowlist and blocked-host recording.                                                      |
+| `cdn.ts`                | Idle multi-CDN probing (integrity, CORS, latency/speed vs hosted origin) and transparent CDN proxying.                                                                   |
+| `manifest/index.ts`     | Manifest facade: lookups, batch downloads, group prefetch, `on-request` scope refresh, sync orchestration, missing fill, memory warm-up.                                 |
+| `manifest/parse.ts`     | Strict manifest parser/serializer, `#meta` directives, pragma parsing, entry URL resolution.                                                                             |
+| `manifest/store.ts`     | Per-manifest buckets persisted in meta storage, status stamps, sub-manifest cache, container signatures, "downloaded" accounting.                                        |
+| `manifest/registry.ts`  | Hardcoded manifest specs + dynamic manifest registration from `manifest` pragma entries.                                                                                 |
+| `manifest/graveyard.ts` | Grace period for removed entries so old cached HTML can still load its referenced assets.                                                                                |
+| `locked-assets.ts`      | Serves sealed asset bytes under a per-page session after the page provides the key material.                                                                             |
+| `messages.ts`           | `postMessage` RPC handlers (`sw:*` messages), manual refresh, stats, preferences, CDN and allowlist queries.                                                             |
+| `magic.ts`              | Debug command URLs under `/_sw/<cmd>` for recovery when page JS is broken.                                                                                               |
+| `maintenance.ts`        | Cache clearing helpers used by messages and magic commands.                                                                                                              |
+| `register.ts`           | Page-side registration module (pure ESM): registers `sw.js`, sends language/visibility/network/prefs messages, exposes event subscriptions.                              |
+| `update.ts`             | Page-side update notifications for content manifest diffs and waiting workers.                                                                                           |
 
 ---
 
@@ -139,18 +139,18 @@ Each non-comment line has the form:
 
 Implemented pragmas after the hash, comma-separated:
 
-| Pragma | Meaning |
-| --- | --- |
-| `nocache` | Never store in Cache Storage; always go to network. |
-| `noprefetch` | Register in manifest but never prefetch/warm; cache on demand. |
-| `permanent` | Immutable content; never invalidated by background checks. |
-| `ttl=<seconds>` | Stale-while-revalidate interval for independently revalidated entries (hashless/external or explicit). |
-| `status=<code>` | Force a response status code (e.g. `status=404` for static error pages). |
-| `group=<name>` | For `noprefetch` entries: prefetch group members in background after one member is requested. |
-| `grouptrigger` / `group-trigger` | Only flagged members trigger group prefetch when any member in the group is flagged. |
-| `manifest[=<scope>]` | This entry points to another manifest; register it dynamically with optional scope (default `/`). |
-| `meta-mode=<host\|url>` (aliases `mode`, `root-mode`, `manifest-mode`, values `1`/`2` allowed) | Meta resolution mode passed to a child manifest. |
-| `meta-base=<url>` (aliases `base`, `root`, `manifest-base`) | Meta base URL passed to a child manifest. |
+| Pragma                                                                                         | Meaning                                                                                                |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `nocache`                                                                                      | Never store in Cache Storage; always go to network.                                                    |
+| `noprefetch`                                                                                   | Register in manifest but never prefetch/warm; cache on demand.                                         |
+| `permanent`                                                                                    | Immutable content; never invalidated by background checks.                                             |
+| `ttl=<seconds>`                                                                                | Stale-while-revalidate interval for independently revalidated entries (hashless/external or explicit). |
+| `status=<code>`                                                                                | Force a response status code (e.g. `status=404` for static error pages).                               |
+| `group=<name>`                                                                                 | For `noprefetch` entries: prefetch group members in background after one member is requested.          |
+| `grouptrigger` / `group-trigger`                                                               | Only flagged members trigger group prefetch when any member in the group is flagged.                   |
+| `manifest[=<scope>]`                                                                           | This entry points to another manifest; register it dynamically with optional scope (default `/`).      |
+| `meta-mode=<host\|url>` (aliases `mode`, `root-mode`, `manifest-mode`, values `1`/`2` allowed) | Meta resolution mode passed to a child manifest.                                                       |
+| `meta-base=<url>` (aliases `base`, `root`, `manifest-base`)                                    | Meta base URL passed to a child manifest.                                                              |
 
 Unknown pragmas are ignored for forward compatibility.
 
@@ -260,12 +260,22 @@ When the control panel preference `blockThirdParty` is enabled (and
   - `empty` (fetch/XHR) / `manifest` → JSON `{"blocked":true,...}`;
   - `track` → minimal WebVTT note;
   - other destinations (font/audio/video/...) → `204 No Content`.
-- Each blocked request records its hostname (count + lastSeen) in the meta cache
-  under `/__third_party_hosts__.json` (max 100 hosts). The control panel reads
-  this list through `sw:third-party-hosts`; recorded hosts appear in the
-  allowlist UI but stay **disabled by default**. Users can toggle entries on/off
-  and add manual hosts/wildcards/origins (`thirdPartyAllow` /
-  `thirdPartyCustom` in preferences).
+- Allowlist entries may be a host (`example.com`), wildcard
+  (`*.example.com`), origin (`https://origin`) or a full URL
+  (`https://origin/path?query`, matched exactly on origin + pathname + query;
+  the hash is ignored). The same matcher is used for `THIRD_PARTY_BLOCK_ALLOW`
+  and the runtime allowlist.
+- Each blocked request records its full URL (count / firstSeen / lastSeen) in
+  the meta cache under `/__third_party_hosts__.json` (max 100 hosts, 50 URLs
+  per host). Counts are aggregated from retained URL records. Records not hit
+  for `BLOCKED_RETENTION_MS` (7 days) are dropped on load and during periodic
+  pruning, so counts are no longer purely monotonic. Persistence is debounced
+  (800 ms) to batch bursts of blocked subresources. The control panel reads
+  hosts through `sw:third-party-hosts` and lazy-loads URL detail lists through
+  `sw:third-party-urls`; recorded hosts appear in the allowlist UI but stay
+  **disabled by default**. Users can toggle entries on/off and add manual
+  hosts/wildcards/origins/full URLs (`thirdPartyAllow` / `thirdPartyCustom` in
+  preferences).
 - Security events are recorded in the security log and broadcast as
   `sw:security`.
 
@@ -356,8 +366,8 @@ Message types handled in `messages.ts` include: `sw:sync`, `sw:visibility`,
 `sw:lang`, `sw:net`, `sw:refresh`, `sw:precache`, `sw:fill-missing`,
 `sw:prefetch-error-pages`, `sw:headers-reload`, `sw:warm`, `sw:perf`,
 `sw:security`, `sw:security-set`, `sw:routing-set`, `sw:net-reset`,
-`sw:prefs-get`, `sw:prefs-set`, `sw:third-party-hosts`, `sw:cdn`,
-`sw:cdn-probe`, `sw:status`, `sw:clear`, `sw:magic`, `sw:skip-waiting`.
+`sw:prefs-get`, `sw:prefs-set`, `sw:third-party-hosts`, `sw:third-party-urls`,
+`sw:cdn`, `sw:cdn-probe`, `sw:status`, `sw:clear`, `sw:magic`, `sw:skip-waiting`.
 
 ---
 
