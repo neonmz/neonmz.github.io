@@ -14,6 +14,11 @@
  * 版本表来自构建期产出的 /lang-index.json（见 utils/post-i18n.ts）。
  * ========================================================================== */
 
+import {
+	type LangIndexShard,
+	langIndexKey,
+	langIndexShardOf,
+} from "@utils/lang-index";
 import { url } from "@utils/url-utils";
 import { siteConfig } from "@/config";
 import {
@@ -26,8 +31,8 @@ import { pickLanguage, sameLang } from "./lang-core";
 
 /* ------------------------------ 类型 ------------------------------ */
 
-interface LangIndexPayload {
-	version: number;
+interface LangIndexV2 {
+	version: 2;
 	defaultLang: string;
 	fallback: string[];
 	logical: string[];
@@ -35,9 +40,21 @@ interface LangIndexPayload {
 	pages: Record<string, number>;
 }
 
-interface LoadedLangIndex extends LangIndexPayload {
-	/** 去掉尾斜杠后的逻辑路径，用于 O(1) 判断是否参与劫持 */
-	logicalSet: Set<string>;
+interface LoadedLangIndex {
+	version: 2 | 3;
+	defaultLang: string;
+	fallback: string[];
+	/** v2 旧版整体索引（兼容旧部署）；v3 为 null */
+	legacy: LangIndexV2 | null;
+	legacyLogicalSet: Set<string>;
+	/** v3 分片地址（如 /lang-index/0.json） */
+	shards: string[];
+	shardCache: Map<number, Promise<LangIndexShard | null>>;
+}
+
+interface LangIndexLookup {
+	versions: Record<string, string> | null;
+	logical: boolean;
 }
 
 interface SwupPageLike {
@@ -95,28 +112,98 @@ type PageLoadHandler = (
 
 let indexPromise: Promise<LoadedLangIndex | null> | null = null;
 
+function parseLangIndexPayload(payload: unknown): LoadedLangIndex | null {
+	if (!payload || typeof payload !== "object") return null;
+	const raw = payload as Record<string, unknown>;
+	const defaultLang =
+		typeof raw.defaultLang === "string" ? raw.defaultLang : "";
+	const fallback = Array.isArray(raw.fallback)
+		? raw.fallback.filter((item): item is string => typeof item === "string")
+		: [];
+
+	if (raw.version === 2) {
+		if (
+			!Array.isArray(raw.logical) ||
+			!Array.isArray(raw.groups) ||
+			!raw.pages ||
+			typeof raw.pages !== "object"
+		) {
+			return null;
+		}
+		const legacy = raw as unknown as LangIndexV2;
+		return {
+			version: 2,
+			defaultLang,
+			fallback,
+			legacy,
+			legacyLogicalSet: new Set(legacy.logical.map(langIndexKey)),
+			shards: [],
+			shardCache: new Map(),
+		};
+	}
+
+	if (raw.version === 3) {
+		if (!Array.isArray(raw.shards)) return null;
+		const shards = raw.shards.filter(
+			(item): item is string => typeof item === "string",
+		);
+		return {
+			version: 3,
+			defaultLang,
+			fallback,
+			legacy: null,
+			legacyLogicalSet: new Set(),
+			shards,
+			shardCache: new Map(),
+		};
+	}
+	return null;
+}
+
 function loadLangIndex(): Promise<LoadedLangIndex | null> {
 	indexPromise ??= fetch(url("/lang-index.json"), {
 		headers: { accept: "application/json" },
 	})
 		.then(async (response) => {
 			if (!response.ok) return null;
-			const payload = (await response.json()) as Partial<LangIndexPayload>;
-			if (payload?.version !== 2) return null;
+			return parseLangIndexPayload(await response.json());
+		})
+		.catch(() => null);
+	return indexPromise;
+}
+
+function loadLangShard(
+	index: LoadedLangIndex,
+	shardIndex: number,
+): Promise<LangIndexShard | null> {
+	const shardPath = index.shards[shardIndex];
+	if (!shardPath) return Promise.resolve(null);
+	const existing = index.shardCache.get(shardIndex);
+	if (existing) return existing;
+	const src = /^https?:\/\//i.test(shardPath) ? shardPath : url(shardPath);
+	const job = fetch(src, { headers: { accept: "application/json" } })
+		.then(async (response) => {
+			if (!response.ok) return null;
+			const data = (await response.json()) as Partial<LangIndexShard>;
 			if (
-				!Array.isArray(payload.logical) ||
-				!Array.isArray(payload.groups) ||
-				!payload.pages
+				!Array.isArray(data.logical) ||
+				!Array.isArray(data.groups) ||
+				!data.pages ||
+				typeof data.pages !== "object"
 			) {
 				return null;
 			}
 			return {
-				...payload,
-				logicalSet: new Set(payload.logical.map(trimSlash)),
-			} as LoadedLangIndex;
+				logical: data.logical.filter(
+					(item): item is string => typeof item === "string",
+				),
+				groups: data.groups as Record<string, string>[],
+				pages: data.pages as Record<string, number>,
+			};
 		})
 		.catch(() => null);
-	return indexPromise;
+	index.shardCache.set(shardIndex, job);
+	return job;
 }
 
 function splitPath(value: string): { pathname: string; search: string } {
@@ -148,17 +235,62 @@ function stripLangParam(search: string): string {
 	return rest ? `?${rest}` : "";
 }
 
-function lookupVersions(
-	index: LangIndexPayload,
+function lookupLegacyVersions(
+	index: LangIndexV2,
 	pathname: string,
 ): Record<string, string> | null {
 	const direct =
 		index.pages[pathname] ?? index.pages[`${trimSlash(pathname)}/`];
 	if (direct !== undefined) return index.groups[direct] ?? null;
-
 	const target = trimSlash(pathname);
 	for (const [key, id] of Object.entries(index.pages)) {
 		if (trimSlash(key) === target) return index.groups[id] ?? null;
+	}
+	return null;
+}
+
+/**
+ * 在索引里查找路径所属翻译组：
+ *   - v2：整张表同步查；
+ *   - v3：按路径哈希定位分片按需加载；未命中时兜底扫描其它分片。
+ * logical 表示该路径是否是「逻辑路径」（参与语言劫持）。
+ */
+async function lookupLangIndex(
+	index: LoadedLangIndex,
+	pathname: string,
+): Promise<LangIndexLookup | null> {
+	if (index.version === 2 && index.legacy) {
+		const versions = lookupLegacyVersions(index.legacy, pathname);
+		return {
+			versions,
+			logical: index.legacyLogicalSet.has(trimSlash(pathname)),
+		};
+	}
+	if (!index.shards.length) return null;
+	const key = langIndexKey(pathname);
+	const count = index.shards.length;
+	const checkShard = async (
+		shardIndex: number,
+	): Promise<LangIndexLookup | "miss" | null> => {
+		const shard = await loadLangShard(index, shardIndex);
+		if (!shard) return null;
+		const local = shard.pages[key];
+		if (local === undefined) return "miss";
+		const versions = shard.groups[local] ?? null;
+		if (!versions) return "miss";
+		return {
+			versions,
+			logical: shard.logical.some((item) => langIndexKey(item) === key),
+		};
+	};
+	const preferred = langIndexShardOf(key, count);
+	const first = await checkShard(preferred);
+	if (first && first !== "miss") return first;
+	// 兜底：路径写法差异 / 旧缓存分片布局导致哈希不命中时顺序扫描
+	for (let i = 0; i < count; i++) {
+		if (i === preferred) continue;
+		const hit = await checkShard(i);
+		if (hit && hit !== "miss") return hit;
 	}
 	return null;
 }
@@ -189,10 +321,10 @@ export async function resolveLanguageVersion(
 	if (!index) return null;
 
 	const { pathname: bare, search } = splitPath(pathname);
-	const logical = index.logicalSet.has(trimSlash(bare));
+	const lookup = await lookupLangIndex(index, bare);
+	if (!lookup) return null;
+	const { versions, logical } = lookup;
 	if (onlyLogical && !logical) return null;
-
-	const versions = lookupVersions(index, bare);
 	if (!versions) return null;
 
 	// ?lang=xx 优先级高于当前全局 UI 语言：强制显示指定版本

@@ -32,6 +32,16 @@ import {
 	sortLangVersions as sortLangVersionsBase,
 	splitEntryId,
 } from "./entry-i18n";
+import {
+	LANG_INDEX_SHARD_TARGET,
+	LANG_INDEX_VERSION,
+	type LangIndexBuild,
+	type LangIndexMain,
+	type LangIndexShard,
+	langIndexKey,
+	langIndexShardCount,
+	langIndexShardOf,
+} from "./lang-index";
 import { getPostUrlBySlug, url } from "./url-utils";
 
 export type PostEntry = CollectionEntry<"posts">;
@@ -231,4 +241,66 @@ export async function buildLangIndex(): Promise<LangIndex> {
 		groups,
 		pages,
 	};
+}
+
+/**
+ * 把完整 lang-index 切分为 v3 分片产物：
+ *   - main 只保存元信息与分片路径列表；
+ *   - 每个分片只含该分片路径命中的 logical / pages，以及对应的完整翻译组表
+ *     （同一翻译组被多个分片引用时各分片持有自己的 groups 副本与局部下标）。
+ * 客户端按 langIndexShardOf(path, shards.length) 定位单个分片。
+ */
+export async function buildLangIndexShards(): Promise<LangIndexBuild> {
+	const full = await buildLangIndex();
+	const normalizedPages = new Map<string, number>();
+	for (const [path, groupIndex] of Object.entries(full.pages)) {
+		const key = langIndexKey(path);
+		if (!normalizedPages.has(key)) normalizedPages.set(key, groupIndex);
+	}
+	const logicalKeys = new Set(full.logical.map(langIndexKey));
+	const shardCount = langIndexShardCount(normalizedPages.size);
+	const logicalSets: Set<string>[] = Array.from(
+		{ length: shardCount },
+		() => new Set<string>(),
+	);
+	const groupsByShard: Record<string, string>[][] = Array.from(
+		{ length: shardCount },
+		() => [],
+	);
+	const groupIndexMaps: Map<number, number>[] = Array.from(
+		{ length: shardCount },
+		() => new Map<number, number>(),
+	);
+	const pagesByShard: Record<string, number>[] = Array.from(
+		{ length: shardCount },
+		() => ({}),
+	);
+	for (const [key, globalGroup] of normalizedPages) {
+		const shardIndex = langIndexShardOf(key, shardCount);
+		const localMap = groupIndexMaps[shardIndex];
+		let localGroup = localMap.get(globalGroup);
+		if (localGroup === undefined) {
+			localGroup = groupsByShard[shardIndex].length;
+			groupsByShard[shardIndex].push(full.groups[globalGroup] ?? {});
+			localMap.set(globalGroup, localGroup);
+		}
+		pagesByShard[shardIndex][key] = localGroup;
+		if (logicalKeys.has(key)) logicalSets[shardIndex].add(key);
+	}
+	const shards: LangIndexShard[] = Array.from(
+		{ length: shardCount },
+		(_, index) => ({
+			logical: Array.from(logicalSets[index]),
+			groups: groupsByShard[index],
+			pages: pagesByShard[index],
+		}),
+	);
+	const main: LangIndexMain = {
+		version: LANG_INDEX_VERSION,
+		defaultLang: full.defaultLang,
+		fallback: full.fallback,
+		shardSize: LANG_INDEX_SHARD_TARGET,
+		shards: shards.map((_, index) => `/lang-index/${index}.json`),
+	};
+	return { main, shards };
 }
