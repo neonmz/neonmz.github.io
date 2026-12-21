@@ -1,7 +1,6 @@
 import { type CollectionEntry, getCollection } from "astro:content";
 import { createHash } from "node:crypto";
-import { isLockedDeclared, resolveLockedEntries } from "@utils/lock-meta";
-import { isLockedAlgorithm } from "@utils/locked-urls";
+import { resolveLockedEntries } from "@utils/lock-meta";
 
 export type LockedPostEntry = CollectionEntry<"posts">;
 export type LockedChangelogEntry = CollectionEntry<"changelog">;
