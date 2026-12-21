@@ -100,9 +100,11 @@ function resolveEntryUrl(
 		baseUrl = new URL(manifestUrl);
 	}
 	if (meta.mode === "url") {
-		// 相对 base 所在目录拼接；/ 开头也不重置到 host 根
+		// 自定义 base 视为目录前缀；缺省则取清单自身 URL 所在目录
 		const dir = new URL(baseUrl.href);
-		if (!dir.pathname.endsWith("/")) {
+		if (meta.base) {
+			if (!dir.pathname.endsWith("/")) dir.pathname += "/";
+		} else if (!dir.pathname.endsWith("/")) {
 			const cut = dir.pathname.lastIndexOf("/");
 			dir.pathname = cut >= 0 ? dir.pathname.slice(0, cut + 1) : "/";
 		}
