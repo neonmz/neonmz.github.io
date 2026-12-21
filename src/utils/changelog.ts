@@ -22,8 +22,8 @@
  * ========================================================================== */
 
 import { type CollectionEntry, getCollection } from "astro:content";
-import { siteConfig } from "@/config";
 import { isLockedDeclared } from "@utils/lock-meta";
+import { siteConfig } from "@/config";
 import {
 	buildEntryLangGroups,
 	collectEntryLanguages,

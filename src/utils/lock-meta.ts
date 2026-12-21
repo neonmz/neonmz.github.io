@@ -75,11 +75,12 @@ export interface ResolvedLockState {
 }
 
 /** 单条数据是否声明为加密条目（不做分组 / 继承解析） */
-export function isLockedDeclared(data: LockDataLike | null | undefined): boolean {
+export function isLockedDeclared(
+	data: LockDataLike | null | undefined,
+): boolean {
 	if (!data) return false;
 	const meta = readPasswordMeta(data.passwordMeta);
-	const password =
-		typeof data.password === "string" ? data.password : "";
+	const password = typeof data.password === "string" ? data.password : "";
 	if (password && meta) {
 		throw new Error(
 			"[lock-meta] 不能同时设置 password 与 passwordMeta；请二选一",
@@ -152,9 +153,7 @@ export function resolveLockedEntries(
 			return { entry, meta, password, algorithm, kind };
 		});
 		const candidates = parsed.filter(
-			(
-				item,
-			): item is (typeof parsed)[number] & { kind: LockKind } =>
+			(item): item is (typeof parsed)[number] & { kind: LockKind } =>
 				item.kind !== null,
 		);
 		if (!candidates.length) continue;
@@ -168,9 +167,7 @@ export function resolveLockedEntries(
 			}
 			const passwords = new Set(
 				anchors.map((item) =>
-					item.kind === "random"
-						? RANDOM_PASSWORD_SENTINEL
-						: item.password,
+					item.kind === "random" ? RANDOM_PASSWORD_SENTINEL : item.password,
 				),
 			);
 			if (passwords.size > 1) {
@@ -181,16 +178,13 @@ export function resolveLockedEntries(
 		}
 		const anchor = anchors[0] ?? null;
 		for (const item of candidates) {
-			const algorithm =
-				item.algorithm || anchor?.algorithm || "aes-256-gcm";
+			const algorithm = item.algorithm || anchor?.algorithm || "aes-256-gcm";
 			if (item.kind === "inherit" && anchor) {
 				const anchorRandom = anchor.kind === "random";
 				out.set(item.entry.id, {
 					kind: "inherit",
 					algorithm,
-					password: anchorRandom
-						? RANDOM_PASSWORD_SENTINEL
-						: anchor.password,
+					password: anchorRandom ? RANDOM_PASSWORD_SENTINEL : anchor.password,
 					declaredMeta: "inherit",
 					groupKey,
 					anchorId: anchor.entry.id,
@@ -220,11 +214,16 @@ export function resolveLockedEntries(
 }
 
 /** 生成构建期随机密码（仅用于 random 条目/资源） */
-export function generateRandomPassword(randomBytes: (size: number) => Uint8Array): string {
+export function generateRandomPassword(
+	randomBytes: (size: number) => Uint8Array,
+): string {
 	const bytes = randomBytes(32);
 	let binary = "";
 	for (let i = 0; i < bytes.length; i++)
 		binary += String.fromCharCode(bytes[i] as number);
-	const b64 = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+	const b64 = btoa(binary)
+		.replace(/\+/g, "-")
+		.replace(/\//g, "_")
+		.replace(/=+$/g, "");
 	return `rnd_${b64}`;
 }
