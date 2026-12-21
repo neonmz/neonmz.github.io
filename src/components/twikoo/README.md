@@ -13,7 +13,7 @@ changes.
 
 ```
 src/components/twikoo/
-├── TwikooApp.svelte        # root: comment tree + footer
+├── TwikooApp.svelte        # root: comment tree wrapper
 ├── TkComments.svelte       # lazy mount, config/list fetching, sort, search, error state
 ├── TkComment.svelte        # recursive comment item (replies, like/dislike, admin actions, lightbox)
 ├── TkSubmit.svelte         # editor, preview, OwO picker, image upload, CAPTCHA, draft
