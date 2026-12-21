@@ -23,6 +23,7 @@
 
 import { type CollectionEntry, getCollection } from "astro:content";
 import { siteConfig } from "@/config";
+import { isLockedDeclared } from "@utils/lock-meta";
 import {
 	buildEntryLangGroups,
 	collectEntryLanguages,
@@ -67,7 +68,7 @@ function pad2(value: number): string {
 export function isPublicChangelog({
 	data,
 }: Pick<ChangelogEntry, "data">): boolean {
-	const unlocked = !data.algorithm || data.algorithm.toLowerCase() === "none";
+	const unlocked = !isLockedDeclared(data);
 	return (import.meta.env.PROD ? data.draft !== true : true) && unlocked;
 }
 

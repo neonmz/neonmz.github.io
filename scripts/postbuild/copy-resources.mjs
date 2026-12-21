@@ -25,6 +25,7 @@ import {
 	contentRootOf,
 	contentSectionOfFile,
 } from "../../src/utils/content-sections.ts";
+import { readPasswordMeta } from "../../src/utils/lock-meta.ts";
 import {
 	RESOURCE_MANIFEST_VERSION,
 	resolveResourceFile,
@@ -88,8 +89,19 @@ for (const file of markdownFiles(CONTENT_ROOT)) {
 		const src = readAttribute(match[1], "src");
 		if (!src || EXTERNAL_URL.test(src) || src.startsWith("/")) continue;
 		const password = readAttribute(match[1], "password");
+		const rawMeta =
+			readAttribute(match[1], "password-meta") ??
+			readAttribute(match[1], "passwordMeta");
+		const passwordMeta = rawMeta ? readPasswordMeta(rawMeta) : null;
+		if (password && passwordMeta) {
+			throw new Error(
+				`[copy-resources] 资源不能同时设置 password 与 password-meta：${file}`,
+			);
+		}
 		// Independently encrypted resources are sealed by encrypt-locked.mjs
 		// and must never be copied into the public /_astro/ directory.
+		if (passwordMeta === "random") continue;
+		if (passwordMeta === "inherit" && !postPassword) continue;
 		if (password && (!postPassword || password !== postPassword)) continue;
 		const section = contentSectionOfFile(file, ROOT);
 		const contentRoot = contentRootOf(section?.name ?? "posts", ROOT);

@@ -16,6 +16,7 @@
 // payload keeps metadata only; raw ciphertext (with GCM tag) is written next to
 // it as `<name>.bin` (same folder, never base64-encoded).
 
+import { randomBytes } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
@@ -31,6 +32,7 @@ import {
 	contentRootOf,
 	contentSectionOfFile,
 } from "../../src/utils/content-sections.ts";
+import { readPasswordMeta } from "../../src/utils/lock-meta.ts";
 import {
 	isLockedInlineType,
 	LOCKED_DIRECTORY,
@@ -42,10 +44,7 @@ import {
 	resourceLockId,
 	resourceTypeLabel,
 } from "../../src/utils/resource-assets.ts";
-import {
-	discoverLockedPosts,
-	readLockedManifest,
-} from "../locked-manifest.mjs";
+import { readLockedManifest } from "../locked-manifest.mjs";
 import { prepareLockedAssets, sealAsset } from "./locked-assets.mjs";
 
 const DIST = resolve(process.argv[2] || "dist");
@@ -159,9 +158,9 @@ function* markdownFiles(dir) {
 }
 
 const lockedPosts = new Map(
-	discoverLockedPosts().map((post) => [
-		resolve(contentRootOf(post.section, ROOT), post.file),
-		post.password,
+	readLockedManifest().map((entry) => [
+		resolve(contentRootOf(entry.section ?? "posts", ROOT), entry.file),
+		entry.password,
 	]),
 );
 
@@ -186,7 +185,36 @@ async function sealIndependentResources() {
 			const occurrence = occurrences.get(src) ?? 0;
 			occurrences.set(src, occurrence + 1);
 
-			const password = readAttribute(attributes, "password");
+			let password = readAttribute(attributes, "password");
+			const rawMeta =
+				readAttribute(attributes, "password-meta") ??
+				readAttribute(attributes, "passwordMeta");
+			let passwordMeta = null;
+			if (rawMeta) {
+				try {
+					passwordMeta = readPasswordMeta(rawMeta);
+				} catch (error) {
+					throw new Error(`[encrypt-locked] ${error.message}（${postFile}）`);
+				}
+			}
+			if (password && passwordMeta) {
+				throw new Error(
+					`[encrypt-locked] 资源不能同时设置 password 与 password-meta（${postFile}）`,
+				);
+			}
+			if (passwordMeta === "inherit") {
+				if (!postPassword) {
+					throw new Error(
+						`[encrypt-locked] 公开文章的资源不能使用 password-meta="inherit"（${postFile}）`,
+					);
+				}
+				// 跟随文章密码封存，不生成独立加密载荷
+				continue;
+			}
+			if (passwordMeta === "random") {
+				// 构建时生成随机密码且不对外公开：资源在此次构建后密码学锁死
+				password = `rnd_${randomBytes(32).toString("base64url")}`;
+			}
 			const independent =
 				!!password && (!postPassword || password !== postPassword);
 			if (!independent) continue;

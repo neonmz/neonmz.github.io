@@ -38,6 +38,7 @@
  * resource-unlock.ts reveals with the session URL after unlocking;
  * `preview="false"` opts out entirely.
  */
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
 import { h } from "hastscript";
 // biome-ignore lint/suspicious/noShadowRestrictedNames: <toString from mdast-util-to-string>
@@ -48,9 +49,15 @@ import I18nKey from "../i18n/i18nKey.ts";
 import { getTranslation } from "../i18n/translation.ts";
 import {
 	CONTENT_PUBLIC_VIEW_REL,
+	CONTENT_VIEW_REL,
 	contentRootOf,
 	contentSectionOfFile,
 } from "../utils/content-sections.ts";
+import {
+	isLockedDeclared,
+	RANDOM_PASSWORD_SENTINEL,
+	readPasswordMeta,
+} from "../utils/lock-meta.ts";
 import {
 	isLockedInlineType,
 	lockedMimeType,
@@ -90,18 +97,118 @@ const ICONS = {
 		"M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763l56 57q-44 44-68.5 102.5T160-480q0 133 93.5 226.5T480-160q133 0 226.5-93.5T800-480q0-65-24.5-123.5T707-706l57-57q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z",
 };
 
-/** Mirrors `discoverLockedPosts()`: an algorithm plus a password means encrypted. */
+/** Mirrors `discoverLockedPosts()`: real password / random / inherit meta all count. */
 function isLockedPost(frontmatter) {
-	const algorithm =
-		typeof frontmatter?.algorithm === "string"
-			? frontmatter.algorithm.trim().toLowerCase()
-			: "";
-	return (
-		algorithm.length > 0 &&
-		algorithm !== "none" &&
-		typeof frontmatter?.password === "string" &&
-		frontmatter.password.length > 0
-	);
+	try {
+		return isLockedDeclared(frontmatter);
+	} catch (error) {
+		throw new Error(`[remark-resource] ${error.message}`);
+	}
+}
+
+function frontmatterPasswordMeta(frontmatter) {
+	const raw =
+		frontmatter?.passwordMeta ??
+		frontmatter?.["password-meta"] ??
+		frontmatter?.password_meta;
+	try {
+		return readPasswordMeta(raw);
+	} catch (error) {
+		throw new Error(`[remark-resource] ${error.message}`);
+	}
+}
+
+/** 从构建清单读取锚点/随机条目的最终生效密码 */
+function manifestEffectivePassword(filePath) {
+	try {
+		const manifestPath = resolve(
+			process.cwd(),
+			".build-cache/locked-manifest.json",
+		);
+		if (!existsSync(manifestPath)) return null;
+		const entries = JSON.parse(readFileSync(manifestPath, "utf8"));
+		if (!Array.isArray(entries)) return null;
+		const rel = rootRelative(resolve(filePath));
+		for (const entry of entries) {
+			if (!entry || typeof entry.file !== "string") continue;
+			const prefix = `${CONTENT_VIEW_REL}/${entry.section || "posts"}/`;
+			if (rel.startsWith(prefix) && rel.slice(prefix.length) === entry.file)
+				return typeof entry.password === "string" ? entry.password : null;
+		}
+	} catch {
+		/* dev / 清理缓存时回退到同目录锚点扫描 */
+	}
+	return null;
+}
+
+function parseSiblingFrontmatter(text) {
+	const match = /^---\s*\r?\n([\s\S]*?)\r?\n---/m.exec(text);
+	if (!match) return null;
+	const data = { algorithm: "none", password: "", passwordMeta: "" };
+	for (const line of match[1].split(/\r?\n/)) {
+		const a = /^algorithm:\s*(.*)$/.exec(line);
+		if (a) data.algorithm = a[1].trim();
+		const p = /^password:\s*(.*)$/.exec(line);
+		if (p) data.password = p[1].trim();
+		const m = /^(?:passwordMeta|password-meta):\s*(.*)$/i.exec(line);
+		if (m) data.passwordMeta = m[1].trim();
+	}
+	return data;
+}
+
+/** dev 兜底：同目录兄弟 Markdown 中寻找同组锚点（真实密码或 random） */
+function siblingAnchorPassword(file) {
+	const dir = markdownDirectory(file);
+	if (!dir) return null;
+	try {
+		for (const name of readdirSync(dir)) {
+			if (!/\.mdx?$/i.test(name)) continue;
+			const sibling = resolve(dir, name);
+			if (sibling === resolve(file.path ?? "")) continue;
+			const data = parseSiblingFrontmatter(readFileSync(sibling, "utf8"));
+			if (!data) continue;
+			const meta = frontmatterPasswordMeta(data);
+			if (meta === "inherit") continue;
+			if (meta === "random") return RANDOM_PASSWORD_SENTINEL;
+			const algorithm = String(data.algorithm || "")
+				.trim()
+				.toLowerCase();
+			if (
+				algorithm.length > 0 &&
+				algorithm !== "none" &&
+				typeof data.password === "string" &&
+				data.password.length > 0
+			)
+				return data.password;
+		}
+	} catch {
+		/* 忽略 */
+	}
+	return null;
+}
+
+function resolvePostPassword(frontmatter, file, locked) {
+	if (!locked) return "";
+	const meta = frontmatterPasswordMeta(frontmatter);
+	const explicit =
+		typeof frontmatter?.password === "string" ? frontmatter.password : "";
+	if (explicit && meta) {
+		throw new Error(
+			"[remark-resource] 不能同时设置 password 与 passwordMeta；请二选一",
+		);
+	}
+	if (meta === "random") return RANDOM_PASSWORD_SENTINEL;
+	if (meta === "inherit") {
+		const path = file?.path ?? file?.history?.at(-1) ?? "";
+		const fromManifest = path ? manifestEffectivePassword(path) : null;
+		if (fromManifest) return fromManifest;
+		const fallback = siblingAnchorPassword(file);
+		if (fallback) return fallback;
+		throw new Error(
+			`[remark-resource] passwordMeta: inherit 找不到同组锚点密码（${path}）`,
+		);
+	}
+	return explicit;
 }
 
 function readAttribute(value) {
@@ -565,8 +672,7 @@ export function remarkResource(options = {}) {
 	return (tree, file) => {
 		const frontmatter = file?.data?.astro?.frontmatter ?? {};
 		const locked = isLockedPost(frontmatter);
-		const postPassword =
-			typeof frontmatter.password === "string" ? frontmatter.password : "";
+		const postPassword = resolvePostPassword(frontmatter, file, locked);
 		const dev = options.dev ?? process.env.NODE_ENV !== "production";
 		const lang =
 			typeof frontmatter.lang === "string" && frontmatter.lang.length > 0
@@ -629,9 +735,39 @@ export function remarkResource(options = {}) {
 
 			// A resource password different from the article password (or any
 			// password on a public post) seals the file with its own envelope.
+			// password-meta="random" always seals with a build-time random
+			// password; password-meta="inherit" follows an encrypted article.
 			const resourcePassword = readAttribute(attributes.password);
-			const independent =
-				!!resourcePassword && (!locked || resourcePassword !== postPassword);
+			const rawResourceMeta =
+				readAttribute(attributes["password-meta"]) ??
+				readAttribute(attributes.passwordMeta) ??
+				readAttribute(attributes.password_meta);
+			let resourceMeta = null;
+			if (rawResourceMeta) {
+				try {
+					resourceMeta = readPasswordMeta(rawResourceMeta);
+				} catch (error) {
+					throw new Error(`[remark-resource] ${error.message}`);
+				}
+			}
+			if (resourcePassword && resourceMeta) {
+				throw new Error(
+					"[remark-resource] 资源不能同时设置 password 与 password-meta；请二选一",
+				);
+			}
+			let independent = false;
+			if (resourceMeta === "inherit") {
+				if (!locked) {
+					throw new Error(
+						'[remark-resource] 公开文章的资源不能使用 password-meta="inherit"',
+					);
+				}
+			} else if (resourceMeta === "random") {
+				independent = true;
+			} else {
+				independent =
+					!!resourcePassword && (!locked || resourcePassword !== postPassword);
+			}
 
 			let card;
 			if (independent) {

@@ -25,6 +25,8 @@ type PostData = {
 	algorithm: string;
 	/** Plaintext only in the private repo; never rendered into the public site. */
 	password?: string;
+	/** Magic meta password mode: "random" (build-time random) or "inherit" (multi-language bundle) */
+	passwordMeta?: string;
 	/* For internal use */
 	prevTitle: string;
 	prevSlug: string;
@@ -66,6 +68,7 @@ const postsSchema = z.object({
 	translationKey: z.string().optional(),
 	algorithm: z.string().optional().default("none"),
 	password: z.string().optional(),
+	passwordMeta: z.string().optional(),
 
 	/* For internal use */
 	prevTitle: z.string().default(""),
@@ -128,6 +131,8 @@ type ChangelogData = {
 	algorithm: string;
 	/** Plaintext only in the private repo; never rendered into the public site. */
 	password?: string;
+	/** Magic meta password mode: "random" or "inherit" */
+	passwordMeta?: string;
 	/**
 	 * 语言代码；也可通过文件名（路径末段为语言代码）指定，如 2026-12-18/zh_CN.md。
 	 * 多语言条目只用 <lang>.md 命名（逻辑页自动合成）；不要用 index.md 兼任语言版本。
@@ -170,6 +175,7 @@ const changelogSchema = z.object({
 	draft: z.boolean().optional().default(false),
 	algorithm: z.string().optional().default("none"),
 	password: z.string().optional(),
+	passwordMeta: z.string().optional(),
 	lang: z.string().optional().default(""),
 	translationKey: z.string().optional(),
 	languages: z.array(z.string()).default([]),

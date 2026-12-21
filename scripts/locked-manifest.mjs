@@ -8,7 +8,7 @@
 // roots are the materialized view (.build-cache/content), built by
 // scripts/content-sources.mjs.
 
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
@@ -22,6 +22,10 @@ import {
 	CONTENT_SECTIONS,
 	contentRootOf,
 } from "../src/utils/content-sections.ts";
+import {
+	RANDOM_PASSWORD_SENTINEL,
+	resolveLockedEntries,
+} from "../src/utils/lock-meta.ts";
 
 const MANIFEST_FILE = resolve(
 	process.cwd(),
@@ -103,13 +107,16 @@ function slugSegment(segment) {
 
 /**
  * Minimal frontmatter scan used by prebuild and astro.config (sitemap filter).
- * Full validation still happens through the Astro content collection schema.
- * @returns {{section: string, slug: string, urlSlug: string, algorithm: string, password: string, draft: boolean, file: string}[]}
+ * Resolves real passwords, `passwordMeta: random` (build-time random password)
+ * and `passwordMeta: inherit` (multi-language bundle inherits its group anchor).
+ * @returns {{section: string, slug: string, urlSlug: string, algorithm: string, password: string, file: string}[]}
  */
 export function discoverLockedPosts() {
-	const posts = [];
+	const locked = [];
 	for (const section of CONTENT_SECTIONS) {
 		const root = contentRootOf(section.name);
+		const candidates = [];
+
 		for (const file of walk(root)) {
 			const text = readFileSync(file, "utf8");
 			const match = /^---\s*\r?\n([\s\S]*?)\r?\n---/m.exec(text);
@@ -117,16 +124,25 @@ export function discoverLockedPosts() {
 
 			let algorithm = "none";
 			let password = "";
+			let passwordMeta = "";
+			let translationKey = "";
+			let lang = "";
 			let draft = false;
 			for (const line of match[1].split(/\r?\n/)) {
 				const a = /^algorithm:\s*(.*)$/.exec(line);
 				if (a) algorithm = scalar(a[1]);
 				const p = /^password:\s*(.*)$/.exec(line);
 				if (p) password = scalar(p[1]);
+				const m = /^(?:passwordMeta|password-meta):\s*(.*)$/i.exec(line);
+				if (m) passwordMeta = scalar(m[1]);
+				const t = /^translationKey:\s*(.*)$/.exec(line);
+				if (t) translationKey = scalar(t[1]);
+				const l = /^lang:\s*(.*)$/.exec(line);
+				if (l) lang = scalar(l[1]);
 				const d = /^draft:\s*(.*)$/.exec(line);
 				if (d) draft = scalar(d[1]).toLowerCase() === "true";
 			}
-			if (!algorithm || algorithm === "none" || !password || draft) continue;
+			if (draft) continue;
 
 			let id = relative(root, file).replace(/\\/g, "/");
 			id = id.replace(/\.(md|mdx)$/i, "");
@@ -138,18 +154,56 @@ export function discoverLockedPosts() {
 				.map((segment) => slugSegment(segment))
 				.join("/");
 
-			posts.push({
+			candidates.push({
 				section: section.name,
-				slug: id,
+				id,
 				urlSlug: hashLockedSlug(id),
 				algorithm,
 				password,
+				passwordMeta,
+				translationKey,
+				lang,
 				file: relative(root, file).replace(/\\/g, "/"),
-				draft,
+			});
+		}
+
+		const states = resolveLockedEntries(
+			candidates.map((entry) => ({
+				id: entry.id,
+				data: {
+					algorithm: entry.algorithm,
+					password: entry.password,
+					passwordMeta: entry.passwordMeta,
+					translationKey: entry.translationKey,
+					lang: entry.lang,
+				},
+			})),
+		);
+		const randomByGroup = new Map();
+		for (const entry of candidates) {
+			const state = states.get(entry.id);
+			if (!state) continue;
+			let effectivePassword = state.password;
+			if (effectivePassword === RANDOM_PASSWORD_SENTINEL) {
+				if (!randomByGroup.has(state.groupKey)) {
+					randomByGroup.set(
+						state.groupKey,
+						`rnd_${randomBytes(32).toString("base64url")}`,
+					);
+				}
+				effectivePassword = randomByGroup.get(state.groupKey);
+			}
+			locked.push({
+				section: entry.section,
+				slug: entry.id,
+				urlSlug: entry.urlSlug,
+				algorithm: state.algorithm,
+				password: effectivePassword,
+				file: entry.file,
 			});
 		}
 	}
-	return posts;
+	return locked;
 }
 
 /** @returns {string[]} */

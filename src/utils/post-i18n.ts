@@ -18,6 +18,7 @@
 
 import { type CollectionEntry, getCollection } from "astro:content";
 import { isLangCode } from "@i18n/lang-core";
+import { isLockedDeclared } from "@utils/lock-meta";
 import { siteConfig } from "@/config";
 import { getChangelogLanguageGroups, getChangelogUrl } from "./changelog";
 import {
@@ -65,7 +66,7 @@ export interface LangIndex {
  * 放在这里是为了让 content-utils 和 lang-index 共用同一份判定。
  */
 export function isPublicPost({ data }: Pick<PostEntry, "data">): boolean {
-	const unlocked = !data.algorithm || data.algorithm.toLowerCase() === "none";
+	const unlocked = !isLockedDeclared(data);
 	return (import.meta.env.PROD ? data.draft !== true : true) && unlocked;
 }
 
