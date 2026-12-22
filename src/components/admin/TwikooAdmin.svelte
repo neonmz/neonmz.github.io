@@ -30,6 +30,11 @@ import {
 } from "@/utils/twikoo-admin";
 import { get } from "svelte/store";
 import { onMount, tick } from "svelte";
+import {
+	TWIKOO_CONFIG_GROUPS,
+	TWIKOO_CONFIG_SETTING_MAP,
+	TWIKOO_CONFIG_SETTINGS,
+} from "./twikoo-config-schema";
 
 type TwikooTab = "comments" | "config" | "import" | "export";
 
@@ -56,8 +61,22 @@ function tk(key: string, lang?: string): string {
 	);
 }
 
-/** 管理后台词表（ADMIN_*）独立于评论区词表懒加载；语言变化时同步切换 */
-$: void loadAdminLanguage({ lang: twikooLang($language) });
+/** 管理后台当前已加载完成的语言（词表异步加载完成前保持旧语言，避免空白文案） */
+let adminLang = "";
+let adminLangSeq = 0;
+
+/** 加载目标语言的管理后台词表；加载完成后再切换 adminLang */
+async function syncAdminLanguage(lang: string): Promise<void> {
+	const target = twikooLang(lang);
+	const seq = ++adminLangSeq;
+	if (adminLang === target) return;
+	await loadAdminLanguage({ lang: target });
+	if (seq !== adminLangSeq) return;
+	adminLang = target;
+}
+
+/** 管理后台词表（ADMIN_*）独立于评论区词表懒加载；语言变化时加载完成后同步切换 */
+$: void syncAdminLanguage($language);
 
 let rootEl: HTMLDivElement | null = null;
 
@@ -119,11 +138,11 @@ let exporting = "";
 
 let totalPages = 1;
 let configKeys: string[] = [];
-let configGroups: { name: string; keys: string[] }[] = [];
+let configGroups: { id: string; name: string; keys: string[] }[] = [];
 
 $: totalPages = Math.max(1, Math.ceil(count / per));
-$: configKeys = buildConfigKeys(configFilter, configDraft, $language);
-$: configGroups = buildConfigGroups(configKeys, $language);
+$: configKeys = buildConfigKeys(configFilter, configDraft, adminLang);
+$: configGroups = buildConfigGroups(configKeys, adminLang);
 
 function buildConfigKeys(
 	filterText: string,
@@ -143,92 +162,60 @@ function buildConfigKeys(
 function buildConfigGroups(
 	keys: string[],
 	lang: string,
-): { name: string; keys: string[] }[] {
-	const groups: { name: string; keys: string[] }[] = [
-		{ name: tk("ADMIN_CONFIG_CATEGORY_COMMON", lang), keys: [] },
-		{ name: tk("ADMIN_CONFIG_CATEGORY_PLUGIN", lang), keys: [] },
-		{ name: tk("ADMIN_CONFIG_CATEGORY_PRIVACY", lang), keys: [] },
-		{ name: tk("ADMIN_CONFIG_CATEGORY_SPAM", lang), keys: [] },
-		{ name: tk("ADMIN_CONFIG_CATEGORY_CAPTCHA", lang), keys: [] },
-		{ name: tk("ADMIN_CONFIG_CATEGORY_MAIL", lang), keys: [] },
-		{ name: at("twGroupOther", lang), keys: [] },
+): { id: string; name: string; keys: string[] }[] {
+	const groups: { id: string; name: string; keys: string[] }[] = [
+		...TWIKOO_CONFIG_GROUPS.map((group) => ({
+			id: group.id,
+			name: tk(group.labelKey, lang),
+			keys: [],
+		})),
+		{ id: "other", name: at("twGroupOther", lang), keys: [] },
 	];
-	const add = (name: string, key: string): void => {
-		const group = groups.find((item) => item.name === name);
-		group?.keys.push(key);
-	};
 	for (const key of keys) {
-		if (
-			[
-				"SITE_NAME",
-				"SITE_URL",
-				"CORS_ALLOW_ORIGIN",
-				"BLOGGER_NICK",
-				"BLOGGER_EMAIL",
-				"COMMENT_PAGE_SIZE",
-				"MASTER_TAG",
-				"COMMENT_BG_IMG",
-				"COMMENT_PLACEHOLDER",
-				"SHOW_ORDER",
-				"SHOW_DISLIKE",
-				"DISPLAYED_FIELDS",
-				"REQUIRED_FIELDS",
-				"GRAVATAR_CDN",
-				"DEFAULT_GRAVATAR",
-				"HIDE_ADMIN_CRYPT",
-			].includes(key)
-		) {
-			add(tk("ADMIN_CONFIG_CATEGORY_COMMON", lang), key);
-		} else if (
-			key.startsWith("IMAGE_CDN") ||
-			key.startsWith("S3_") ||
-			key.startsWith("SHOW_IMAGE") ||
-			key.startsWith("NSFW_") ||
-			key.startsWith("SHOW_EMOTION") ||
-			key.startsWith("EMOTION_") ||
-			key.startsWith("HIGHLIGHT") ||
-			key === "LIGHTBOX"
-		) {
-			add(tk("ADMIN_CONFIG_CATEGORY_PLUGIN", lang), key);
-		} else if (
-			key.startsWith("SHOW_UA") ||
-			key.startsWith("SHOW_REGION") ||
-			key.startsWith("LIMIT_LENGTH") ||
-			key.startsWith("COMMENT_")
-		) {
-			add(tk("ADMIN_CONFIG_CATEGORY_PRIVACY", lang), key);
-		} else if (
-			key.includes("AKISMET") ||
-			key.includes("FORBIDDEN") ||
-			key.includes("BLOCKED") ||
-			key.startsWith("LIMIT_") ||
-			key.includes("SPAM") ||
-			key.startsWith("QQ_API")
-		) {
-			add(tk("ADMIN_CONFIG_CATEGORY_SPAM", lang), key);
-		} else if (
-			key.startsWith("CAPTCHA") ||
-			key.startsWith("TURNSTILE") ||
-			key.startsWith("GEETEST") ||
-			key.startsWith("CAP_")
-		) {
-			add(tk("ADMIN_CONFIG_CATEGORY_CAPTCHA", lang), key);
-		} else if (
-			key.startsWith("MAIL") ||
-			key.startsWith("SMTP") ||
-			key.startsWith("NOTIFY") ||
-			key.startsWith("PUSH") ||
-			key.startsWith("TG_") ||
-			key.startsWith("WX") ||
-			key.startsWith("NTFY") ||
-			key.startsWith("PUSHDENO")
-		) {
-			add(tk("ADMIN_CONFIG_CATEGORY_MAIL", lang), key);
-		} else {
-			add(at("twGroupOther", lang), key);
-		}
+		const groupId = TWIKOO_CONFIG_SETTING_MAP.get(key)?.group ?? "other";
+		groups.find((group) => group.id === groupId)?.keys.push(key);
 	}
 	return groups.filter((group) => group.keys.length > 0);
+}
+
+/**
+ * 以 schema 全量键为底，叠加服务端已保存的配置。
+ * 未配置项保持空串，避免把默认值伪装成“已手动填写”。
+ */
+function buildConfigDraft(server: Record<string, string>): Record<string, string> {
+	const draft: Record<string, string> = {};
+	for (const setting of TWIKOO_CONFIG_SETTINGS) draft[setting.key] = "";
+	return { ...draft, ...server };
+}
+
+/** 由服务端配置生成配置页签草稿 */
+function buildConfigListDraft(
+	draft: Record<string, string>,
+): Record<string, string[]> {
+	const lists: Record<string, string[]> = {};
+	for (const [key, value] of Object.entries(draft)) {
+		if (isListKey(key)) lists[key] = splitList(value);
+	}
+	return lists;
+}
+
+/** 配置项当前是否已在服务端配置中存在 */
+function isConfigSet(key: string, server: Record<string, string>): boolean {
+	return  Object.hasOwn(server, key);
+}
+
+/** 取配置项展示用的 placeholder（仅示例，不写入值） */
+function configPlaceholder(key: string, lang: string): string {
+	const example = TWIKOO_CONFIG_SETTING_MAP.get(key)?.example;
+	if (!example) return "";
+	return `${tk("ADMIN_CONFIG_EXAMPLE", lang)}${example}`;
+}
+
+/** 配置项联动显示判断（读取草稿中的当前值） */
+function isConfigVisible(key: string, draft: Record<string, string>): boolean {
+	const showIf = TWIKOO_CONFIG_SETTING_MAP.get(key)?.showIf;
+	if (!showIf) return true;
+	return showIf((other) => draft[other] ?? "");
 }
 
 function isSecretKey(key: string): boolean {
@@ -306,7 +293,7 @@ function authLost(error: unknown): boolean {
 
 async function init(): Promise<void> {
 	try {
-		await loadAdminLanguage({ lang: twikooLang(get(language)) });
+		await syncAdminLanguage(get(language));
 		const auth = await checkTwikooAdmin();
 		serverVersion = auth.version;
 		if (auth.isAdmin) {
@@ -722,12 +709,8 @@ async function loadConfig(): Promise<void> {
 			next[key] = value === undefined || value === null ? "" : String(value);
 		}
 		adminConfig = next;
-		configDraft = { ...next };
-		const lists: Record<string, string[]> = {};
-		for (const [key, value] of Object.entries(next)) {
-			if (isListKey(key)) lists[key] = splitList(value);
-		}
-		listDraft = lists;
+		configDraft = buildConfigDraft(next);
+		listDraft = buildConfigListDraft(configDraft);
 		if (typeof raw.VERSION === "string" && raw.VERSION) {
 			serverVersion = raw.VERSION;
 		}
@@ -744,6 +727,9 @@ async function saveConfig(): Promise<void> {
 	configMessage = "";
 	const changed: Record<string, string> = {};
 	for (const [key, value] of Object.entries(configDraft)) {
+		const configured = Object.hasOwn(adminConfig, key);
+		// 未配置项保持空串时不算变更，避免把整个 schema 空值写进数据库
+		if (!configured && value === "") continue;
 		if ((adminConfig[key] ?? "") !== value) changed[key] = value;
 	}
 	if (Object.keys(changed).length === 0) {
@@ -763,12 +749,8 @@ async function saveConfig(): Promise<void> {
 }
 
 function resetConfig(): void {
-	configDraft = { ...adminConfig };
-	const lists: Record<string, string[]> = {};
-	for (const [key, value] of Object.entries(adminConfig)) {
-		if (isListKey(key)) lists[key] = splitList(value);
-	}
-	listDraft = lists;
+	configDraft = buildConfigDraft(adminConfig);
+	listDraft = buildConfigListDraft(configDraft);
 	configMessage = "";
 	configError = "";
 }
@@ -884,7 +866,7 @@ onMount(() => {
 	bind:this={rootEl}
 	data-admin-locale={$adminLocaleVersion}
 >
-	{#if !ready}
+	{#if !ready || adminLang !== twikooLang($language)}
 		<p class="text-50 tw-loading">{at("loading", $language)}</p>
 	{:else if !isAdmin}
 		<div class="tw-login">
@@ -1323,78 +1305,101 @@ onMount(() => {
 					{/if}
 
 					<div class="tw-config-groups">
-						{#each configGroups as group (group.name)}
+						{#each configGroups as group (group.id)}
 							<details class="tw-config-group" open>
 								<summary class="tw-config-group-title text-90">
 									{group.name}（{group.keys.length}）
 								</summary>
 								<div class="tw-config-items">
 									{#each group.keys as key (key)}
-										{@const desc = tk(`ADMIN_CONFIG_ITEM_${key}`, $language)}
-										<div class="tw-config-item">
-											<label
-												class="tw-config-label"
-												for={isListKey(key) ? `tw-config-${key}-0` : `tw-config-${key}`}
-											>
-												<span class="tw-config-key text-90">{key}</span>
-												{#if desc}
-													<span class="tw-config-desc text-50">{desc}</span>
-												{/if}
-											</label>
-											{#if isListKey(key)}
-												<div class="tw-list-editor">
-													{#each listDraft[key] ?? [""] as item, index (index)}
-														<div class="tw-list-row">
-															<input
-																id={`tw-config-${key}-${index}`}
-																class="btn-regular tw-input"
-																type="text"
-																autocomplete="off"
-																value={item}
-																placeholder={`${key} #${index + 1}`}
-																oninput={(event) =>
-																	updateListItem(
-																		key,
-																		index,
-																		event.currentTarget.value,
-																	)}
-															/>
-															<button
-																class="btn-regular tw-btn tw-btn-sm tw-list-remove"
-																type="button"
-																aria-label="remove"
-																onclick={() => removeListItem(key, index)}
-															>
-																×
-															</button>
-														</div>
-													{/each}
-													<button
-														class="btn-regular tw-btn tw-btn-sm tw-list-add"
-														type="button"
-														onclick={() => addListItem(key)}
+										{@const setting = TWIKOO_CONFIG_SETTING_MAP.get(key)}
+										{@const configured = isConfigSet(key, adminConfig)}
+										{#if isConfigVisible(key, configDraft)}
+											{@const desc = tk(`ADMIN_CONFIG_ITEM_${key}`, $language)}
+											{@const placeholder = configPlaceholder(key, $language)}
+											<div class="tw-config-item" class:tw-unset={!configured}>
+												<label
+													class="tw-config-label"
+													for={isListKey(key) ? `tw-config-${key}-0` : `tw-config-${key}`}
+												>
+													<span class="tw-config-key text-90">{key}</span>
+													{#if desc}
+														<span class="tw-config-desc text-50">{desc}</span>
+													{/if}
+												</label>
+												{#if setting?.options}
+													<select
+														id={`tw-config-${key}`}
+														class="btn-regular tw-select tw-config-select"
+														bind:value={configDraft[key]}
 													>
-														+ {at("twAdd", $language)}
-													</button>
-												</div>
-											{:else if isLongKey(key, configDraft[key] ?? "")}
-												<textarea
-													id={`tw-config-${key}`}
-													class="btn-regular tw-textarea"
-													rows="3"
-													class:tw-secret={isSecretKey(key)}
-													bind:value={configDraft[key]}
-												></textarea>
-											{:else}
-												<input
-													id={`tw-config-${key}`}
-													class="btn-regular tw-input"
-													type={isSecretKey(key) ? "password" : "text"}
-													autocomplete="off"
-													bind:value={configDraft[key]}
-												/>
-											{/if}
-										</div>
+														{#each setting.options as option (option.value)}
+															<option value={option.value}>
+																{option.labelKey
+																	? tk(option.labelKey, $language)
+																	: option.label}
+															</option>
+														{/each}
+													</select>
+												{:else if isListKey(key)}
+													<div class="tw-list-editor">
+														{#each listDraft[key] ?? [""] as item, index (index)}
+															<div class="tw-list-row">
+																<input
+																	id={`tw-config-${key}-${index}`}
+																	class="btn-regular tw-input"
+																	type="text"
+																	autocomplete="off"
+																	value={item}
+																	placeholder={placeholder
+																		? `${placeholder} #${index + 1}`
+																		: `${key} #${index + 1}`}
+																	oninput={(event) =>
+																		updateListItem(
+																			key,
+																			index,
+																			event.currentTarget.value,
+																		)}
+																/>
+																<button
+																	class="btn-regular tw-btn tw-btn-sm tw-list-remove"
+																	type="button"
+																	aria-label="remove"
+																	onclick={() => removeListItem(key, index)}
+																>
+																	×
+																</button>
+															</div>
+														{/each}
+														<button
+															class="btn-regular tw-btn tw-btn-sm tw-list-add"
+															type="button"
+															onclick={() => addListItem(key)}
+														>
+															+ {at("twAdd", $language)}
+														</button>
+													</div>
+												{:else if setting?.type === "textarea" || isLongKey(key, configDraft[key] ?? "")}
+													<textarea
+														id={`tw-config-${key}`}
+														class="btn-regular tw-textarea"
+														rows="3"
+														class:tw-secret={setting?.secret || isSecretKey(key)}
+														placeholder={placeholder}
+														bind:value={configDraft[key]}
+													></textarea>
+												{:else}
+													<input
+														id={`tw-config-${key}`}
+														class="btn-regular tw-input"
+														type={setting?.secret || isSecretKey(key) ? "password" : "text"}
+														autocomplete="off"
+														placeholder={placeholder}
+														bind:value={configDraft[key]}
+													/>
+												{/if}
+											</div>
+										{/if}
 									{/each}
 								</div>
 							</details>
@@ -1876,6 +1881,12 @@ onMount(() => {
 	.tw-config-desc {
 		font-size: 0.74rem;
 		line-height: 1.5;
+	}
+	.tw-config-select {
+		width: 100%;
+	}
+	.tw-config-item.tw-unset .tw-config-key {
+		opacity: 0.65;
 	}
 	.tw-list-editor {
 		display: flex;
