@@ -43,9 +43,11 @@ src/components/twikoo/
   `localStorage.twikoo`, QQ number shortcut with `GET_QQ_NICK`, required/optional
   validation.
 - OwO emotion loader (`EMOTION_CDN`, multiple sources): the picker is rendered
-  as a native Svelte panel; text emotions insert their literal text and image
-  emotions insert `:name:` (or Markdown image) syntax. `marked` gets the emotion
-  mapping for previews.
+  as a native Svelte panel portaled to `document.body` with viewport-fixed
+  positioning (flips above/below and clamps to available height), so ancestor
+  `overflow: hidden` on the card/main container never clips it; text emotions
+  insert their literal text and image emotions insert `:name:` (or Markdown
+  image) syntax. `marked` gets the emotion mapping for previews.
 - Image upload (`IMAGE_CDN`): extension check, WebP compression (max edge 1920,
   non-GIF), paste/select upload, placeholder replacement, `UPLOAD_IMAGE` errors
   and NSFW code 1041 handling.

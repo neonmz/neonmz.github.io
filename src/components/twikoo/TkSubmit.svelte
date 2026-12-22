@@ -71,6 +71,8 @@ let textarea: HTMLTextAreaElement | null = null;
 let inputFile: HTMLInputElement | null = null;
 let previewRef: HTMLDivElement | null = null;
 let owoRootEl: HTMLDivElement | null = null;
+let owoTriggerEl: HTMLButtonElement | null = null;
+let owoPanelEl: HTMLDivElement | null = null;
 
 /* ---------- OwO 表情面板 ---------- */
 let owoLoading = false;
@@ -258,15 +260,94 @@ async function onOwoClick(): Promise<void> {
 
 function closeOwoOnOutside(event: PointerEvent): void {
 	if (!owoOpen && !owoLoading) return;
-	if (
-		owoRootEl &&
-		event.target instanceof Node &&
-		owoRootEl.contains(event.target)
-	) {
-		return;
+	if (event.target instanceof Node) {
+		// 面板已挂到 body（逃逸卡片/主容器的 overflow: hidden），需单独判断
+		if (owoRootEl?.contains(event.target)) return;
+		if (owoPanelEl?.contains(event.target)) return;
 	}
 	owoPendingOpen = false;
 	owoOpen = false;
+}
+
+/**
+ * 表情面板 Portal：把面板移到 document.body 并用 position: fixed 跟随触发按钮。
+ * 外层卡片与 #swup-container 都有 overflow: hidden，直接绝对定位会被裁切；
+ * 挂到 body 后同时按视口空间自动向上/向下翻转并在空间不足时限制高度。
+ */
+function owoPanelPortal(
+	node: HTMLDivElement,
+	anchor: HTMLButtonElement | null,
+) {
+	let trigger = anchor;
+	let frame = 0;
+	let placing = false;
+
+	node.style.position = "fixed";
+	node.style.visibility = "hidden";
+	document.body.appendChild(node);
+
+	const place = (): void => {
+		if (placing || !trigger || !trigger.isConnected) return;
+		placing = true;
+		const gap = 8;
+		const margin = 12;
+		const vw = window.innerWidth;
+		const vh = window.innerHeight;
+		const rect = trigger.getBoundingClientRect();
+
+		// 先还原最大高度再量自然高度（避免 ResizeObserver 来回抖动）
+		node.style.maxHeight = "none";
+		const naturalHeight = node.offsetHeight;
+		const width = node.getBoundingClientRect().width;
+
+		const spaceBelow = vh - (rect.bottom + gap) - margin;
+		const spaceAbove = rect.top - gap - margin;
+		const openUp =
+			spaceBelow < naturalHeight && spaceAbove > spaceBelow;
+		const available = Math.max(0, openUp ? spaceAbove : spaceBelow);
+		const height = Math.min(naturalHeight, available);
+
+		let left = rect.left;
+		left = Math.max(margin, Math.min(left, vw - width - margin));
+		let top = openUp ? rect.top - gap - height : rect.bottom + gap;
+		top = Math.max(margin, Math.min(top, vh - height - margin));
+
+		node.style.maxHeight =
+			naturalHeight > available ? `${Math.floor(available)}px` : "";
+		node.style.left = `${Math.round(left)}px`;
+		node.style.top = `${Math.round(top)}px`;
+		node.style.visibility = "visible";
+		placing = false;
+	};
+
+	const schedule = (): void => {
+		cancelAnimationFrame(frame);
+		frame = requestAnimationFrame(place);
+	};
+
+	place();
+	window.addEventListener("scroll", schedule, true);
+	window.addEventListener("resize", schedule);
+	window.visualViewport?.addEventListener("resize", schedule);
+	window.visualViewport?.addEventListener("scroll", schedule);
+	const observer = new ResizeObserver(schedule);
+	observer.observe(node);
+
+	return {
+		update(next: HTMLButtonElement | null): void {
+			trigger = next;
+			schedule();
+		},
+		destroy(): void {
+			cancelAnimationFrame(frame);
+			observer.disconnect();
+			window.removeEventListener("scroll", schedule, true);
+			window.removeEventListener("resize", schedule);
+			window.visualViewport?.removeEventListener("resize", schedule);
+			window.visualViewport?.removeEventListener("scroll", schedule);
+			node.remove();
+		},
+	};
 }
 
 function owoItemHtml(emotion: OwoItem): string {
@@ -941,6 +1022,7 @@ onMount(() => {
 			{#if config.SHOW_EMOTION === "true"}
 				<div class="tk-owo-root" bind:this={owoRootEl}>
 					<button
+						bind:this={owoTriggerEl}
 						type="button"
 						class="tk-submit-action-icon tk-owo-trigger"
 						aria-label={translate("SUBMIT_EMOTION_LOADING", $commentLanguage)}
@@ -950,12 +1032,22 @@ onMount(() => {
 						{@html ICONS["laugh-regular"]}
 					</button>
 					{#if owoLoading}
-						<div class="tk-owo-panel tk-owo-panel--loading" role="status">
+						<div
+							bind:this={owoPanelEl}
+							use:owoPanelPortal={owoTriggerEl}
+							class="tk-owo-panel tk-owo-panel--loading"
+							role="status"
+						>
 							<span class="tk-spinner"><TkIcon name="spinner" /></span>
 							<span>{translate("SUBMIT_EMOTION_LOADING", $commentLanguage)}</span>
 						</div>
 					{:else if owoOpen && owoData}
-						<div class="tk-owo-panel" role="dialog">
+						<div
+							bind:this={owoPanelEl}
+							use:owoPanelPortal={owoTriggerEl}
+							class="tk-owo-panel"
+							role="dialog"
+						>
 							<div class="tk-owo-items" class:tk-owo-items--grid={owoImageMode}>
 								{#each owoActiveItems as emotion}
 									<button
@@ -1184,11 +1276,13 @@ onMount(() => {
 		align-items: center;
 	}
 	.tk-owo-panel {
-		position: absolute;
-		top: calc(100% + 0.35rem);
+		position: fixed;
+		top: 0;
 		left: 0;
-		z-index: 40;
+		z-index: 1000;
 		width: min(21rem, calc(100vw - 3rem));
+		max-width: calc(100vw - 1.5rem);
+		overflow: hidden;
 		padding: 0.45rem;
 		display: flex;
 		flex-direction: column;
@@ -1214,6 +1308,7 @@ onMount(() => {
 		flex-wrap: wrap;
 		align-content: flex-start;
 		gap: 0.22rem;
+		min-height: 0;
 		max-height: 12.5rem;
 		overflow-y: auto;
 		padding: 0.1rem;
