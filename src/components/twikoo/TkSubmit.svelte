@@ -286,7 +286,7 @@ function owoPanelPortal(
 	document.body.appendChild(node);
 
 	const place = (): void => {
-		if (!trigger || !trigger.isConnected) return;
+		if (!trigger?.isConnected) return;
 		const gap = 8;
 		const margin = 12;
 		const rect = trigger.getBoundingClientRect();
