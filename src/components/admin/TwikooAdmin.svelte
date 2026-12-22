@@ -1,5 +1,10 @@
 <script lang="ts">
-import { translate, type TranslationKey } from "@/components/twikoo/i18n";
+import {
+	adminLocaleVersion,
+	loadAdminLanguage,
+	translate,
+	type TranslationKey,
+} from "@/components/twikoo/i18n";
 import { resolveAvatarUrl } from "@/components/twikoo/utils/avatar";
 import { renderCode } from "@/components/twikoo/utils/highlight";
 import { parseMarkdown } from "@/components/twikoo/utils/marked";
@@ -50,6 +55,12 @@ function tk(key: string, lang?: string): string {
 		twikooLang(lang ?? get(language)),
 	);
 }
+
+/** 管理后台词表（ADMIN_*）独立于评论区词表懒加载；语言变化时同步切换 */
+$: void loadAdminLanguage({ lang: twikooLang($language) });
+
+/** 管理后台词表（ADMIN_*）独立于评论区词表懒加载；语言变化时同步切换 */
+$: void loadAdminLanguage({ lang: twikooLang($language) });
 
 let rootEl: HTMLDivElement | null = null;
 
@@ -298,6 +309,7 @@ function authLost(error: unknown): boolean {
 
 async function init(): Promise<void> {
 	try {
+		await loadAdminLanguage({ lang: twikooLang(get(language)) });
 		const auth = await checkTwikooAdmin();
 		serverVersion = auth.version;
 		if (auth.isAdmin) {
@@ -870,7 +882,11 @@ onMount(() => {
 });
 </script>
 
-<div class="tw-admin" bind:this={rootEl}>
+<div
+	class="tw-admin"
+	bind:this={rootEl}
+	data-admin-locale={$adminLocaleVersion}
+>
 	{#if !ready}
 		<p class="text-50 tw-loading">{at("loading", $language)}</p>
 	{:else if !isAdmin}

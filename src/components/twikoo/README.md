@@ -24,7 +24,7 @@ src/components/twikoo/
 ├── TkIcon.svelte           # inline SVG icon renderer
 ├── icons.ts                # Font Awesome Free SVG registry (build-time inlined)
 ├── twikoo.css              # global layer: resets, shared controls, rendered markdown, lightbox
-├── i18n/                   # locale JSON tables + Svelte store-backed runtime (all locales kept)
+├── i18n/                   # locale JSON tables + Svelte store runtime (front/admin built-time split; siteLang + en front built-in, others lazy)
 ├── types/                  # shared client types
 └── utils/                  # API transport, markdown, highlight, avatar, emotion, etc.
 ```
