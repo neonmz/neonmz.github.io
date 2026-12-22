@@ -37,6 +37,28 @@ export const vi: Partial<Record<ControlKey, string>> = {
 	offlineFallback: "Dự phòng về trang chủ khi ngoại tuyến",
 	offlineFallbackDesc:
 		"Hiển thị trang chủ thay vì màn hình trắng khi không thể truy cập trang ở chế độ ngoại tuyến.",
+	blockThirdParty: "Chặn tài nguyên bên thứ ba",
+	blockThirdPartyDesc:
+		"Chặn mọi yêu cầu khác nguồn gốc (hình ảnh, tập lệnh, kiểu dáng, phương tiện và hơn thế) và trả về các phần giữ chỗ an toàn để bảo vệ quyền riêng tư.",
+	thirdPartyAllowTitle: "Danh sách cho phép bên thứ ba",
+	thirdPartyAllowDesc:
+		"Các máy chủ bị Service Worker chặn được liệt kê ở đây nhưng vẫn tắt cho đến khi bạn bật. Bạn cũng có thể thêm máy chủ, ký tự đại diện, nguồn gốc hoặc URL đầy đủ bằng tay. Nhấp vào máy chủ đã ghi để xem mọi URL bị chặn.",
+	thirdPartyAllowPlaceholder:
+		"Máy chủ, *.example.com, https://origin hoặc URL đầy đủ",
+	thirdPartyAllowAdd: "Thêm",
+	thirdPartyAllowInvalid:
+		"Nhập máy chủ hợp lệ, ký tự đại diện (*.example.com), nguồn gốc http(s) hoặc URL đầy đủ.",
+	thirdPartyAllowEmpty: "Chưa ghi nhận máy chủ bên thứ ba nào bị chặn.",
+	thirdPartyAllowLoading: "Đang tải máy chủ bị chặn…",
+	thirdPartyAllowRecorded: "do SW ghi",
+	thirdPartyAllowManual: "thủ công",
+	thirdPartyAllowRemove: "Xóa",
+	thirdPartyAllowRefresh: "Làm mới",
+	thirdPartyAllowUrls: "URL",
+	thirdPartyAllowUrlsLoading: "Đang tải URL bị chặn…",
+	thirdPartyAllowNoUrls: "Chưa có chi tiết URL bị chặn nào cho máy chủ này.",
+	thirdPartyAllowLastSeen: "chặn lần cuối",
+	thirdPartyAllowRetention: "Bản ghi cũ hơn 7 ngày sẽ tự động bị xóa.",
 	actionsTitle: "Bảo trì",
 	actionCheck: "Kiểm tra cập nhật",
 	actionPrecache: "Tải trước mọi thứ",

@@ -38,6 +38,30 @@ export const tr: Partial<Record<ControlKey, string>> = {
 	offlineFallback: "Çevrimdışıyken ana sayfaya dön",
 	offlineFallbackDesc:
 		"Çevrimdışıyken bir sayfaya ulaşılamadığında boş ekran yerine ana sayfayı göster.",
+	blockThirdParty: "Üçüncü taraf kaynaklarını engelle",
+	blockThirdPartyDesc:
+		"Tüm kaynaklar arası istekleri (resimler, betikler, stiller, medya ve daha fazlası) engelleyin ve gizliliğinizi korumak için güvenli yer tutucular sunun.",
+	thirdPartyAllowTitle: "Üçüncü taraf izin listesi",
+	thirdPartyAllowDesc:
+		"Service Worker tarafından engellenen ana makineler burada listelenir ancak siz etkinleştirene kadar devre dışı kalır. Ana makine, joker karakter, köken veya tam URL'yi el ile de ekleyebilirsiniz. Engellenen tüm URL'leri incelemek için kayıtlı bir ana makineye tıklayın.",
+	thirdPartyAllowPlaceholder:
+		"Ana makine, *.example.com, https://origin veya tam URL",
+	thirdPartyAllowAdd: "Ekle",
+	thirdPartyAllowInvalid:
+		"Geçerli bir ana makine, joker karakter (*.example.com), http(s) kökeni veya tam URL girin.",
+	thirdPartyAllowEmpty:
+		"Henüz kaydedilmiş engellenen üçüncü taraf ana makinesi yok.",
+	thirdPartyAllowLoading: "Engellenen ana makineler yükleniyor…",
+	thirdPartyAllowRecorded: "SW tarafından kaydedildi",
+	thirdPartyAllowManual: "el ile",
+	thirdPartyAllowRemove: "Kaldır",
+	thirdPartyAllowRefresh: "Yenile",
+	thirdPartyAllowUrls: "URL",
+	thirdPartyAllowUrlsLoading: "Engellenen URL'ler yükleniyor…",
+	thirdPartyAllowNoUrls:
+		"Bu ana makine için kaydedilmiş engellenen URL ayrıntısı yok.",
+	thirdPartyAllowLastSeen: "son engelleme",
+	thirdPartyAllowRetention: "7 günden eski kayıtlar otomatik olarak silinir.",
 	actionsTitle: "Bakım",
 	actionCheck: "Güncellemeleri kontrol et",
 	actionPrecache: "Her şeyi önceden yükle",

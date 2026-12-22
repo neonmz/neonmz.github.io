@@ -38,6 +38,29 @@ export const id: Partial<Record<ControlKey, string>> = {
 	offlineFallback: "Kembali ke beranda saat luring",
 	offlineFallbackDesc:
 		"Tampilkan halaman beranda alih-alih layar kosong saat halaman tidak dapat diakses secara luring.",
+	blockThirdParty: "Blokir sumber daya pihak ketiga",
+	blockThirdPartyDesc:
+		"Blokir semua permintaan lintas origin (gambar, skrip, gaya, media, dan lainnya) dan sajikan placeholder aman untuk melindungi privasi Anda.",
+	thirdPartyAllowTitle: "Daftar putih pihak ketiga",
+	thirdPartyAllowDesc:
+		"Host yang diblokir oleh Service Worker tercantum di sini tetapi tetap nonaktif sampai Anda mengaktifkannya. Anda juga dapat menambahkan host, wildcard, origin, atau URL lengkap secara manual. Klik host yang tercatat untuk memeriksa semua URL yang diblokir.",
+	thirdPartyAllowPlaceholder:
+		"Host, *.example.com, https://origin, atau URL lengkap",
+	thirdPartyAllowAdd: "Tambah",
+	thirdPartyAllowInvalid:
+		"Masukkan host yang valid, wildcard (*.example.com), origin http(s), atau URL lengkap.",
+	thirdPartyAllowEmpty: "Belum ada host pihak ketiga yang diblokir tercatat.",
+	thirdPartyAllowLoading: "Memuat host yang diblokir…",
+	thirdPartyAllowRecorded: "dicatat oleh SW",
+	thirdPartyAllowManual: "manual",
+	thirdPartyAllowRemove: "Hapus",
+	thirdPartyAllowRefresh: "Segarkan",
+	thirdPartyAllowUrls: "URL",
+	thirdPartyAllowUrlsLoading: "Memuat URL yang diblokir…",
+	thirdPartyAllowNoUrls: "Belum ada detail URL yang diblokir untuk host ini.",
+	thirdPartyAllowLastSeen: "terakhir diblokir",
+	thirdPartyAllowRetention:
+		"Catatan yang lebih dari 7 hari dihapus secara otomatis.",
 	actionsTitle: "Pemeliharaan",
 	actionCheck: "Periksa pembaruan",
 	actionPrecache: "Pramuat semuanya",

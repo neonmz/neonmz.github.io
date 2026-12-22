@@ -36,6 +36,28 @@ export const ko: Partial<Record<ControlKey, string>> = {
 	offlineFallback: "오프라인 시 홈으로 대체",
 	offlineFallbackDesc:
 		"오프라인에서 페이지에 연결할 수 없을 때 빈 화면 대신 홈 페이지를 표시합니다.",
+	blockThirdParty: "서드파티 리소스 차단",
+	blockThirdPartyDesc:
+		"모든 교차 출처 요청(이미지, 스크립트, 스타일, 미디어 등)을 차단하고 안전한 자리 표시자를 제공하여 개인정보를 보호합니다.",
+	thirdPartyAllowTitle: "서드파티 허용 목록",
+	thirdPartyAllowDesc:
+		"Service Worker가 차단한 호스트는 여기에 표시되지만 활성화하기 전까지 비활성 상태로 유지됩니다. 호스트, 와일드카드, 출처 또는 전체 URL을 수동으로 추가할 수도 있습니다. 기록된 호스트를 클릭하면 차단된 모든 URL을 확인할 수 있습니다.",
+	thirdPartyAllowPlaceholder:
+		"호스트, *.example.com, https://origin 또는 전체 URL",
+	thirdPartyAllowAdd: "추가",
+	thirdPartyAllowInvalid:
+		"유효한 호스트, 와일드카드(*.example.com), http(s) 출처 또는 전체 URL을 입력하세요.",
+	thirdPartyAllowEmpty: "아직 차단된 서드파티 호스트가 기록되지 않았습니다.",
+	thirdPartyAllowLoading: "차단된 호스트 불러오는 중…",
+	thirdPartyAllowRecorded: "SW 기록",
+	thirdPartyAllowManual: "수동",
+	thirdPartyAllowRemove: "제거",
+	thirdPartyAllowRefresh: "새로 고침",
+	thirdPartyAllowUrls: "개 URL",
+	thirdPartyAllowUrlsLoading: "차단된 URL 불러오는 중…",
+	thirdPartyAllowNoUrls: "이 호스트에 기록된 차단 URL 세부 정보가 없습니다.",
+	thirdPartyAllowLastSeen: "마지막 차단",
+	thirdPartyAllowRetention: "7일이 지난 기록은 자동으로 삭제됩니다.",
 	actionsTitle: "유지 관리",
 	actionCheck: "업데이트 확인",
 	actionPrecache: "모두 미리 불러오기",

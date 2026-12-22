@@ -33,6 +33,28 @@ export const th: Partial<Record<ControlKey, string>> = {
 	imageRefreshDesc: "ส่งรูปจากแคชทันทีและอัปเดตเบื้องหลังเมื่อหมดอายุ",
 	offlineFallback: "ออฟไลน์กลับหน้าแรก",
 	offlineFallbackDesc: "แสดงหน้าแรกแทนหน้าว่างเมื่อไม่สามารถเข้าถึงหน้าได้ขณะออฟไลน์",
+	blockThirdParty: "บล็อกทรัพยากรของบุคคลที่สาม",
+	blockThirdPartyDesc:
+		"บล็อกคำขอข้ามแหล่งที่มาทั้งหมด (รูปภาพ สคริปต์ สไตล์ สื่อ และอื่นๆ) แล้วส่งตัวแทนที่ปลอดภัยกลับมาเพื่อปกป้องความเป็นส่วนตัว",
+	thirdPartyAllowTitle: "รายการอนุญาตของบุคคลที่สาม",
+	thirdPartyAllowDesc:
+		"โฮสต์ที่ Service Worker บล็อกจะแสดงที่นี่แต่ยังปิดอยู่จนกว่าคุณจะเปิดใช้งาน คุณยังสามารถเพิ่มโฮสต์ ไวลด์การ์ด ออริจิน หรือ URL แบบเต็มได้ด้วยตนเอง คลิกโฮสต์ที่บันทึกไว้เพื่อดู URL ที่ถูกบล็อกทั้งหมด",
+	thirdPartyAllowPlaceholder:
+		"โฮสต์, *.example.com, https://origin หรือ URL แบบเต็ม",
+	thirdPartyAllowAdd: "เพิ่ม",
+	thirdPartyAllowInvalid:
+		"กรอกโฮสต์ที่ถูกต้อง ไวลด์การ์ด (*.example.com) ออริจิน http(s) หรือ URL แบบเต็ม",
+	thirdPartyAllowEmpty: "ยังไม่มีการบันทึกโฮสต์ของบุคคลที่สามที่ถูกบล็อก",
+	thirdPartyAllowLoading: "กำลังโหลดโฮสต์ที่ถูกบล็อก…",
+	thirdPartyAllowRecorded: "บันทึกโดย SW",
+	thirdPartyAllowManual: "ด้วยตนเอง",
+	thirdPartyAllowRemove: "ลบ",
+	thirdPartyAllowRefresh: "รีเฟรช",
+	thirdPartyAllowUrls: "URL",
+	thirdPartyAllowUrlsLoading: "กำลังโหลด URL ที่ถูกบล็อก…",
+	thirdPartyAllowNoUrls: "ยังไม่มีรายละเอียด URL ที่ถูกบล็อกสำหรับโฮสต์นี้",
+	thirdPartyAllowLastSeen: "บล็อกล่าสุด",
+	thirdPartyAllowRetention: "บันทึกที่เก่ากว่า 7 วันจะถูกลบโดยอัตโนมัติ",
 	actionsTitle: "การบำรุงรักษา",
 	actionCheck: "ตรวจสอบอัปเดต",
 	actionPrecache: "ดึงทั้งหมดล่วงหน้า",
