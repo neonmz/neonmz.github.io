@@ -1001,7 +1001,7 @@ onMount(() => {
 						<div
 							bind:this={owoPanelEl}
 							use:owoPanelPortal={owoTriggerEl}
-							class="tk-owo-panel tk-owo-panel--loading"
+							class="tk-owo-panel tk-owo-panel--loading text-90"
 							role="status"
 						>
 							<span class="tk-spinner"><TkIcon name="spinner" /></span>
@@ -1011,7 +1011,7 @@ onMount(() => {
 						<div
 							bind:this={owoPanelEl}
 							use:owoPanelPortal={owoTriggerEl}
-							class="tk-owo-panel"
+							class="tk-owo-panel text-90"
 							role="dialog"
 						>
 							<div class="tk-owo-items" class:tk-owo-items--grid={owoImageMode}>

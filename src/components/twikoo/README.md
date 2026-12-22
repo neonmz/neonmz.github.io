@@ -43,7 +43,7 @@ src/components/twikoo/
   `localStorage.twikoo`, QQ number shortcut with `GET_QQ_NICK`, required/optional
   validation.
 - OwO emotion loader (`EMOTION_CDN`, multiple sources): the picker is rendered
-  as a native Svelte panel portaled to
+  as a native Svelte panel with `text-90` theme color, portaled to
   `document.body` and positioned with document-relative `absolute` coordinates;
   it escapes ancestor `overflow: hidden` on the card/main container and scrolls
   with the page naturally (no scroll/resize listeners or observers — any part
