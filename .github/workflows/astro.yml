@@ -69,7 +69,7 @@ jobs:
       - name: Setup Pages
         if: ${{ env.GITHUB_PAGES_ENABLED == 'true' }}
         id: pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       # 安装依赖
       - name: Install dependencies
@@ -92,14 +92,14 @@ jobs:
       # 上传构建产物
       - name: Upload artifact
         if: ${{ env.GITHUB_PAGES_ENABLED == 'true' }}
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ env.BUILD_PATH }}/dist
 
       # 部署到 Cloudflare Pages
       - name: Deploy to Cloudflare Pages
         if: ${{ env.CLOUDFLARE_PAGES_ENABLED == 'true' }}
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
