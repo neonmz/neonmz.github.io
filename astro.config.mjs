@@ -27,8 +27,12 @@ import { loadSiteConfig } from "./scripts/load-site-config.mjs";
 import { lockedImageOutputs } from "./scripts/locked-image-outputs.mjs";
 import { discoverLockedPosts } from "./scripts/locked-manifest.mjs";
 import { taxonomySourcesPlugin } from "./scripts/taxonomy-sources.mjs";
+import { i18nDefaultPlugin } from "./scripts/vite-plugin-i18n-default.mjs";
 import { svgRawMinPlugin } from "./scripts/vite-plugin-svg-raw-min.mjs";
-import { expressiveCodeConfig } from "./src/config.ts";
+import {
+	siteConfig as appSiteConfig,
+	expressiveCodeConfig,
+} from "./src/config.ts";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
 import { pluginDynamicLineNumberWidth } from "./src/plugins/expressive-code/dynamic-line-number-width.ts";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge.ts";
@@ -207,6 +211,11 @@ export default defineConfig({
 		],
 	},
 	vite: {
+		// JSON 模块只导出 default：避免动态 import JSON 时 Rollup 为每个顶层 key
+		// 生成 named export（Twikoo 语言分片会因此多出约 1/3 的冗余代码）
+		json: {
+			namedExports: false,
+		},
 		resolve: {
 			alias: [
 				// shiki/wasm 替换为独立 .wasm 文件加载（base64 内联版不再进入 JS 产物），
@@ -220,6 +229,7 @@ export default defineConfig({
 			],
 		},
 		plugins: [
+			i18nDefaultPlugin(appSiteConfig.lang),
 			svgRawMinPlugin(),
 			contentSourcesPlugin(),
 			taxonomySourcesPlugin(),

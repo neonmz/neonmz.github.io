@@ -4,7 +4,7 @@ import { language, supportedLanguages } from "@/i18n/client";
 // @ts-expect-error virtual module
 import "virtual:iconify-bundle";
 import Icon from "@iconify/svelte";
-import { twikooLanguages } from "@/components/twikoo/i18n";
+import { twikooLanguages } from "@/components/twikoo/i18n/languages";
 import { prefs, updatePrefs } from "@utils/prefs";
 import Section from "./Section.svelte";
 

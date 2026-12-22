@@ -1,9 +1,9 @@
+import defaultTranslation, { siteLanguage } from "virtual:i18n-default";
 import {
 	type TwikooLanguage,
 	twikooLanguages,
-	loadLanguage as twikooLoadLanguage,
-} from "@components/twikoo/i18n";
-import { type Writable, writable } from "svelte/store";
+} from "@components/twikoo/i18n/languages";
+import type { Writable } from "svelte/store";
 import { siteConfig } from "@/config";
 import { setLanguage as swSetLanguage } from "@/sw/register";
 import type I18nKey from "./i18nKey";
@@ -18,16 +18,6 @@ import {
 	toHtmlLang,
 } from "./lang-core";
 import { en } from "./languages/en";
-import { es } from "./languages/es";
-import { id } from "./languages/id";
-import { ja } from "./languages/ja";
-import { ko } from "./languages/ko";
-import { th } from "./languages/th";
-import { tr } from "./languages/tr";
-import { vi } from "./languages/vi";
-import { zh_CN } from "./languages/zh_CN";
-import { zh_HK } from "./languages/zh_HK";
-import { zh_TW } from "./languages/zh_TW";
 import { translateTaxonomy } from "./taxonomy";
 import type { Translation } from "./translation";
 
@@ -48,19 +38,76 @@ const langCodeMapTwikoo: Record<SupportedLanguage, string | undefined> = {
 	id: "id-ID",
 };
 
-const translations: Record<SupportedLanguage, Translation> = {
+/**
+ * 内置翻译表：站点默认语言（由 siteConfig.lang 在构建期决定，SSR 输出也是它）+ 英文兜底。
+ * 其余语言通过下方懒加载器按需下载，首屏只保留这两份。
+ */
+const INLINE_TRANSLATIONS: Partial<Record<SupportedLanguage, Translation>> = {
 	en,
-	es,
-	id,
-	ja,
-	ko,
-	th,
-	tr,
-	vi,
-	zh_CN,
-	zh_TW,
-	zh_HK,
+	[siteLanguage]: defaultTranslation,
 };
+
+/** 懒加载语言（其余语言由 Vite 拆成独立 chunk，切换时才下载） */
+type LazyLanguage = Exclude<SupportedLanguage, "en">;
+const LANGUAGE_LOADERS: Record<LazyLanguage, () => Promise<Translation>> = {
+	es: () => import("./languages/es").then((m) => m.es),
+	id: () => import("./languages/id").then((m) => m.id),
+	ja: () => import("./languages/ja").then((m) => m.ja),
+	ko: () => import("./languages/ko").then((m) => m.ko),
+	th: () => import("./languages/th").then((m) => m.th),
+	tr: () => import("./languages/tr").then((m) => m.tr),
+	vi: () => import("./languages/vi").then((m) => m.vi),
+	zh_CN: () => import("./languages/zh_CN").then((m) => m.zh_CN),
+	zh_HK: () => import("./languages/zh_HK").then((m) => m.zh_HK),
+	zh_TW: () => import("./languages/zh_TW").then((m) => m.zh_TW),
+};
+
+/** 已加载的翻译表（内置 + 懒加载完成后的语言） */
+const translations: Partial<Record<SupportedLanguage, Translation>> = {
+	...INLINE_TRANSLATIONS,
+};
+
+/** 正在进行的懒加载请求（并发调用复用同一 Promise） */
+const translationRequests = new Map<
+	SupportedLanguage,
+	Promise<Translation | null>
+>();
+
+/** 加载失败的语言（之后回退英文；组合键/输入法刷新时不会卡在默认语言兜底） */
+const failedTranslations = new Set<SupportedLanguage>();
+
+/**
+ * 确保某语言翻译表已就绪。
+ * 已内置 / 已加载时同步返回已完成 Promise；懒加载失败只 warn 并回退英文。
+ */
+function ensureTranslation(
+	lang: SupportedLanguage,
+): Promise<Translation | null> {
+	const loaded = translations[lang];
+	if (loaded) return Promise.resolve(loaded);
+	const pending = translationRequests.get(lang);
+	if (pending) return pending;
+	const loader = LANGUAGE_LOADERS[lang as LazyLanguage];
+	if (!loader) return Promise.resolve(null);
+	const request = loader()
+		.then((table) => {
+			translations[lang] = table;
+			failedTranslations.delete(lang);
+			// 词典在当前页就绪后强制通知一次：懒加载期间组件可能已用兜底表渲染过
+			if (getCurrentLanguage() === lang) setUiLanguage(lang, true);
+			return table;
+		})
+		.catch((error: unknown) => {
+			failedTranslations.add(lang);
+			console.warn(`[i18n] ${lang} 翻译表加载失败，回退英文`, error);
+			return null;
+		})
+		.finally(() => {
+			translationRequests.delete(lang);
+		});
+	translationRequests.set(lang, request);
+	return request;
+}
 
 function isSupportedLanguage(lang: string | null): lang is SupportedLanguage {
 	return supportedLanguages.some((item) => item.code === lang);
@@ -183,12 +230,32 @@ export function resolveCommentLanguage(
 }
 
 /** 只重载评论区的语言（不改界面语言）；面板单独切换评论区语言时调用 */
+function hasCommentMount(): boolean {
+	return (
+		typeof document !== "undefined" &&
+		document.querySelector("#comments, .twikoo") !== null
+	);
+}
+
+/**
+ * 按需加载 Twikoo 评论区语言运行时。
+ * 只在实际存在评论区挂载点时请求，避免首页/归档等页面下载评论词表。
+ */
+function loadTwikooLanguage(lang: string): void {
+	if (!hasCommentMount()) return;
+	void import("@components/twikoo/i18n")
+		.then((mod) => mod.loadLanguage({ lang }))
+		.catch((error: unknown) => {
+			console.warn("[i18n] 评论区语言包加载失败", error);
+		});
+}
+
 export function applyCommentLanguage(
 	uiLang: SupportedLanguage = getCurrentLanguage(),
 ): void {
 	if (typeof document === "undefined") return;
 	// resolveCommentLanguage 已返回 Twikoo 语言标识，别再套一层映射
-	twikooLoadLanguage({ lang: resolveCommentLanguage(uiLang) });
+	loadTwikooLanguage(resolveCommentLanguage(uiLang));
 }
 
 /**
@@ -217,14 +284,65 @@ export function getContentLanguageFromUrl(
 	return familyMatch?.code ?? fallback;
 }
 
+let storeLanguage: SupportedLanguage = getInitialLanguage();
+
+/**
+ * 语言 store：与 Svelte `writable` 接口一致，但 set 时总是通知订阅者，
+ * 使「切换语言」与「懒加载词典就绪」都能触发组件重渲染。
+ */
+function createLanguageStore(
+	initial: SupportedLanguage,
+): Writable<SupportedLanguage> {
+	let value = initial;
+	const subscribers = new Set<(value: SupportedLanguage) => void>();
+	const store: Writable<SupportedLanguage> = {
+		subscribe(run) {
+			subscribers.add(run);
+			run(value);
+			return () => {
+				subscribers.delete(run);
+			};
+		},
+		set(next) {
+			value = next;
+			for (const run of subscribers) run(value);
+		},
+		update(updater) {
+			store.set(updater(value));
+		},
+	};
+	return store;
+}
+
+function setUiLanguage(lang: SupportedLanguage, force = false): void {
+	if (!force && storeLanguage === lang) return;
+	storeLanguage = lang;
+	language.set(lang);
+}
+
 export const language: Writable<SupportedLanguage> =
-	writable<SupportedLanguage>(getInitialLanguage());
+	createLanguageStore(storeLanguage);
+
+/** 未加载完成（或加载失败）时兜底显示的文字表：优先站点默认语言（与 SSR 一致），否则英文 */
+function fallbackTranslation(): Translation {
+	const inline =
+		INLINE_TRANSLATIONS[siteLanguage as keyof typeof INLINE_TRANSLATIONS];
+	return (
+		translations[siteLanguage as keyof typeof translations] ??
+		inline ??
+		translations[normalizeLanguage(siteConfig.lang)] ??
+		en
+	);
+}
 
 export function translate(
 	key: I18nKey,
 	lang: SupportedLanguage = getInitialLanguage(),
 ): string {
-	return translations[lang]?.[key] || en[key] || "";
+	const table = translations[lang];
+	if (table) return table[key] || en[key] || "";
+	if (failedTranslations.has(lang)) return en[key] || "";
+	return fallbackTranslation()[key] || en[key] || "";
 }
 
 /**
@@ -237,6 +355,11 @@ export function applyLanguageToDocument(
 	lang: SupportedLanguage,
 	contentLang: SupportedLanguage = lang,
 ): void {
+	if (!translations[lang] && !failedTranslations.has(lang)) {
+		// 词典还在加载：保留 SSR 的默认语言文本，避免写入兜底语言；加载完成后 applyLanguage 会重跑
+		void ensureTranslation(lang);
+		return;
+	}
 	for (const element of root.querySelectorAll<HTMLElement>("[data-i18n-key]")) {
 		const key = element.dataset.i18nKey as I18nKey | undefined;
 		if (key) {
@@ -419,11 +542,11 @@ function resolveDocumentLang(fallback: SupportedLanguage): string {
 	return declared ? toHtmlLang(declared) : toHtmlLang(fallback);
 }
 
-export function applyLanguage(lang: SupportedLanguage): void {
-	if (typeof document === "undefined") {
-		return;
-	}
+/** 请求序号：并发切换/应用语言时只让最后一次生效 */
+let applyToken = 0;
 
+/** 同步应用当前语言（词典必须已就绪，或加载失败走兜底） */
+function applyLanguageNow(lang: SupportedLanguage): void {
 	document.documentElement.lang = resolveDocumentLang(lang);
 	applyLanguageToDocument(
 		document,
@@ -433,14 +556,43 @@ export function applyLanguage(lang: SupportedLanguage): void {
 	applyPostLanguageSwitch(lang);
 
 	// 评论区语言可以独立于界面语言设置；auto 时经映射跟随界面语言
-	twikooLoadLanguage({ lang: resolveCommentLanguage(lang) });
+	loadTwikooLanguage(resolveCommentLanguage(lang));
 	swSetLanguage(lang);
 }
 
+export function applyLanguage(lang: SupportedLanguage): void {
+	if (typeof document === "undefined") {
+		return;
+	}
+	const token = ++applyToken;
+	if (translations[lang]) {
+		setUiLanguage(lang);
+		applyLanguageNow(lang);
+		return;
+	}
+	void ensureTranslation(lang).then(() => {
+		if (token !== applyToken) return;
+		setUiLanguage(lang);
+		applyLanguageNow(lang);
+	});
+}
+
 export function setLanguage(lang: SupportedLanguage): void {
+	if (typeof document === "undefined") return;
 	localStorage.setItem("language", lang);
-	language.set(lang);
-	applyLanguage(lang);
-	// swup 的语言版本劫持依赖「当前语言」，切换后必须让缓存失效
-	document.dispatchEvent(new CustomEvent("i18n:change", { detail: { lang } }));
+	const token = ++applyToken;
+	const finish = () => {
+		if (token !== applyToken) return;
+		setUiLanguage(lang);
+		applyLanguageNow(lang);
+		// swup 的语言版本劫持依赖「当前语言」，切换后必须让缓存失效
+		document.dispatchEvent(
+			new CustomEvent("i18n:change", { detail: { lang } }),
+		);
+	};
+	if (translations[lang]) {
+		finish();
+		return;
+	}
+	void ensureTranslation(lang).then(finish);
 }

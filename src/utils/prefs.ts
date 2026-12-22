@@ -19,7 +19,7 @@ import {
 	setTheme,
 } from "@utils/setting-utils";
 import { get, type Writable, writable } from "svelte/store";
-import { twikooLanguages } from "@/components/twikoo/i18n";
+import { twikooLanguages } from "@/components/twikoo/i18n/languages";
 import { siteConfig } from "@/config";
 import type { CommentLanguagePref, SupportedLanguage } from "@/i18n/client";
 import {

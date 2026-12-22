@@ -19,7 +19,6 @@ export {
 	getLanguage,
 	loadLanguage,
 	setLanguage,
-	setLocaleBaseUrl,
 	translate,
 } from "../i18n";
 export type { TcbInstance } from "./api";
