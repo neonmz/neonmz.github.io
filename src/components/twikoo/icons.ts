@@ -3,7 +3,7 @@
  * SVG 文件，替代 webfont——字体含全量图标会显著膨胀最终产物）。
  *
  * 版权声明（CC BY 4.0 要求署名；各 SVG 文件内的 license 注释已被
- * `vite-plugin-svg-raw-min.mjs` 在构建期剥除以减小产物体积，集中声明于此）：
+ * `scripts/vite-plugin-svg-raw-min.mjs` 在构建期剥除并压缩以减小产物体积，集中声明于此）：
  * 本文件内联的全部图标来自 Font Awesome Free 7.3.1 by @fontawesome
  * （https://fontawesome.com），Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License，
  * Copyright 2026 Fonticons, Inc.（https://fontawesome.com/license/free）。

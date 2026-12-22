@@ -27,6 +27,7 @@ import { loadSiteConfig } from "./scripts/load-site-config.mjs";
 import { lockedImageOutputs } from "./scripts/locked-image-outputs.mjs";
 import { discoverLockedPosts } from "./scripts/locked-manifest.mjs";
 import { taxonomySourcesPlugin } from "./scripts/taxonomy-sources.mjs";
+import { svgRawMinPlugin } from "./scripts/vite-plugin-svg-raw-min.mjs";
 import { expressiveCodeConfig } from "./src/config.ts";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
 import { pluginDynamicLineNumberWidth } from "./src/plugins/expressive-code/dynamic-line-number-width.ts";
@@ -219,6 +220,7 @@ export default defineConfig({
 			],
 		},
 		plugins: [
+			svgRawMinPlugin(),
 			contentSourcesPlugin(),
 			taxonomySourcesPlugin(),
 			tailwindcss(),
