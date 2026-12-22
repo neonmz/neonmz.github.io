@@ -59,9 +59,6 @@ function tk(key: string, lang?: string): string {
 /** 管理后台词表（ADMIN_*）独立于评论区词表懒加载；语言变化时同步切换 */
 $: void loadAdminLanguage({ lang: twikooLang($language) });
 
-/** 管理后台词表（ADMIN_*）独立于评论区词表懒加载；语言变化时同步切换 */
-$: void loadAdminLanguage({ lang: twikooLang($language) });
-
 let rootEl: HTMLDivElement | null = null;
 
 function errMessage(error: unknown): string {
