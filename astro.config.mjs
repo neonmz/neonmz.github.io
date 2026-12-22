@@ -27,7 +27,7 @@ import { loadSiteConfig } from "./scripts/load-site-config.mjs";
 import { lockedImageOutputs } from "./scripts/locked-image-outputs.mjs";
 import { discoverLockedPosts } from "./scripts/locked-manifest.mjs";
 import { taxonomySourcesPlugin } from "./scripts/taxonomy-sources.mjs";
-import { cssSvgDataUriMinPlugin, cssSvgDataUriMinPlugin } from "./scripts/vite-plugin-css-svg-min.mjs";
+import { cssSvgDataUriMinPlugin } from "./scripts/vite-plugin-css-svg-min.mjs";
 import { i18nDefaultPlugin } from "./scripts/vite-plugin-i18n-default.mjs";
 import { svgRawMinPlugin } from "./scripts/vite-plugin-svg-raw-min.mjs";
 import {
