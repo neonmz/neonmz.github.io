@@ -101,6 +101,7 @@ import {
 
 export { isDeferredRemoved } from "./graveyard";
 export { EMPTY_PRAGMAS, parseManifest, serializeManifest } from "./parse";
+export { getManifestSpecs } from "./registry";
 export {
 	clearSatisfied,
 	loadStoredManifest,

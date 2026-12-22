@@ -39,7 +39,13 @@ import {
 } from "./lang";
 import { MAGIC_DESTRUCTIVE, runMagicCommand } from "./magic";
 import { clearAllCaches } from "./maintenance";
-import { entryFor, fillMissing, loadStoredManifest, sync } from "./manifest";
+import {
+	entryFor,
+	fillMissing,
+	getManifestSpecs,
+	loadStoredManifest,
+	sync,
+} from "./manifest";
 import {
 	bustUrl,
 	cacheModeFor,
@@ -458,7 +464,9 @@ export function onMessage(event: ExtendableMessageEvent): void {
 					reply({
 						type: "sw:status",
 						manifest: Object.keys(m).length,
-						manifestSample: Object.keys(m).slice(0, 5),
+						manifestSample: getManifestSpecs().map((spec) =>
+							manifestPathOf(absUrl(spec.url)),
+						),
 						cached: keys.map((r) => r.url),
 						opaqueIndex: await opaqueIndex(),
 						online: isOnline(),
