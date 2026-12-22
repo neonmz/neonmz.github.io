@@ -34,13 +34,14 @@ import {
 } from "./entry-i18n";
 import {
 	LANG_INDEX_SHARD_TARGET,
+	LANG_INDEX_SINGLE_VERSION,
 	LANG_INDEX_VERSION,
 	type LangIndexBuild,
-	type LangIndexMain,
+	type LangIndexRoute,
 	type LangIndexShard,
+	type LangIndexShardedMain,
+	type LangIndexSingle,
 	langIndexKey,
-	langIndexShardCount,
-	langIndexShardOf,
 } from "./lang-index";
 import { getPostUrlBySlug, url } from "./url-utils";
 
@@ -244,63 +245,86 @@ export async function buildLangIndex(): Promise<LangIndex> {
 }
 
 /**
- * 把完整 lang-index 切分为 v3 分片产物：
- *   - main 只保存元信息与分片路径列表；
- *   - 每个分片只含该分片路径命中的 logical / pages，以及对应的完整翻译组表
- *     （同一翻译组被多个分片引用时各分片持有自己的 groups 副本与局部下标）。
- * 客户端按 langIndexShardOf(path, shards.length) 定位单个分片。
+ * 把完整 lang-index 切成产物：
+ *   - 总条目装不满一个分片（只需一个分片）→ 直接输出 v1 单文件清单，
+ *     客户端一次请求即可，不再额外请求分片；
+ *   - 否则输出 v3 分片产物：
+ *     - 以翻译组为最小单位打包：同一组的所有路径（逻辑路径 + 各语言版本）
+ *       始终落在同一个分片，组对象在该分片里只写一份；
+ *     - 主索引保存元信息、分片地址、路径路由表（路径 → 分片/组下标）与逻辑路径集合；
+ *     - 分片只保存本分片的 groups 数组。
+ * 客户端读主索引后按 routes 只加载目标分片。
  */
 export async function buildLangIndexShards(): Promise<LangIndexBuild> {
 	const full = await buildLangIndex();
+	const logical = Array.from(new Set(full.logical.map(langIndexKey)));
+	// 规范化路径 → 全局翻译组下标（同一 key 只保留第一条）
 	const normalizedPages = new Map<string, number>();
 	for (const [path, groupIndex] of Object.entries(full.pages)) {
 		const key = langIndexKey(path);
 		if (!normalizedPages.has(key)) normalizedPages.set(key, groupIndex);
 	}
-	const logicalKeys = new Set(full.logical.map(langIndexKey));
-	const shardCount = langIndexShardCount(normalizedPages.size);
-	const logicalSets: Set<string>[] = Array.from(
-		{ length: shardCount },
-		() => new Set<string>(),
-	);
-	const groupsByShard: Record<string, string>[][] = Array.from(
-		{ length: shardCount },
-		() => [],
-	);
-	const groupIndexMaps: Map<number, number>[] = Array.from(
-		{ length: shardCount },
-		() => new Map<number, number>(),
-	);
-	const pagesByShard: Record<string, number>[] = Array.from(
-		{ length: shardCount },
-		() => ({}),
-	);
+	// 按全局翻译组聚合路径，保证整组进入同一分片
+	const pathsByGroup = new Map<number, string[]>();
 	for (const [key, globalGroup] of normalizedPages) {
-		const shardIndex = langIndexShardOf(key, shardCount);
-		const localMap = groupIndexMaps[shardIndex];
-		let localGroup = localMap.get(globalGroup);
-		if (localGroup === undefined) {
-			localGroup = groupsByShard[shardIndex].length;
-			groupsByShard[shardIndex].push(full.groups[globalGroup] ?? {});
-			localMap.set(globalGroup, localGroup);
-		}
-		pagesByShard[shardIndex][key] = localGroup;
-		if (logicalKeys.has(key)) logicalSets[shardIndex].add(key);
+		const list = pathsByGroup.get(globalGroup);
+		if (list) list.push(key);
+		else pathsByGroup.set(globalGroup, [key]);
 	}
-	const shards: LangIndexShard[] = Array.from(
-		{ length: shardCount },
-		(_, index) => ({
-			logical: Array.from(logicalSets[index]),
-			groups: groupsByShard[index],
-			pages: pagesByShard[index],
-		}),
-	);
-	const main: LangIndexMain = {
+	// 整组打包：尽量把分片填到目标条目数，但绝不拆开同一翻译组
+	const packedGroups: number[][] = [];
+	let current: number[] = [];
+	let currentSize = 0;
+	for (const [globalGroup, paths] of pathsByGroup) {
+		if (
+			current.length > 0 &&
+			currentSize + paths.length > LANG_INDEX_SHARD_TARGET
+		) {
+			packedGroups.push(current);
+			current = [];
+			currentSize = 0;
+		}
+		current.push(globalGroup);
+		currentSize += paths.length;
+	}
+	if (current.length > 0) packedGroups.push(current);
+
+	// 只需一个分片 → 退回 v1 单文件清单（少一次分片请求）
+	if (packedGroups.length <= 1) {
+		const pages: Record<string, Record<string, string>> = {};
+		for (const [key, globalGroup] of normalizedPages) {
+			pages[key] = full.groups[globalGroup] ?? {};
+		}
+		const main: LangIndexSingle = {
+			version: LANG_INDEX_SINGLE_VERSION,
+			defaultLang: full.defaultLang,
+			fallback: full.fallback,
+			logical,
+			pages,
+		};
+		return { main, shards: [] };
+	}
+
+	const routes: Record<string, LangIndexRoute> = {};
+	const shards: LangIndexShard[] = packedGroups.map((groupIds, shardIndex) => {
+		const groups = groupIds.map(
+			(globalGroup) => full.groups[globalGroup] ?? {},
+		);
+		groupIds.forEach((globalGroup, localGroup) => {
+			for (const key of pathsByGroup.get(globalGroup) ?? []) {
+				routes[key] = [shardIndex, localGroup];
+			}
+		});
+		return { groups };
+	});
+	const main: LangIndexShardedMain = {
 		version: LANG_INDEX_VERSION,
 		defaultLang: full.defaultLang,
 		fallback: full.fallback,
 		shardSize: LANG_INDEX_SHARD_TARGET,
 		shards: shards.map((_, index) => `/lang-index/${index}.json`),
+		routes,
+		logical,
 	};
 	return { main, shards };
 }

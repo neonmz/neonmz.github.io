@@ -399,9 +399,10 @@ chunk-by-chunk. Payloads and manifests exclude `/locked/` via
 messages, chooses error pages (`/http/<status>/<lang>/index.html`) and prefetches
 them on language change.
 
-The page-side swup hook (`src/i18n/swup.ts`) consumes the sharded
-`/lang-index.json` (v3) and `/lang-index/<n>.json` artifacts, locating a shard
-with the same FNV-1a hash as the build.
+The page-side swup hook (`src/i18n/swup.ts`) consumes `/lang-index.json`
+(v1 single file when everything fits in one shard, otherwise v3 sharded main
+index plus `/lang-index/<n>.json`), locating a shard through the main index
+`routes` table (translation groups are kept whole in a single shard).
 
 ---
 
