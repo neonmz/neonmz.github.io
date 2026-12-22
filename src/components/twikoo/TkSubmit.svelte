@@ -270,81 +270,47 @@ function closeOwoOnOutside(event: PointerEvent): void {
 }
 
 /**
- * 表情面板 Portal：把面板移到 document.body 并用 position: fixed 跟随触发按钮。
- * 外层卡片与 #swup-container 都有 overflow: hidden，直接绝对定位会被裁切；
- * 挂到 body 后同时按视口空间自动向上/向下翻转并在空间不足时限制高度。
+ * 表情面板 Portal：把面板移到 document.body 并用 position: absolute 按文档坐标定位。
+ * 外层卡片与 #swup-container 都有 overflow: hidden，直接放卡片内会被裁切；
+ * 挂到 body 后脱离裁切，同时使用 absolute（而非 fixed）跟随页面滚动，
+ * 无需监听 scroll / resize / ResizeObserver：面板向下自然伸展，超出视口时
+ * 随文档滚动查看即可（页面下方还有 footer）。
  */
 function owoPanelPortal(
 	node: HTMLDivElement,
 	anchor: HTMLButtonElement | null,
 ) {
 	let trigger = anchor;
-	let frame = 0;
-	let placing = false;
-
-	node.style.position = "fixed";
+	node.style.position = "absolute";
 	node.style.visibility = "hidden";
 	document.body.appendChild(node);
 
 	const place = (): void => {
-		if (placing || !trigger || !trigger.isConnected) return;
-		placing = true;
+		if (!trigger || !trigger.isConnected) return;
 		const gap = 8;
 		const margin = 12;
-		const vw = window.innerWidth;
-		const vh = window.innerHeight;
 		const rect = trigger.getBoundingClientRect();
-
-		// 先还原最大高度再量自然高度（避免 ResizeObserver 来回抖动）
-		node.style.maxHeight = "none";
-		const naturalHeight = node.offsetHeight;
-		const width = node.getBoundingClientRect().width;
-
-		const spaceBelow = vh - (rect.bottom + gap) - margin;
-		const spaceAbove = rect.top - gap - margin;
-		const openUp =
-			spaceBelow < naturalHeight && spaceAbove > spaceBelow;
-		const available = Math.max(0, openUp ? spaceAbove : spaceBelow);
-		const height = Math.min(naturalHeight, available);
-
-		let left = rect.left;
-		left = Math.max(margin, Math.min(left, vw - width - margin));
-		let top = openUp ? rect.top - gap - height : rect.bottom + gap;
-		top = Math.max(margin, Math.min(top, vh - height - margin));
-
-		node.style.maxHeight =
-			naturalHeight > available ? `${Math.floor(available)}px` : "";
+		const scrollX = window.scrollX;
+		const scrollY = window.scrollY;
+		const viewWidth = document.documentElement.clientWidth;
+		const width = node.offsetWidth;
+		const left = Math.max(
+			margin,
+			Math.min(rect.left + scrollX, scrollX + viewWidth - width - margin),
+		);
 		node.style.left = `${Math.round(left)}px`;
-		node.style.top = `${Math.round(top)}px`;
+		node.style.top = `${Math.round(rect.bottom + scrollY + gap)}px`;
 		node.style.visibility = "visible";
-		placing = false;
-	};
-
-	const schedule = (): void => {
-		cancelAnimationFrame(frame);
-		frame = requestAnimationFrame(place);
 	};
 
 	place();
-	window.addEventListener("scroll", schedule, true);
-	window.addEventListener("resize", schedule);
-	window.visualViewport?.addEventListener("resize", schedule);
-	window.visualViewport?.addEventListener("scroll", schedule);
-	const observer = new ResizeObserver(schedule);
-	observer.observe(node);
 
 	return {
 		update(next: HTMLButtonElement | null): void {
 			trigger = next;
-			schedule();
+			place();
 		},
 		destroy(): void {
-			cancelAnimationFrame(frame);
-			observer.disconnect();
-			window.removeEventListener("scroll", schedule, true);
-			window.removeEventListener("resize", schedule);
-			window.visualViewport?.removeEventListener("resize", schedule);
-			window.visualViewport?.removeEventListener("scroll", schedule);
 			node.remove();
 		},
 	};
@@ -1276,13 +1242,12 @@ onMount(() => {
 		align-items: center;
 	}
 	.tk-owo-panel {
-		position: fixed;
+		position: absolute;
 		top: 0;
 		left: 0;
 		z-index: 1000;
 		width: min(21rem, calc(100vw - 3rem));
 		max-width: calc(100vw - 1.5rem);
-		overflow: hidden;
 		padding: 0.45rem;
 		display: flex;
 		flex-direction: column;
