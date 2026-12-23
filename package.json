@@ -70,7 +70,7 @@
     "sanitize-html": "^2.18.2",
     "sharp": "^0.35.6",
     "stylus": "^0.64.0",
-    "svelte": "^5.61.1",
+    "svelte": "^5.63.0",
     "svgo": "^4.1.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
