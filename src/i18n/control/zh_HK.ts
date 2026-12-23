@@ -14,8 +14,6 @@ export const zh_HK: Partial<Record<ControlKey, string>> = {
 	cacheTitle: "快取、離線與私隱",
 	cacheDesc:
 		"控制 Service Worker 的預取、重新整理、離線回退與第三方資源攔截行為。",
-	prefetchOnInstall: "安裝時全量預快取",
-	prefetchOnInstallDesc: "Service Worker 安裝時下載整份清單。關閉可節省流量。",
 	groupPrefetch: "圖片連動預取",
 	groupPrefetchDesc: "開啟同組其中一張圖片後，在背景補齊該組其餘資源。",
 	backgroundSync: "背景自動更新",

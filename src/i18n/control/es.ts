@@ -14,9 +14,6 @@ export const es: Partial<Record<ControlKey, string>> = {
 	cacheTitle: "Caché, sin conexión y privacidad",
 	cacheDesc:
 		"Controla cómo el Service Worker precarga, actualiza, gestiona el modo sin conexión y bloquea solicitudes de terceros.",
-	prefetchOnInstall: "Precarga completa al instalar",
-	prefetchOnInstallDesc:
-		"Descarga todo el manifiesto al instalar el Service Worker. Desactívalo para ahorrar ancho de banda.",
 	groupPrefetch: "Precarga de imágenes enlazadas",
 	groupPrefetchDesc:
 		"Al abrir una imagen de un grupo, obtiene el resto del grupo en segundo plano.",

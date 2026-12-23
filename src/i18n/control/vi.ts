@@ -14,9 +14,6 @@ export const vi: Partial<Record<ControlKey, string>> = {
 	cacheTitle: "Bộ đệm, Ngoại tuyến & Quyền riêng tư",
 	cacheDesc:
 		"Kiểm soát cách Service Worker tải trước, làm mới, xử lý chế độ ngoại tuyến và chặn yêu cầu của bên thứ ba.",
-	prefetchOnInstall: "Tải trước toàn bộ khi cài đặt",
-	prefetchOnInstallDesc:
-		"Tải toàn bộ danh sách khi Service Worker được cài đặt. Tắt để tiết kiệm băng thông.",
 	groupPrefetch: "Tải trước ảnh liên kết",
 	groupPrefetchDesc:
 		"Khi mở một ảnh trong nhóm, tải các ảnh còn lại của nhóm ở chế độ nền.",

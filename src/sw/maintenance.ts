@@ -11,7 +11,7 @@ import { CACHE_NAME, META_CACHE_NAME } from "./config";
 import { memClear, resetCacheHandles } from "./core";
 import { ensureHeaderRules } from "./headers";
 import { sync } from "./manifest";
-import { ensurePrefs, persistPrefs, prefs } from "./prefs";
+import { ensurePrefs, persistPrefs } from "./prefs";
 
 /** 清空全部缓存（内容 + meta + 内存 LRU）并重新同步；控制面板偏好刻意保留 */
 export async function clearAllCaches(): Promise<void> {
@@ -25,8 +25,7 @@ export async function clearAllCaches(): Promise<void> {
 	await resetCacheHandles();
 	// meta 缓存被删了，把面板偏好重新落盘，避免清缓存把用户设置一起清掉
 	await persistPrefs();
-	await sync({
-		mode: prefs.prefetchOnInstall ? "install" : "background",
-	});
+	// 清缓存是用户的显式重建动作，走 install 模式全量预取
+	await sync({ mode: "install" });
 	await ensureHeaderRules();
 }

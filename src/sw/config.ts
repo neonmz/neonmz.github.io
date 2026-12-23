@@ -282,11 +282,13 @@ export const COALESCE = true;
 
 /* ------------------------------ 预下载（清单全量） ------------------------------ */
 
-export const PRECACHE_ALL_ON_INSTALL = true;
 export const PRECACHE_REPORT_PROGRESS = true;
-/** 入口走实时额度，install 会等它 */
-export const PRECACHE_ENTRY_PRIORITY = "HIGH";
-/** 其余走后台额度，install 不等 */
+/**
+ * 入口文件也走后台额度：预下载再猛也不能侵占实时槽，
+ * 否则清单更新期间前台请求（如随机背景图）插队失败或超时。
+ */
+export const PRECACHE_ENTRY_PRIORITY = "LOW";
+/** 其余资源同样走后台额度 */
 export const PRECACHE_REST_PRIORITY = "LOW";
 export const PRECACHE_FILL_MISSING_ON_ACTIVATE = true;
 export const PRECACHE_WARM_PATHS: string[] | null = null;
@@ -451,6 +453,12 @@ export const OPAQUE_TTL_MS: number = 600 * 1000;
 export const OPAQUE_MAX_ENTRIES = 100;
 export const OPAQUE_STALE_WHILE_REVALIDATE = true;
 export const OPAQUE_REVALIDATE_PRIORITY = "IDLE";
+/**
+ * 前台跨源图片的超时：比通用 NETWORK_TIMEOUT_MS 更宽松。
+ * 清单更新期间后台批量下载会争抢带宽，随机图片 API 容易超过 10s；
+ * CSS 背景图一旦失败浏览器不会重试，表现为「更新时背景图加载不出来」。
+ */
+export const OPAQUE_FOREGROUND_TIMEOUT_MS: number = 20000;
 
 /* ------------------------------ 错误页：/http/{status}/{lang}/index.html ------------------------------ */
 

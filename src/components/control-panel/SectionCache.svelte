@@ -140,16 +140,6 @@ onMount(() => {
 <Section title={ct("cacheTitle", $language)} desc={ct("cacheDesc", $language)}>
 	<div class="text-90">
 		<Row
-			label={ct("prefetchOnInstall", $language)}
-			desc={ct("prefetchOnInstallDesc", $language)}
-		>
-			<Toggle
-				checked={$prefs.prefetchOnInstall}
-				label={ct("prefetchOnInstall", $language)}
-				onchange={(v) => updatePrefs({ prefetchOnInstall: v })}
-			/>
-		</Row>
-		<Row
 			label={ct("groupPrefetch", $language)}
 			desc={ct("groupPrefetchDesc", $language)}
 		>

@@ -19,6 +19,8 @@ import {
 	NAV_CANDIDATES,
 	NAV_FALLBACK_ONLINE,
 	NAV_FALLBACK_SKIP_IF_HAS_EXTENSION,
+	NETWORK_TIMEOUT_MS,
+	OPAQUE_FOREGROUND_TIMEOUT_MS,
 	OPAQUE_INDEX_KEY,
 	OPAQUE_MAX_ENTRIES,
 	OPAQUE_REVALIDATE_PRIORITY,
@@ -375,21 +377,37 @@ export async function handleOpaque(
 			ctx.waitUntil(revalidateOpaque(key));
 			return hit;
 		}
-		await cache.delete(key).catch(() => false);
-		await deleteTtl(key);
+		// 过期副本先留着做 stale-if-error：只有新图成功写盘后才由 putOpaque 覆盖。
+		// 否则清单更新期间的一次网络抖动就会把背景图打空，CSS 背景图又不会重试。
 	}
 
 	// 跨源资源：本源不可达也照样尝试加载（CDN 通常独立于本站存活）
 	if (!isReachable(url.origin))
-		return new Response("", { status: 504, statusText: "Gateway Timeout" });
+		return (
+			hit || new Response("", { status: 504, statusText: "Gateway Timeout" })
+		);
 
-	try {
-		const res = await scheduledFetch(
+	// 前台图片给更宽松的超时；后台刷新仍用通用超时
+	const networkTimeout =
+		priority < P.LOW ? OPAQUE_FOREGROUND_TIMEOUT_MS : NETWORK_TIMEOUT_MS;
+	const fetchImage = (): Promise<Response> =>
+		scheduledFetch(
 			key,
 			priority,
 			OPAQUE_INIT,
 			priority >= P.LOW ? QUEUE_TIMEOUT_MS : 0,
+			networkTimeout,
 		);
+	try {
+		let res: Response;
+		try {
+			res = await fetchImage();
+		} catch (err) {
+			// CSS 背景图失败后浏览器不会重试；清单更新期间的一次瞬时失败
+			// 会让背景空掉，前台请求额外重试一次
+			if (priority >= P.LOW || !isOnline()) throw err;
+			res = await fetchImage();
+		}
 		markNetOk(url.origin);
 		if (res && (res.ok || res.type === "opaque"))
 			ctx.waitUntil(putOpaque(cache, key, res.clone()));

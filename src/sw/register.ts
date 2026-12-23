@@ -598,7 +598,7 @@ export function precache(): void {
 /**
  * 下发运行时缓存策略（合并式：只传要改的字段）。
  * SW 收到后立即生效并持久化，进程被回收重启也不会丢。
- * 例：setPrefs({ prefetchOnInstall: false, imageCacheMinutes: 60 })
+ * 例：setPrefs({ backgroundSync: false, imageCacheMinutes: 60 })
  */
 export function setPrefs(patch: Partial<SwPrefs>): void {
 	currentPrefs = Object.assign({}, currentPrefs, patch);

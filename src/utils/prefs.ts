@@ -164,7 +164,6 @@ function writeStorage(p: Prefs): void {
 		commentLanguage: p.commentLanguage,
 		showExtraPages: p.showExtraPages,
 		showAccountEntry: p.showAccountEntry,
-		prefetchOnInstall: p.prefetchOnInstall,
 		groupPrefetch: p.groupPrefetch,
 		backgroundSync: p.backgroundSync,
 		memoryCache: p.memoryCache,
@@ -185,7 +184,6 @@ function writeStorage(p: Prefs): void {
 
 function pickSwPrefs(p: Prefs): SwPrefs {
 	return {
-		prefetchOnInstall: p.prefetchOnInstall,
 		groupPrefetch: p.groupPrefetch,
 		backgroundSync: p.backgroundSync,
 		memoryCache: p.memoryCache,

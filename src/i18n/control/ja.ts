@@ -16,9 +16,6 @@ export const ja: Partial<Record<ControlKey, string>> = {
 	cacheTitle: "キャッシュ・オフライン・プライバシー",
 	cacheDesc:
 		"Service Worker の先読み、更新、オフライン時のフォールバック、サードパーティリソースのブロックを設定します。",
-	prefetchOnInstall: "インストール時に全件先読み",
-	prefetchOnInstallDesc:
-		"Service Worker のインストール時にマニフェスト全体を取得します。オフにすると通信量を節約できます。",
 	groupPrefetch: "画像の連動先読み",
 	groupPrefetchDesc:
 		"同じグループの画像を 1 枚開いたら、残りをバックグラウンドで取得します。",

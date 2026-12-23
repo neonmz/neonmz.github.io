@@ -14,9 +14,6 @@ export const th: Partial<Record<ControlKey, string>> = {
 	cacheTitle: "แคช ออฟไลน์ และความเป็นส่วนตัว",
 	cacheDesc:
 		"ควบคุมวิธีที่ Service Worker ดึงข้อมูลล่วงหน้า รีเฟรช จัดการโหมดออฟไลน์ และบล็อกคำขอจากบุคคลที่สาม",
-	prefetchOnInstall: "ดึงทั้งหมดเมื่อติดตั้ง",
-	prefetchOnInstallDesc:
-		"ดาวน์โหลดรายการทั้งหมดเมื่อติดตั้ง Service Worker ปิดเพื่อประหยัดแบนด์วิดท์",
 	groupPrefetch: "ดึงรูปที่เชื่อมโยงล่วงหน้า",
 	groupPrefetchDesc: "เมื่อเปิดรูปหนึ่งในกลุ่ม จะดึงรูปที่เหลือในกลุ่มเบื้องหลัง",
 	backgroundSync: "อัปเดตเบื้องหลัง",

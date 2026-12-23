@@ -14,9 +14,6 @@ export const en = {
 	cacheTitle: "Cache, Offline & Privacy",
 	cacheDesc:
 		"Control how the Service Worker prefetches and refreshes resources, handles offline fallback and blocks third-party requests.",
-	prefetchOnInstall: "Full prefetch on install",
-	prefetchOnInstallDesc:
-		"Download the whole manifest when the Service Worker is installed. Turn it off to save bandwidth.",
 	groupPrefetch: "Linked image prefetch",
 	groupPrefetchDesc:
 		"When one image of a group is opened, fetch the rest of the group in the background.",

@@ -14,9 +14,6 @@ export const tr: Partial<Record<ControlKey, string>> = {
 	cacheTitle: "Önbellek, Çevrimdışı ve Gizlilik",
 	cacheDesc:
 		"Service Worker'ın kaynakları nasıl önceden yükleyip yenileyeceğini, çevrimdışı yedeği nasıl yöneteceğini ve üçüncü taraf isteklerini nasıl engelleyeceğini kontrol edin.",
-	prefetchOnInstall: "Kurulumda tam ön yükleme",
-	prefetchOnInstallDesc:
-		"Service Worker kurulduğunda tüm bildirimi indir. Bant genişliğinden tasarruf etmek için kapatın.",
 	groupPrefetch: "Bağlı resim ön yükleme",
 	groupPrefetchDesc:
 		"Bir gruptaki resim açıldığında grubun kalanını arka planda getir.",

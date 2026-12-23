@@ -14,9 +14,6 @@ export const ko: Partial<Record<ControlKey, string>> = {
 	cacheTitle: "캐시, 오프라인 및 개인정보",
 	cacheDesc:
 		"Service Worker가 리소스를 미리 불러오고, 새로 고치고, 오프라인 폴백을 처리하고, 서드파티 요청을 차단하는 방식을 제어합니다.",
-	prefetchOnInstall: "설치 시 전체 미리 불러오기",
-	prefetchOnInstallDesc:
-		"Service Worker 설치 시 전체 매니페스트를 다운로드합니다. 대역폭을 절약하려면 끄세요.",
 	groupPrefetch: "연결된 이미지 미리 불러오기",
 	groupPrefetchDesc:
 		"그룹의 이미지 하나를 열면 나머지 이미지를 백그라운드에서 가져옵니다.",

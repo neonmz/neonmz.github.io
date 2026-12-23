@@ -92,7 +92,6 @@ function maybeSyncOnNavigation(event: ExtendableEvent): void {
 	event.waitUntil(
 		(async () => {
 			await sync({ mode: "background" }).catch(() => undefined);
-			if (!prefs.prefetchOnInstall) return;
 			const nowFill = Date.now();
 			if (nowFill - lastNavFill < NAV_FILL_MISSING_INTERVAL_MS) return;
 			lastNavFill = nowFill;
@@ -129,14 +128,13 @@ sw.addEventListener("install", (event) => {
 		(async () => {
 			await getCache();
 			await ensurePrefs();
-			// 全量预缓存：等入口文件，其余丢后台；关闭后只同步清单，不主动下载
-			if (prefs.prefetchOnInstall) {
-				await sync({ mode: "install" });
-			} else {
-				await sync({ mode: "manifest-only" });
-				await warmMemory();
-			}
-			await ensureHeaderRules();
+			// install 只做本地初始化，不发任何网络请求：
+			// 清单存在跨版本共享的 app-meta-v1 里，旧 SW 运行时已持续同步落盘，
+			// 新 SW 启动后 loadStoredSet() 直接可读，无需在 install 重新拉一遍。
+			// 清单刷新与文件补齐全交给 activate 之后的后台队列（sync / fillMissing），
+			// 响应头规则在 activate 与 onManifestChange 里加载。
+			// 避免 install waitUntil 被网络拖住导致新 SW 长时间停在 installing、
+			// 浏览器无法激活、skipWaiting 也无效（「SW 更新要几十秒才接管」）。
 		})(),
 	);
 });
@@ -166,8 +164,7 @@ sw.addEventListener("activate", (event) => {
 			/* noop */
 		}
 		try {
-			if (prefs.prefetchOnInstall && PRECACHE_FILL_MISSING_ON_ACTIVATE)
-				await fillMissing();
+			if (PRECACHE_FILL_MISSING_ON_ACTIVATE) await fillMissing();
 		} catch {
 			/* noop */
 		}

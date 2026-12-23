@@ -14,9 +14,6 @@ export const id: Partial<Record<ControlKey, string>> = {
 	cacheTitle: "Cache, Luring & Privasi",
 	cacheDesc:
 		"Kontrol cara Service Worker melakukan pramuat, menyegarkan, menangani mode luring, dan memblokir permintaan pihak ketiga.",
-	prefetchOnInstall: "Pramuat penuh saat pemasangan",
-	prefetchOnInstallDesc:
-		"Unduh seluruh manifes saat Service Worker dipasang. Matikan untuk menghemat bandwidth.",
 	groupPrefetch: "Pramuat gambar tertaut",
 	groupPrefetchDesc:
 		"Saat satu gambar dalam grup dibuka, ambil sisa grup di latar belakang.",

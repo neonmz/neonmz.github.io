@@ -407,11 +407,12 @@ export function scheduledFetch(
 	priority: number,
 	init?: RequestInit,
 	queueTimeoutMs = 0,
+	networkTimeoutMs: number = NETWORK_TIMEOUT_MS,
 ): Promise<Response> {
 	const run = (): Promise<Response> =>
 		scheduler.add(
 			priority,
-			() => fetchWithTimeout(url, NETWORK_TIMEOUT_MS, init),
+			() => fetchWithTimeout(url, networkTimeoutMs, init),
 			queueTimeoutMs,
 		);
 

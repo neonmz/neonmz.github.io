@@ -2,7 +2,6 @@
  * 控制面板 / Service Worker 共享的运行时偏好。
  *
  * 这里的默认值与 src/sw/config.ts 里的构建期常量保持一致：
- *   prefetchOnInstall      ← PRECACHE_ALL_ON_INSTALL
  *   groupPrefetch          ← GROUP_PREFETCH_ENABLED
  *   memoryCache            ← MEMORY_ENABLED
  *   cacheOutsideManifest   ← CACHE_OUTSIDE_MANIFEST
@@ -13,8 +12,6 @@
  */
 
 export interface SwPrefs {
-	/** 安装 SW 时全量预缓存清单（关掉后只做后台增量） */
-	prefetchOnInstall: boolean;
 	/** 同 group 资源联动预取（清单里 group= pragma） */
 	groupPrefetch: boolean;
 	/** 允许后台自动检查更新（导航触发 + 页面定时轮询） */
@@ -38,7 +35,6 @@ export interface SwPrefs {
 }
 
 export const DEFAULT_SW_PREFS: SwPrefs = {
-	prefetchOnInstall: true,
 	groupPrefetch: true,
 	backgroundSync: true,
 	memoryCache: true,
@@ -55,7 +51,6 @@ export const DEFAULT_SW_PREFS: SwPrefs = {
 export const IMAGE_TTL_OPTIONS: number[] = [10, 30, 60, 360, 1440, 10080];
 
 const SW_BOOL_KEYS = [
-	"prefetchOnInstall",
 	"groupPrefetch",
 	"backgroundSync",
 	"memoryCache",

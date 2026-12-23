@@ -230,10 +230,10 @@ ones when dynamic specs are rebuilt.
   priority relationship is safe.
 - **Network state**: reachability is tracked per origin; `navigator.onLine` and
   SW-reported online state drive `isOnline()` / `isReachable(origin)`.
-- **Install / activate**: install prefetches depending on `prefs.prefetchOnInstall`
-  (entry files first; rest in background); activate cleans old caches, claims
-  clients, fills missing files, prefetches error pages, warms memory and may
-  probe CDNs.
+- **Install / activate**: install only does local init (no network) so the new
+  SW can activate and take over immediately; activate cleans old caches, claims
+  clients, then fills missing files, prefetches error pages, warms memory and
+  may probe CDNs in the background.
 - **Update detection**: manifest diffs broadcast `sw:update` (merged to one
   broadcast per sync); `update.ts` surfaces update prompts.
 
@@ -353,7 +353,7 @@ SW network fetches for same-origin URLs are transparently sent to the CDN via
   `ensurePrefs()` before reading user choices.
 - `sanitizeSwPrefs` validates booleans, numeric TTL, and string allowlists.
 - Relevant fields:
-  - cache: `prefetchOnInstall`, `groupPrefetch`, `backgroundSync`, `memoryCache`,
+  - cache: `groupPrefetch`, `backgroundSync`, `memoryCache`,
     `cacheOutsideManifest`, `offlineFallback`, `imageCacheMinutes`,
     `imageBackgroundRefresh`;
   - privacy: `blockThirdParty`, `thirdPartyAllow`, `thirdPartyCustom`.
