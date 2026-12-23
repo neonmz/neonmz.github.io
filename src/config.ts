@@ -360,6 +360,11 @@ export const authConfig: { apiBase: string } = {
 	).replace(/\/$/, ""),
 };
 
+/** MoeCounter 站点计数接口地址（PUBLIC_COUNTER_ENDPOINT；仍可被 backend-override 覆盖） */
+export const counterConfig: { endpoint: string } = {
+	endpoint: String(import.meta.env.PUBLIC_COUNTER_ENDPOINT ?? "").trim(),
+};
+
 export const isPublicRepository: boolean =
 	import.meta.env.IS_PUBLIC_REPO === "true";
 export const githubRepository: string | undefined = import.meta.env

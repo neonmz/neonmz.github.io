@@ -9,6 +9,11 @@
 import md5 from "blueimp-md5";
 import { twikooConfig } from "@/config";
 import { resolveBackendAddress } from "@/utils/backend-override";
+import {
+	enqueueTwikooRequest,
+	TwikooHttpStatusError,
+	TwikooProtocolError,
+} from "@/utils/twikoo-batch";
 
 const TOKEN_KEY = "twikoo-access-token";
 
@@ -80,33 +85,24 @@ async function call<T extends Record<string, unknown>>(
 	const url = resolveBackendAddress("twikoo", twikooConfig.envId ?? "");
 	if (!url) throw new TwikooAdminError("Twikoo 后端地址未配置");
 	const accessToken = getTwikooToken();
-	let response: Response;
+	let raw: Record<string, unknown>;
 	try {
-		response = await fetch(url, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				...(accessToken ? { accessToken } : {}),
-				event,
-				...data,
-				envId: url,
-			}),
+		raw = await enqueueTwikooRequest(url, {
+			...(accessToken ? { accessToken } : {}),
+			event,
+			...data,
+			envId: url,
 		});
 	} catch (error) {
+		if (error instanceof TwikooHttpStatusError) {
+			throw new TwikooAdminError(`Twikoo 后端请求失败（HTTP ${error.status}）`);
+		}
+		if (error instanceof TwikooProtocolError) {
+			throw new TwikooAdminError("Twikoo 后端返回格式异常");
+		}
 		throw new TwikooAdminError(
 			`无法连接 Twikoo 后端（${errorMessage(error)}）`,
 		);
-	}
-	if (!response.ok) {
-		throw new TwikooAdminError(
-			`Twikoo 后端请求失败（HTTP ${response.status}）`,
-		);
-	}
-	let raw: Record<string, unknown>;
-	try {
-		raw = (await response.json()) as Record<string, unknown>;
-	} catch {
-		throw new TwikooAdminError("Twikoo 后端返回格式异常");
 	}
 	const result = (raw.result ?? raw) as Record<string, unknown>;
 	if (typeof result.code === "number" && result.code !== 0) {

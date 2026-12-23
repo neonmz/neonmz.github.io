@@ -14,7 +14,12 @@
 import { twikooConfig } from "@/config";
 import { resolveBackendAddress } from "@/utils/backend-override";
 import { enhanceCodeBlocks } from "@/utils/ec-render";
-import { fetchText, TwikooFetchTimeoutError } from "./http";
+import {
+	enqueueTwikooRequest,
+	TwikooHttpStatusError,
+	TwikooProtocolError,
+} from "@/utils/twikoo-batch";
+import { TwikooFetchTimeoutError } from "./http";
 
 /** TwikooError kind 八分类（分类表；CORS 仅为兼容保留，实际不再抛出）*/
 export type TwikooErrorKind =
@@ -212,53 +217,49 @@ async function httpCall(
 	url: string,
 	payload: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-	let body: string;
+	let bodyPayload: Record<string, unknown>;
 	try {
 		const accessToken = localStorage.getItem("twikoo-access-token");
-		body = JSON.stringify({ accessToken, ...payload, envId: url });
+		bodyPayload = { accessToken, ...payload };
 	} catch (e) {
 		throw new TwikooError("NETWORK", "无法连接到后端", {
 			rawMessage: getErrorMessage(e),
 		});
 	}
 	try {
-		const { response, text } = await fetchText(url, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body,
-		});
-		const { status } = response;
-		if (status === 200) {
-			try {
-				const result = JSON.parse(text) as Record<string, unknown>;
-				if (result.accessToken) {
-					localStorage.setItem(
-						"twikoo-access-token",
-						typeof result.accessToken === "string" ? result.accessToken : "",
-					);
-				}
-				return result;
-			} catch {
-				throw new TwikooError("UNKNOWN", "后端返回格式异常", {
-					rawMessage: text.slice(0, 200),
-				});
-			}
+		const result = await enqueueTwikooRequest(url, bodyPayload);
+		if (result.accessToken) {
+			localStorage.setItem(
+				"twikoo-access-token",
+				typeof result.accessToken === "string" ? result.accessToken : "",
+			);
 		}
-		const details = { httpStatus: status, rawMessage: text.slice(0, 200) };
-		if (status === 404)
-			throw new TwikooError("NOT_FOUND", "接口地址不存在", details);
-		if (status === 401 || status === 403) {
-			throw new TwikooError("CLIENT_ERROR", "认证失败，请重新登录", details);
-		}
-		if (status === 429)
-			throw new TwikooError("REJECTED", "请求过于频繁", details);
-		if (status >= 500)
-			throw new TwikooError("SERVER_ERROR", "后端异常", details);
-		throw new TwikooError("CLIENT_ERROR", `请求失败（${status}）`, details);
+		return result;
 	} catch (e) {
 		if (e instanceof TwikooError) throw e;
 		if (e instanceof TwikooFetchTimeoutError) {
 			throw new TwikooError("TIMEOUT", "请求超时", { rawMessage: e.message });
+		}
+		if (e instanceof TwikooHttpStatusError) {
+			const details = {
+				httpStatus: e.status,
+				rawMessage: e.text.slice(0, 200),
+			};
+			if (e.status === 404)
+				throw new TwikooError("NOT_FOUND", "接口地址不存在", details);
+			if (e.status === 401 || e.status === 403) {
+				throw new TwikooError("CLIENT_ERROR", "认证失败，请重新登录", details);
+			}
+			if (e.status === 429)
+				throw new TwikooError("REJECTED", "请求过于频繁", details);
+			if (e.status >= 500)
+				throw new TwikooError("SERVER_ERROR", "后端异常", details);
+			throw new TwikooError("CLIENT_ERROR", `请求失败（${e.status}）`, details);
+		}
+		if (e instanceof TwikooProtocolError) {
+			throw new TwikooError("UNKNOWN", "后端返回格式异常", {
+				rawMessage: e.text.slice(0, 200),
+			});
 		}
 		// 浏览器不会向脚本暴露网络失败与 CORS 拦截的可靠区别（两者都是无响应体），
 		// 统一按网络不可达分类，跨域拦截的可能性由展示层文案说明。

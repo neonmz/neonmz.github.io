@@ -115,7 +115,9 @@ const config = JSON.stringify({
 	}
 </style>
 <script>
+	import { counterConfig } from "@/config";
 	import { resolveBackendAddress } from "@/utils/backend-override";
+	import { enqueueTwikooRequest } from "@/utils/twikoo-batch";
 	interface MoeCounterConfig {
 		base: string;
 		theme: string;
@@ -205,10 +207,7 @@ const config = JSON.stringify({
 	function readCfg(el: HTMLElement): MoeCounterConfig | null {
 		try {
 			const cfg = JSON.parse(el.dataset.config ?? "{}") as MoeCounterConfig;
-			cfg.endpoint = resolveBackendAddress(
-				"counter",
-				String(import.meta.env.PUBLIC_COUNTER_ENDPOINT ?? "").trim(),
-			);
+			cfg.endpoint = resolveBackendAddress("counter", counterConfig.endpoint);
 			// 控制面板的主题 / 高度覆盖（面板写在 neon:prefs 里，这里只读不依赖其模块）
 			try {
 				const raw = localStorage.getItem("neon:prefs");
@@ -246,13 +245,10 @@ const config = JSON.stringify({
 		payload: Record<string, unknown>,
 	): Promise<CounterPayload | null> {
 		try {
-			const res = await fetch(endpoint, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify(payload),
-			});
-			if (!res.ok) return null;
-			const data = (await res.json()) as CounterPayload;
+			const data = (await enqueueTwikooRequest(
+				endpoint,
+				payload,
+			)) as CounterPayload;
 			return Number(data?.code) === 0 ? data : null;
 		} catch {
 			return null;
