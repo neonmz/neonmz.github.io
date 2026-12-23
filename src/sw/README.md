@@ -101,7 +101,14 @@ canonical cache key.
 | `security.ts`           | Configurable allowlist/denylist XSS/third-party injection guard and security log/stats.                                                                                  |
 | `third-party.ts`        | Full third-party resource blocking with per-destination placeholders, dynamic allowlist and blocked-host recording.                                                      |
 | `cdn.ts`                | Idle multi-CDN probing (integrity, CORS, latency/speed vs hosted origin) and transparent CDN proxying.                                                                   |
-| `manifest/index.ts`     | Manifest facade: lookups, batch downloads, group prefetch, `on-request` scope refresh, sync orchestration, missing fill, memory warm-up.                                 |
+| `manifest/index.ts`     | Manifest facade: re-exports the public API unchanged (consumers keep importing `./manifest`).                                                                            |
+| `manifest/lookup.ts`    | Manifest readiness, directory URL normalization, per-scope empty-bucket lookup.                                                                                          |
+| `manifest/download.ts`  | Bounded-concurrency batch downloads into Cache Storage with in-flight dedupe and progress callbacks.                                                                     |
+| `manifest/group.ts`     | `group=` linked prefetch on background quota, with cooldown and `grouptrigger` gating.                                                                                   |
+| `manifest/refresh.ts`   | Single-bucket refresh and `on-request` scope-triggered background refresh.                                                                                              |
+| `manifest/sync.ts`      | Sync orchestration, dynamic manifest discovery, cache diff and precache download scheduling.                                                                             |
+| `manifest/fill.ts`      | Missing-cache fill and memory LRU warm-up.                                                                                                                              |
+| `manifest/shared.ts`    | Shared pure helpers: scope matching, bucket/pragmas comparison, cache key scanning and invalidation.                                                                     |
 | `manifest/parse.ts`     | Strict manifest parser/serializer, `#meta` directives, pragma parsing, entry URL resolution.                                                                             |
 | `manifest/store.ts`     | Per-manifest buckets persisted in meta storage, status stamps, sub-manifest cache, container signatures, "downloaded" accounting.                                        |
 | `manifest/registry.ts`  | Hardcoded manifest specs + dynamic manifest registration from `manifest` pragma entries.                                                                                 |
