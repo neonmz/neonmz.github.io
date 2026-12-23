@@ -1,12 +1,11 @@
 /**
  * Twikoo 管理端 API 客户端（HTTP 形态，对应 ../twikoo 后端）。
  *
- * 协议（与 Twikoo 1.x/2.x 一致）：
+ * 协议：
  *  - POST JSON 到 twikooConfig.envId，载荷 `{ accessToken, event, ...data, envId }`；
- *  - 管理密码载荷 = md5(明文)，同时作为 accessToken 存 localStorage `twikoo-access-token`；
+ *  - 登录直接发送明文密码；成功后由后端签发随机 accessToken，存 localStorage `twikoo-access-token`；
  *  - 响应 `code !== 0` 视为业务错误，message 直接展示。
  */
-import md5 from "blueimp-md5";
 import { twikooConfig } from "@/config";
 import { resolveBackendAddress } from "@/utils/backend-override";
 import {
@@ -120,11 +119,13 @@ export function isNeedLoginError(error: unknown): boolean {
 	return error instanceof TwikooAdminError && error.code === 1024;
 }
 
-/** 登录：md5(明文) 作为密码载荷，成功后同时作为 accessToken 保存 */
+/** 登录：直接发送明文密码，保存后端签发的随机 accessToken */
 export async function loginTwikoo(password: string): Promise<void> {
-	const hash = md5(password);
-	await call("LOGIN", { password: hash });
-	setTwikooToken(hash);
+	const result = await call<{ accessToken?: unknown }>("LOGIN", { password });
+	if (typeof result.accessToken !== "string" || !result.accessToken) {
+		throw new TwikooAdminError("登录响应缺少 accessToken");
+	}
+	setTwikooToken(result.accessToken);
 }
 
 export function logoutTwikoo(): void {
@@ -160,7 +161,7 @@ export async function getTwikooPasswordStatus(): Promise<{
 
 /** 首次设置管理密码（服务端仅在库中无密码时允许） */
 export async function setupTwikooPassword(password: string): Promise<void> {
-	await call("SET_PASSWORD", { password: md5(password) });
+	await call("SET_PASSWORD", { password });
 }
 
 /** 管理员读取全量配置 */
