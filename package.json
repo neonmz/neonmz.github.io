@@ -42,7 +42,7 @@
     "astro-html-minifier-next": "^5.1.0",
     "astro-icon": "^1.2.0",
     "blueimp-md5": "^2.19.0",
-    "dompurify": "^3.5.0",
+    "dompurify": "^3.5.1",
     "expressive-code": "^0.44.4",
     "fflate": "0.8.4",
     "hastscript": "^9.0.3",
