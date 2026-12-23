@@ -90,8 +90,7 @@
     "postcss-import": "^17.0.1",
     "postcss-value-parser": "4.2.0",
     "terser": "^5.51",
-    "vite": "^7.3.8",
-    "sass": "^1.80.4"
+    "vite": "^7.3.8"
   },
   "packageManager": "pnpm@12.30.1"
 }
