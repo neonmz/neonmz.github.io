@@ -11,7 +11,7 @@ import { fetchText } from "@/components/twikoo/utils/http";
 /** 批量事件名（与后端 api-src/index.js 保持一致） */
 export const TWIKOO_BATCH_EVENT = "TWIKOO_BATCH";
 /** 合并窗口（毫秒） */
-export const TWIKOO_BATCH_WINDOW_MS = 50;
+export const TWIKOO_BATCH_WINDOW_MS = 100;
 /** 单批最多条数（与后端上限一致） */
 export const TWIKOO_BATCH_MAX = 20;
 

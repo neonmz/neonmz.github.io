@@ -17,7 +17,7 @@ const style = Astro.props.style;
         before:w-1 before:h-4 before:rounded-md before:bg-[var(--primary)]
         before:absolute before:left-[-16px] before:top-[5.5px]" data-i18n-key={I18nKey.comments}>{i18n(I18nKey.comments)}</div>
         <div id="comments" class:list={["collapse-wrapper px-4", className]} style={style}>
-            <TwikooApp client:only="svelte"></TwikooApp>
+            <TwikooApp client:idle></TwikooApp>
         </div>
     </div>
 </div>

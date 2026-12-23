@@ -36,8 +36,8 @@ export interface OwoPackage {
 /** OwO 全量数据（包名 → 包内容） */
 export type OwoData = Record<string, OwoPackage>;
 
-/** HTML 即使清洗过也在不挂载的 template 中解析 */
-const template = document.createElement("template");
+/** 不挂载的 template（惰性创建，避免 SSR 阶段访问 document） */
+let template: HTMLTemplateElement | null = null;
 
 /**
  * 从表情 HTML 片段中取出首张图片，兼容前导空白和包裹元素。
@@ -46,6 +46,7 @@ const template = document.createElement("template");
  */
 function getImg(html: string): HTMLImageElement | null {
 	try {
+		template ??= document.createElement("template");
 		template.innerHTML = DOMPurify.sanitize(html);
 		return template.content.querySelector("img");
 	} catch (e) {
