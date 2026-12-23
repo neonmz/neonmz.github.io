@@ -105,9 +105,9 @@ canonical cache key.
 | `manifest/lookup.ts`    | Manifest readiness, directory URL normalization, per-scope empty-bucket lookup.                                                                                          |
 | `manifest/download.ts`  | Bounded-concurrency batch downloads into Cache Storage with in-flight dedupe and progress callbacks.                                                                     |
 | `manifest/group.ts`     | `group=` linked prefetch on background quota, with cooldown and `grouptrigger` gating.                                                                                   |
-| `manifest/refresh.ts`   | Single-bucket refresh and `on-request` scope-triggered background refresh.                                                                                              |
+| `manifest/refresh.ts`   | Single-bucket refresh and `on-request` scope-triggered background refresh.                                                                                               |
 | `manifest/sync.ts`      | Sync orchestration, dynamic manifest discovery, cache diff and precache download scheduling.                                                                             |
-| `manifest/fill.ts`      | Missing-cache fill and memory LRU warm-up.                                                                                                                              |
+| `manifest/fill.ts`      | Missing-cache fill and memory LRU warm-up.                                                                                                                               |
 | `manifest/shared.ts`    | Shared pure helpers: scope matching, bucket/pragmas comparison, cache key scanning and invalidation.                                                                     |
 | `manifest/parse.ts`     | Strict manifest parser/serializer, `#meta` directives, pragma parsing, entry URL resolution.                                                                             |
 | `manifest/store.ts`     | Per-manifest buckets persisted in meta storage, status stamps, sub-manifest cache, container signatures, "downloaded" accounting.                                        |
