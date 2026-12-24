@@ -627,12 +627,28 @@ export const MANIFEST_ONLY_INCLUDE_NAVIGATION = true;
 /** 路径白名单（前缀）；null = 全部同源路径 */
 export const MANIFEST_ONLY_INCLUDE_PREFIX: string[] | null = null;
 /**
+ * RSS feed 路径前缀：由阅读器直接拉取，不进清单、也不由 SW 接管缓存。
+ * 与 scripts/postbuild/config/hash-manifest.config.mjs 的 filter.exclude 对齐。
+ */
+export const RSS_EXCLUDE_PREFIX: string[] = [
+	"/rss.xml",
+	"/rss/",
+	"/changelog/rss.xml",
+	"/changelog/rss/",
+];
+
+/**
  * 路径黑名单（前缀）；这些路径始终回源。
  * /http/ 排除错误页自身请求避免自指；/locked/ 不进清单，
  * 由加密流程直接按需拉取，因此也必须跳过 manifestOnly 的 404 判定。
+ * RSS_EXCLUDE_PREFIX 不进清单也不由 SW 缓存，同样跳过 manifestOnly 的 404 判定。
  * /mct/ 与 /OwO/ 已由各自的 scoped 清单（MANIFEST_URLS）接管，不再排除。
  */
-export const MANIFEST_ONLY_EXCLUDE_PREFIX: string[] = ["/http/", "/locked/"];
+export const MANIFEST_ONLY_EXCLUDE_PREFIX: string[] = [
+	"/http/",
+	"/locked/",
+	...RSS_EXCLUDE_PREFIX,
+];
 /** 视为 404 的状态码 */
 export const MANIFEST_ONLY_STATUS = 404;
 /**

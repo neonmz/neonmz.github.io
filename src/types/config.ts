@@ -207,6 +207,17 @@ export type ExpressiveCodeConfig = {
 	themeDark: string;
 };
 
+export type RssConfig = {
+	/** 是否启用显示语言段 {l1}（缺失时按 fallbackDisplayLang 显示，默认 en） */
+	enableDisplayLang: boolean;
+	/** 是否启用分类 / 标签段 {kind}/{name} */
+	enableTaxonomy: boolean;
+	/** 是否启用过滤语言段 {l2}（需要 enableTaxonomy 才能生成子 feed 的过滤） */
+	enableFilterLang: boolean;
+	/** l1 段缺失或被禁用时使用的显示语言 */
+	fallbackDisplayLang: string;
+};
+
 export type TwikooConfig = {
 	/** 后端地址（HTTP 形态）或云开发 envId */
 	envId?: string;

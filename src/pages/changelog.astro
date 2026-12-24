@@ -8,8 +8,9 @@ import {
 	type ChangelogEntry,
 	getSortedChangelogEntries,
 } from "@utils/changelog";
-import { url } from "@utils/url-utils";
+import { absoluteUrl, url } from "@utils/url-utils";
 import type { Page } from "astro";
+import { siteConfig } from "@/config";
 
 const allEntries = await getSortedChangelogEntries();
 const entries = allEntries.slice(0, PAGE_SIZE);
@@ -37,5 +38,12 @@ const page: Page<ChangelogEntry> = {
 	title={i18n(I18nKey.changelog)}
 	description={i18n(I18nKey.changelogDescription)}
 >
+	<link
+		slot="head"
+		rel="alternate"
+		type="application/rss+xml"
+		title={`${i18n(I18nKey.changelog)} - ${siteConfig.title}`}
+		href={absoluteUrl("/changelog/rss.xml", Astro.site ?? undefined)}
+	/>
 	<ChangelogList entries={entries} page={page} />
 </MainGridLayout>

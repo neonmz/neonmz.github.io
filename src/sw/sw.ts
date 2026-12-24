@@ -21,6 +21,7 @@ import {
 	OPAQUE_DESTINATIONS,
 	OPAQUE_ENABLED,
 	PRECACHE_FILL_MISSING_ON_ACTIVATE,
+	RSS_EXCLUDE_PREFIX,
 	routing,
 	THIRD_PARTY_BLOCK_ENABLED,
 } from "./config";
@@ -249,6 +250,9 @@ sw.addEventListener("fetch", (event) => {
 
 	if (req.method !== "GET") return;
 	const pathname = url.pathname;
+
+	// RSS feed 由阅读器直接回源，不进清单也不做 SW 缓存（避免大量小文件膨胀清单）。
+	if (RSS_EXCLUDE_PREFIX.some((prefix) => pathname.startsWith(prefix))) return;
 
 	// —— magic 调试命令路径检测（/_sw/<cmd>）。是否接管由 handleMagicUrl 依据
 	//    请求上下文判定（仅地址栏直输等导航请求；评论区 img / 站内链接点击等

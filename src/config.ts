@@ -12,6 +12,7 @@ import type {
 	MusicConfig as MusicConfigType,
 	NavBarConfig,
 	ProfileConfig,
+	RssConfig as RssConfigType,
 	SiteConfig,
 	TwikooConfig,
 } from "./types/config";
@@ -338,6 +339,20 @@ export const expressiveCodeConfig: ExpressiveCodeConfig = {
 	// 主题的切换由 astro.config.mjs 里的 themeCssSelector 绑定到 .dark class 完成。
 	themeLight: "github-light",
 	themeDark: "github-dark",
+};
+
+/**
+ * RSS 语言 / 分类 / 标签展开开关。
+ * 路径形态：/{l1}/{kind}/{name}/{l2}/rss.xml 与 /{l1}/{l2}/rss.xml
+ *   l1 = 显示语言（决定频道元数据与条目内容语言），缺失时按 fallbackDisplayLang
+ *   l2 = 过滤语言（仅保留存在该语言版本的翻译组），缺失时不过滤
+ * 关闭某段即不生成含该段的路径；关闭 taxonomy 或 l2 则不提供过滤能力。
+ */
+export const rssConfig: RssConfigType = {
+	enableDisplayLang: false,
+	enableTaxonomy: true,
+	enableFilterLang: false,
+	fallbackDisplayLang: "en",
 };
 
 /** Twikoo 评论区配置（仅纯配置项；运行时扩展钩子如 codeRenderer 在 twikoo 运行时挂载） */

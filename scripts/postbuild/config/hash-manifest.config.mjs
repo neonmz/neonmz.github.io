@@ -41,7 +41,15 @@ export default {
 		],
 		// Files/directories omitted from manifests. The SW's manifestOnly lets them
 		// fall through to the network (keep aligned with MANIFEST_ONLY_EXCLUDE_PREFIX).
-		exclude: ["/locked/**"],
+		// RSS feeds are many small generated files that readers fetch directly;
+		// excluding keeps the hash manifest lean and SW never caches them.
+		exclude: [
+			"/locked/**",
+			"/rss.xml",
+			"/rss/**",
+			"/changelog/rss.xml",
+			"/changelog/rss/**",
+		],
 		// Optional whitelist; empty means "every non-excluded file".
 		include: [],
 	},
