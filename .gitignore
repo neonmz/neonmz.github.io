@@ -1,7 +1,7 @@
 .DS_Store
 *.swp
 .git/*
-__pycache__/
+__pycache__
 *.pyc
 .venv/*
 *.o
@@ -20,26 +20,23 @@ build
 .obsidian
 .astro
 
-.claude/
-.cursor/
-.codex/
-.gemini/
-.windsurf/
-.trae/
-.copilot/
-.continue/
-.codeium/
-.roo/
-.cline/
-.kilo/
-.serena/
-.workbuddy/
-.workbuddy-ai/
+.claude
+.cursor
+.codex
+.gemini
+.windsurf
+.trae
+.copilot
+.continue
+.codeium
+.roo
+.cline
+.kilo
+.serena
+.workbuddy
+.workbuddy-ai
 .aider*
 .aider.conf.yml
-
-# 本地调试工具（不进仓库）
-scripts/dev/
 
 # 内容仓库配置的本地真源（含 token；用 pnpm content-repos:sync 压成单行后粘贴到 secret）
 scripts/ci/content-repos.local.json
