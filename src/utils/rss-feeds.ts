@@ -33,6 +33,7 @@ import {
 } from "./changelog";
 import { getAllSortedPosts } from "./content-utils";
 import { pickRepresentativeEntry } from "./entry-i18n";
+import { isLockedDeclared } from "./lock-meta";
 import { groupPostsByTranslation, langOf } from "./post-i18n";
 import {
 	buildRssXml,
@@ -81,20 +82,21 @@ let cachedChangelogGroups: ChangelogEntry[][] | null = null;
 
 async function getPostGroups(): Promise<PostEntry[][]> {
 	if (cachedPostGroups) return cachedPostGroups;
-	const groups = [
-		...groupPostsByTranslation(await getAllSortedPosts()).values(),
-	];
+	// 加密文章一律不进入 RSS（即使上游集合过滤策略变化也不会泄漏标题/正文）
+	const publicPosts = (await getAllSortedPosts()).filter(
+		(entry) => !isLockedDeclared(entry.data),
+	);
+	const groups = [...groupPostsByTranslation(publicPosts).values()];
 	if (import.meta.env.PROD) cachedPostGroups = groups;
 	return groups;
 }
 
 async function getChangelogGroups(): Promise<ChangelogEntry[][]> {
 	if (cachedChangelogGroups) return cachedChangelogGroups;
-	const groups = [
-		...groupChangelogByTranslation(
-			await getAllSortedChangelogEntries(),
-		).values(),
-	];
+	const publicEntries = (await getAllSortedChangelogEntries()).filter(
+		(entry) => !isLockedDeclared(entry.data),
+	);
+	const groups = [...groupChangelogByTranslation(publicEntries).values()];
 	if (import.meta.env.PROD) cachedChangelogGroups = groups;
 	return groups;
 }
@@ -290,7 +292,9 @@ function appendTaxonomyPaths(
 			if (!name) continue;
 			paths.push(
 				makePath(
-					[...l1Segments, kind, encodeURIComponent(name), ...l2Segments],
+					// Astro 在 getProps 时用解码后的 pathname 匹配 params，
+					// 输出文件名时才做 encodeURI，因此这里必须传原始 name。
+					[...l1Segments, kind, name, ...l2Segments],
 					{
 						...baseProps,
 						kind,

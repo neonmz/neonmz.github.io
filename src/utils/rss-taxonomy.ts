@@ -69,7 +69,7 @@ export function makeTaxonomyRssPaths(
 			const name = rawName.trim();
 			if (!name) continue;
 			paths.push({
-				params: { kind, value: encodeURIComponent(name) },
+				params: { kind, value: name },
 				props: { kind, name },
 			});
 		}
