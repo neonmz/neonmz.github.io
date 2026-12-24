@@ -16,7 +16,7 @@
  * Three build paths, one markup:
  *   - public post  → the href points at /_astro/<name>.<path-hash><ext>, which
  *                    postbuild/copy-resources.mjs fills in from the sources
- *   - locked post  → the href stays relative, so postbuild/locked-assets.mjs
+ *   - locked post  → the href stays relative, so scripts/postbuild/lib/locked-assets.mjs
  *                    seals it into encrypted chunks exactly like an image.
  *                    Nothing is ever copied into dist for these.
  *   - external     → untouched

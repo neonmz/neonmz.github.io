@@ -1,4 +1,4 @@
-// scripts/content-sources.mjs
+// src/plugins/content-sources.mjs
 //
 // Build the merged content view read by Astro for posts / changelog.
 //
@@ -35,7 +35,7 @@ import {
 	CONTENT_SECTIONS,
 	CONTENT_VIEW_REL,
 	LOCAL_CONTENT_REL,
-} from "../src/utils/content-sections.ts";
+} from "../utils/content-sections.ts";
 
 const SKIP_NAMES = new Set([".DS_Store", ".git", ".gitkeep"]);
 
@@ -79,8 +79,7 @@ export function materializeContentSources(root = process.cwd(), options = {}) {
 	const localRoot = resolve(root, LOCAL_CONTENT_REL);
 	const localPublicRoot = resolve(root, "public");
 	const skipLocalPosts =
-		options.clearLocalPosts ??
-		isTruthyEnv(process.env.CLEAR_LOCAL_POSTS);
+		options.clearLocalPosts ?? isTruthyEnv(process.env.CLEAR_LOCAL_POSTS);
 	const skipLocalChangelog =
 		options.clearLocalChangelog ??
 		isTruthyEnv(process.env.CLEAR_LOCAL_CHANGELOG);
@@ -98,8 +97,7 @@ export function materializeContentSources(root = process.cwd(), options = {}) {
 
 		const localCount = { files: 0 };
 		const externalCount = { files: 0 };
-		const skipLocal =
-			name === "posts" ? skipLocalPosts : skipLocalChangelog;
+		const skipLocal = name === "posts" ? skipLocalPosts : skipLocalChangelog;
 		if (!skipLocal) {
 			copyTree(join(localRoot, name), target, localCount);
 		}
@@ -112,11 +110,7 @@ export function materializeContentSources(root = process.cwd(), options = {}) {
 	const localPublicCount = { files: 0 };
 	const externalPublicCount = { files: 0 };
 	copyTree(localPublicRoot, publicViewRoot, localPublicCount);
-	copyTree(
-		join(externalRoot, "public"),
-		publicViewRoot,
-		externalPublicCount,
-	);
+	copyTree(join(externalRoot, "public"), publicViewRoot, externalPublicCount);
 	summary.push(
 		`public: local ${localPublicCount.files} + external ${externalPublicCount.files}`,
 	);
@@ -177,7 +171,11 @@ export function contentSourcesPlugin(root = process.cwd()) {
 
 			// Watch the local content/public trees and `.build-cache` (filtered
 			// above) so a checkout that appears after dev starts is still picked up.
-			for (const dir of [localRoot, localPublicRoot, resolve(root, ".build-cache")]) {
+			for (const dir of [
+				localRoot,
+				localPublicRoot,
+				resolve(root, ".build-cache"),
+			]) {
 				if (existsSync(dir)) server.watcher.add(dir);
 			}
 			server.watcher.on("add", schedule);

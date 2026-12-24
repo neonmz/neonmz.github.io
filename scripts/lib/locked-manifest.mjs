@@ -1,4 +1,4 @@
-// scripts/locked-manifest.mjs
+// scripts/lib/locked-manifest.mjs
 // Build-time bookkeeping for encrypted entries (posts + changelog).
 //
 // Content sections are declared in src/utils/content-sections.ts. Locked entries
@@ -6,7 +6,7 @@
 // the collection entry id; the mapping lives in .build-cache/locked-manifest.json,
 // which is consumed by the encryption and SW-manifest postbuild steps. Content
 // roots are the materialized view (.build-cache/content), built by
-// scripts/content-sources.mjs.
+// src/plugins/content-sources.mjs.
 
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -21,11 +21,11 @@ import { dirname, extname, join, relative, resolve } from "node:path";
 import {
 	CONTENT_SECTIONS,
 	contentRootOf,
-} from "../src/utils/content-sections.ts";
+} from "../../src/utils/content-sections.ts";
 import {
 	RANDOM_PASSWORD_SENTINEL,
 	resolveLockedEntries,
-} from "../src/utils/lock-meta.ts";
+} from "../../src/utils/lock-meta.ts";
 
 const MANIFEST_FILE = resolve(
 	process.cwd(),

@@ -44,8 +44,8 @@ import {
 	resourceLockId,
 	resourceTypeLabel,
 } from "../../src/utils/resource-assets.ts";
-import { readLockedManifest } from "../locked-manifest.mjs";
-import { prepareLockedAssets, sealAsset } from "./locked-assets.mjs";
+import { readLockedManifest } from "../lib/locked-manifest.mjs";
+import { prepareLockedAssets, sealAsset } from "./lib/locked-assets.mjs";
 
 const DIST = resolve(process.argv[2] || "dist");
 const ROOT = process.cwd();

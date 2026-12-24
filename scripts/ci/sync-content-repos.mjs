@@ -17,7 +17,7 @@
 //   node scripts/ci/sync-content-repos.mjs --out <file> # write it to a file instead
 //   node scripts/ci/sync-content-repos.mjs --file <file> --verbose
 //
-// Input defaults to scripts/ci/content-repos.local.json (git-ignored).
+// Input defaults to scripts/config/content-repos.local.json (git-ignored).
 // Clipboard support: pbcopy (macOS), clip (Windows), wl-copy / xclip / xsel (Linux).
 // When none of them exists, the JSON is printed so it can be copied by hand.
 
@@ -28,7 +28,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const DEFAULT_INPUT = resolve(ROOT, "scripts/ci/content-repos.local.json");
+const DEFAULT_INPUT = resolve(ROOT, "scripts/config/content-repos.local.json");
 const MAX_SECRET_BYTES = 48 * 1024;
 const ALLOWED_KEYS = new Set(["repository", "id", "token", "ref"]);
 
@@ -160,7 +160,7 @@ function main() {
 	if (!existsSync(INPUT)) {
 		fail(`找不到 ${INPUT}`);
 		console.error(
-			"  先把 scripts/ci/content-repos.example.json 复制为 content-repos.local.json 再改。",
+			"  先把 scripts/config/content-repos.example.json 复制为 content-repos.local.json 再改。",
 		);
 		return;
 	}

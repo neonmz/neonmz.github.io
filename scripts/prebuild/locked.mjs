@@ -4,14 +4,14 @@
 // prebuild.mjs builds before this script runs.
 
 import { rmSync } from "node:fs";
+import { imageOutputsPath } from "../../src/plugins/locked-image-outputs.mjs";
 import { getContentSection } from "../../src/utils/content-sections.ts";
-import { imageOutputsPath } from "../locked-image-outputs.mjs";
 import {
 	clearLockedManifest,
 	discoverLockedPosts,
 	writeLockedManifest,
-} from "../locked-manifest.mjs";
-import { clearResourceManifest } from "../resource-manifest.mjs";
+} from "../lib/locked-manifest.mjs";
+import { clearResourceManifest } from "../lib/resource-manifest.mjs";
 
 clearLockedManifest();
 clearResourceManifest();

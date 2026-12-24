@@ -1,4 +1,4 @@
-// scripts/resource-manifest.mjs
+// scripts/lib/resource-manifest.mjs
 // Build record written by src/plugins/remark-resource.mjs and consumed by the
 // postbuild steps (copy + SW manifest). Reset before every build so a stale
 // entry can never keep a deleted file alive in dist.
@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 import {
 	RESOURCE_MANIFEST_PATH,
 	RESOURCE_MANIFEST_VERSION,
-} from "../src/utils/resource-assets.ts";
+} from "../../src/utils/resource-assets.ts";
 
 export const resourceManifestPath = resolve(
 	process.cwd(),

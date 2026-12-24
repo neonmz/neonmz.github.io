@@ -1,4 +1,4 @@
-// scripts/vite-plugin-i18n-default.mjs
+// src/plugins/vite-plugin-i18n-default.mjs
 //
 // 构建期生成 i18n 虚拟模块，避免在客户端代码里硬编码语言表 / 把完整 Twikoo 词表
 // 打进评论区和首屏：
@@ -96,7 +96,7 @@ const TWIKOO_FRONT_PREFIX = "virtual:twikoo-locale-front/";
 const TWIKOO_ADMIN_PREFIX = "virtual:twikoo-locale-admin/";
 
 const LOCALE_DIR = fileURLToPath(
-	new URL("../src/components/twikoo/i18n/locales/", import.meta.url),
+	new URL("../components/twikoo/i18n/locales/", import.meta.url),
 );
 
 /** 读取某语言 locale，并按 front/admin 过滤 key */
@@ -135,7 +135,7 @@ export function i18nDefaultPlugin(siteLang) {
 	const siteExport = resolveSiteLanguage(siteLang);
 	const twikooCode = TWIKOO_CODE_BY_SITE_EXPORT[siteExport] ?? null;
 	const sitePath = fileURLToPath(
-		new URL(`../src/i18n/languages/${siteExport}.ts`, import.meta.url),
+		new URL(`../i18n/languages/${siteExport}.ts`, import.meta.url),
 	);
 
 	return {

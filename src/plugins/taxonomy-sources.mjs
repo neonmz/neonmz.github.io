@@ -1,4 +1,4 @@
-// scripts/taxonomy-sources.mjs
+// src/plugins/taxonomy-sources.mjs
 //
 // Load content-repo taxonomy overrides collected under
 // .build-cache/taxonomy/{rope}/{lang}.json and expose them to the app as a

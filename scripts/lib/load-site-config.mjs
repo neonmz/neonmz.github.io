@@ -1,4 +1,4 @@
-// scripts/load-site-config.mjs
+// scripts/lib/load-site-config.mjs
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 

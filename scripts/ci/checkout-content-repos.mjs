@@ -60,7 +60,7 @@
 // Checkout happens before `pnpm build`, so pagefind / _hash / all postbuild
 // scripts see the final content tree. Content repos never write into src/:
 // posts / changelog / public are copied into .build-cache/content-repos/ and
-// merged with local src/content + public/ by scripts/content-sources.mjs into
+// merged with local src/content + public/ by src/plugins/content-sources.mjs into
 // .build-cache/content/ and .build-cache/public/.
 
 import { execFileSync } from "node:child_process";

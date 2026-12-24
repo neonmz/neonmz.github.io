@@ -14,7 +14,7 @@ import { isAbsolute, relative, resolve } from "node:path";
 export const LOCAL_CONTENT_REL: string = "src/content";
 /** 外部内容仓库 checkout 的原始缓存目录（见 scripts/ci/checkout-content-repos.mjs） */
 export const CONTENT_EXTERNAL_REL: string = ".build-cache/content-repos";
-/** Astro collection 与构建脚本读取的合并视图目录（见 scripts/content-sources.mjs） */
+/** Astro collection 与构建脚本读取的合并视图目录（见 src/plugins/content-sources.mjs） */
 export const CONTENT_VIEW_REL: string = ".build-cache/content";
 /** 合并后的 public 视图目录（本地 public/ + 内容仓库 public/） */
 export const CONTENT_PUBLIC_VIEW_REL: string = ".build-cache/public";

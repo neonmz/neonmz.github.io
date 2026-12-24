@@ -40,7 +40,7 @@ jobs:
           GITHUB_PAGES_ENABLED: "false"
           SITE_URL: "http://localhost:4321"
           SITE_BASE: "/"
-        run: node ./scripts/get-site-config.mjs
+        run: node ./scripts/ci/get-site-config.mjs
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -74,7 +74,7 @@ jobs:
           GITHUB_PAGES_ENABLED: "false"
           SITE_URL: "http://localhost:4321"
           SITE_BASE: "/"
-        run: node ./scripts/get-site-config.mjs
+        run: node ./scripts/ci/get-site-config.mjs
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

@@ -15,7 +15,7 @@ import { pbkdf2Sync } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readLockedManifest } from "../locked-manifest.mjs";
+import { readLockedManifest } from "../lib/locked-manifest.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DIST = resolve(ROOT, process.argv[2] || "dist");

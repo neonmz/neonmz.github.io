@@ -32,8 +32,8 @@ import {
 	resourceAssetFor,
 	resourceFileSize,
 } from "../../src/utils/resource-assets.ts";
-import { discoverLockedPosts } from "../locked-manifest.mjs";
-import { resourceManifestPath } from "../resource-manifest.mjs";
+import { discoverLockedPosts } from "../lib/locked-manifest.mjs";
+import { resourceManifestPath } from "../lib/resource-manifest.mjs";
 
 const DIST = process.argv[2] || "dist";
 const ROOT = process.cwd();

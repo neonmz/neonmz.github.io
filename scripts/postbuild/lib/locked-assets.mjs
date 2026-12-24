@@ -22,10 +22,11 @@ import {
 import { pathToFileURL } from "node:url";
 import { parse, parseFragment, serialize } from "parse5";
 import values from "postcss-value-parser";
+import { imageOutputsPath } from "../../../src/plugins/locked-image-outputs.mjs";
 import {
 	CONTENT_PUBLIC_VIEW_REL,
 	contentRootOf,
-} from "../../src/utils/content-sections.ts";
+} from "../../../src/utils/content-sections.ts";
 import {
 	isLockedInlineType,
 	LOCKED_CHUNK_BYTES,
@@ -34,9 +35,8 @@ import {
 	lockedChunkContext,
 	lockedChunkPath,
 	lockedMimeType,
-} from "../../src/utils/locked-asset-format.ts";
-import { imageOutputsPath } from "../locked-image-outputs.mjs";
-import { readResourceManifest } from "../resource-manifest.mjs";
+} from "../../../src/utils/locked-asset-format.ts";
+import { readResourceManifest } from "../../lib/resource-manifest.mjs";
 
 const mediaTags = new Set([
 	"img",

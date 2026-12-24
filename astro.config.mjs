@@ -19,24 +19,20 @@ import remarkDirective from "remark-directive"; /* Handle directives */
 import remarkGithubAdmonitionsToDirectives from "remark-github-admonitions-to-directives";
 import remarkMath from "remark-math";
 import remarkSectionize from "remark-sectionize";
-import {
-	contentSourcesPlugin,
-	materializeContentSources,
-} from "./scripts/content-sources.mjs";
-import { loadSiteConfig } from "./scripts/load-site-config.mjs";
-import { lockedImageOutputs } from "./scripts/locked-image-outputs.mjs";
-import { discoverLockedPosts } from "./scripts/locked-manifest.mjs";
-import { taxonomySourcesPlugin } from "./scripts/taxonomy-sources.mjs";
-import { cssSvgDataUriMinPlugin } from "./scripts/vite-plugin-css-svg-min.mjs";
-import { i18nDefaultPlugin } from "./scripts/vite-plugin-i18n-default.mjs";
-import { svgRawMinPlugin } from "./scripts/vite-plugin-svg-raw-min.mjs";
+import { loadSiteConfig } from "./scripts/lib/load-site-config.mjs";
+import { discoverLockedPosts } from "./scripts/lib/locked-manifest.mjs";
 import {
 	siteConfig as appSiteConfig,
 	expressiveCodeConfig,
 } from "./src/config.ts";
+import {
+	contentSourcesPlugin,
+	materializeContentSources,
+} from "./src/plugins/content-sources.mjs";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
 import { pluginDynamicLineNumberWidth } from "./src/plugins/expressive-code/dynamic-line-number-width.ts";
 import { pluginLanguageBadge } from "./src/plugins/expressive-code/language-badge.ts";
+import { lockedImageOutputs } from "./src/plugins/locked-image-outputs.mjs";
 import { AdmonitionComponent } from "./src/plugins/rehype-component-admonition.mjs";
 import { GithubCardComponent } from "./src/plugins/rehype-component-github-card.mjs";
 import { rehypeMermaid } from "./src/plugins/rehype-mermaid.mjs";
@@ -44,6 +40,10 @@ import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype.js";
 import { remarkExcerpt } from "./src/plugins/remark-excerpt.js";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
 import { remarkResource } from "./src/plugins/remark-resource.mjs";
+import { taxonomySourcesPlugin } from "./src/plugins/taxonomy-sources.mjs";
+import { cssSvgDataUriMinPlugin } from "./src/plugins/vite-plugin-css-svg-min.mjs";
+import { i18nDefaultPlugin } from "./src/plugins/vite-plugin-i18n-default.mjs";
+import { svgRawMinPlugin } from "./src/plugins/vite-plugin-svg-raw-min.mjs";
 import {
 	CONTENT_PUBLIC_VIEW_REL,
 	getContentSection,
