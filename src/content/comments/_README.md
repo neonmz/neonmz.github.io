@@ -27,6 +27,7 @@
 - 没有 i18n 变体的单 HTML 页（如 `/posts/markdown/`）按目录精确匹配。
 - `page` 字段可选，用于把文件显式挂到其它页面（如 `page: posts/hello`）
 - `_` 开头的文件（如 `_README.md`）不会进入 comments 集合
+- `placeholder.md` 仅用于让 comments 集合非空（消除 Astro glob loader 的 "No files found" warn）：`draft: true` 且 `page` 指向不存在的路径，永远被 drop，不会出现在任何页面
 
 ## 语言（lang）
 
