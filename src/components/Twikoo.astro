@@ -1,6 +1,12 @@
 ---
+import { siteConfig, twikooConfig } from "@/config";
 import I18nKey from "@/i18n/i18nKey";
 import { i18n } from "@/i18n/translation";
+import {
+	getPresetComments,
+	type PresetCommentDto,
+} from "@/utils/preset-comments";
+import { toTwikooLanguage } from "./twikoo/i18n/languages";
 import TwikooApp from "./twikoo/TwikooApp.svelte";
 import "./twikoo/twikoo.css";
 
@@ -10,6 +16,11 @@ interface Props {
 }
 const className = Astro.props.class;
 const style = Astro.props.style;
+const presetComments: PresetCommentDto[] = await getPresetComments(
+	Astro.url.pathname,
+);
+// SSR 首屏按站点默认评论区语言渲染，水合后跟随评论区语言切换过滤（与 commentLanguage store 初值一致）
+const initialLang = toTwikooLanguage(twikooConfig.lang || siteConfig.lang);
 ---
 <div class="card-base mt-4">
     <div class="prose dark:prose-invert prose-base !max-w-none custom-md mb-6 markdown-content onload-animation">
@@ -17,7 +28,7 @@ const style = Astro.props.style;
         before:w-1 before:h-4 before:rounded-md before:bg-[var(--primary)]
         before:absolute before:left-[-16px] before:top-[5.5px]" data-i18n-key={I18nKey.comments}>{i18n(I18nKey.comments)}</div>
         <div id="comments" class:list={["collapse-wrapper px-4", className]} style={style}>
-            <TwikooApp client:idle></TwikooApp>
+            <TwikooApp client:idle presetComments={presetComments} initialLang={initialLang}></TwikooApp>
         </div>
     </div>
 </div>

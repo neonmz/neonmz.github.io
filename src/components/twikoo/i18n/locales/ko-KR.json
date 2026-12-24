@@ -196,6 +196,7 @@
 	"COMMENT_EXPAND": "더 보기",
 	"COMMENT_COLLAPSE": "접기",
 	"COMMENT_MASTER_TAG": "관리자",
+	"COMMENT_PRESET_SYSTEM": "시스템",
 	"COMMENT_REPLIED": "답글",
 	"COMMENT_DELETE_CONFIRM": "댓글을 삭제하시겠습니까?",
 	"COMMENT_REVIEWING_TAG": "검토 중",

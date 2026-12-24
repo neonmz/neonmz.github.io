@@ -5,7 +5,7 @@ import TkAvatar from "./TkAvatar.svelte";
 import TkComment from "./TkComment.svelte";
 import TkIcon from "./TkIcon.svelte";
 import TkSubmit from "./TkSubmit.svelte";
-import { commentLanguage, translate } from "./i18n";
+import { commentLanguage, translate, type TranslationKey } from "./i18n";
 import type { CommentDto, ServerConfig } from "./types";
 import {
 	convertLink,
@@ -91,8 +91,14 @@ $: localSpam = comment.isSpam === true;
 $: localTop = comment.top === true;
 
 $: isAdmin = config.IS_ADMIN === true;
+$: isPreset = comment.preset === true;
+$: displayNick =
+	comment.nick ||
+	(isPreset ? translate("COMMENT_PRESET_SYSTEM", $commentLanguage) : "");
 $: convertedLink = convertLink(comment.link);
-$: sanitizedComment = sanitizeHtml(comment.comment);
+$: sanitizedComment = isPreset
+	? (comment.comment ?? "")
+	: sanitizeHtml(comment.comment);
 $: showExpand = hasExpand && !isExpanded;
 $: showCollapse = hasExpand && isExpanded;
 $: showContentExpand = hasContentExpand && !isContentExpanded;
@@ -140,6 +146,18 @@ function isoTime(ts?: number): string {
 	}
 }
 
+/** 预定义评论的稳定日期文本（SSR 与客户端一致，避免水合差异） */
+function isoDate(ts?: number): string {
+	const date = new Date(ts ?? 0);
+	if (Number.isNaN(date.getTime())) return "";
+	return date.toISOString().slice(0, 10);
+}
+
+/** 徽标文案：优先按 Twikoo 词表键翻译，否则原样显示 */
+function badgeLabel(badge: string): string {
+	return translate(badge as TranslationKey, $commentLanguage) || badge;
+}
+
 function localeTime(ts?: number, lang?: string): string {
 	const locale = String(lang || "en").replace(/_/g, "-");
 	try {
@@ -173,6 +191,8 @@ function attachImageLoadHooks(): void {
 function applyContentRendering(): void {
 	const el = contentRef;
 	if (!el) return;
+	// 预定义评论声明绕过渲染/消毒时，正文 HTML 已是最终形态，不再做任何后处理
+	if (isPreset && comment.rawHtml) return;
 	renderLinks(el);
 	renderMath(el, getAppState().options.katex);
 	if (shouldRenderCode(config.HIGHLIGHT)) {
@@ -357,7 +377,7 @@ onMount(() => {
 >
 	<TkAvatar
 		{config}
-		nick={comment.nick ?? ""}
+		nick={displayNick}
 		avatar={comment.avatar ?? ""}
 		mailMd5={comment.mailMd5 ?? ""}
 		link={convertedLink}
@@ -372,10 +392,10 @@ onMount(() => {
 						target="_blank"
 						rel="noopener noreferrer nofollow ugc"
 					>
-						<strong>{comment.nick}</strong>
+						<strong>{displayNick}</strong>
 					</a>
 				{:else}
-					<strong class="tk-nick">{comment.nick}</strong>
+					<strong class="tk-nick">{displayNick}</strong>
 				{/if}
 				{#if comment.master === true}
 					<span class="tk-tag tk-tag--master">
@@ -388,6 +408,9 @@ onMount(() => {
 						{translate("COMMENT_TOP_TAG", $commentLanguage)}
 					</span>
 				{/if}
+				{#each comment.badges ?? [] as badge}
+					<span class="tk-tag tk-tag--preset">{badgeLabel(badge)}</span>
+				{/each}
 				{#if localSpam}
 					<span class="tk-tag tk-tag--spam">
 						{translate("COMMENT_REVIEWING_TAG", $commentLanguage)}
@@ -396,12 +419,16 @@ onMount(() => {
 				<small class="tk-time">
 					<time
 						datetime={isoTime(comment.created)}
-						title={localeTime(comment.created, $commentLanguage)}
+						title={isPreset
+							? isoTime(comment.created)
+							: localeTime(comment.created, $commentLanguage)}
 					>
-						{timeago(comment.created, $commentLanguage)}
+						{isPreset
+							? (comment.dateText ?? isoDate(comment.created))
+							: timeago(comment.created, $commentLanguage)}
 					</time>
 				</small>
-				{#if isAdmin}
+				{#if isAdmin && !isPreset}
 					<small class="tk-admin-actions">
 						{#if localSpam}
 							<button type="button" onclick={() => void setComment({ isSpam: false })}>
@@ -429,19 +456,21 @@ onMount(() => {
 					</small>
 				{/if}
 			</div>
-			<TkAction
-				{liked}
-				{disliked}
-				likeCount={ups}
-				dislikeCount={downs}
-				repliesCount={comment.replies.length}
-				showDislike={config.SHOW_DISLIKE !== "false"}
-				showDelete={comment.isOwner === true}
-				onlike={() => void onLike()}
-				ondislike={() => void onDislike()}
-				onreply={handleOwnReplyClick}
-				ondelete={() => void onDelete(false)}
-			/>
+			{#if !isPreset}
+				<TkAction
+					{liked}
+					{disliked}
+					likeCount={ups}
+					dislikeCount={downs}
+					repliesCount={comment.replies.length}
+					showDislike={config.SHOW_DISLIKE !== "false"}
+					showDelete={comment.isOwner === true}
+					onlike={() => void onLike()}
+					ondislike={() => void onDislike()}
+					onreply={handleOwnReplyClick}
+					ondelete={() => void onDelete(false)}
+				/>
+			{/if}
 		</div>
 		<div
 			bind:this={contentWrap}
@@ -515,7 +544,7 @@ onMount(() => {
 				{/if}
 			</div>
 		{/if}
-		{#if replying && !pid}
+		{#if replying && !pid && !isPreset}
 			<TkSubmit
 				replyId={replyId ? replyId : comment.id}
 				pid={comment.id}
@@ -622,6 +651,11 @@ onMount(() => {
 		color: #e5484d;
 		background: color-mix(in oklab, #e5484d 12%, transparent);
 		border: 1px solid color-mix(in oklab, #e5484d 32%, transparent);
+	}
+	.tk-tag--preset {
+		color: var(--primary);
+		background: color-mix(in oklab, var(--primary) 10%, transparent);
+		border: 1px solid color-mix(in oklab, var(--primary) 28%, transparent);
 	}
 	.tk-tag--spam {
 		color: #b7791f;

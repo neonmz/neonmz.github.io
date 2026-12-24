@@ -122,13 +122,20 @@ const LANG_ALIASES: Record<string, string> = {
 	"id-id": "id-ID",
 };
 
+/**
+ * 初始语言：站点默认语言对应的 Twikoo 词表（SSR 与首屏一致，避免英文闪烁）；
+ * 没有对应词表时回退英文。客户端 onMount 后仍按用户偏好/评论区语言覆盖。
+ */
+const INITIAL_LANGUAGE: string = defaultTwikooLanguage || FALLBACK;
+
 /** 当前语言（供非响应式工具函数同步读取） */
-let activeLang: string = FALLBACK;
+let activeLang: string = INITIAL_LANGUAGE;
 
 /**
  * 当前语言（响应式 store；Svelte 组件模板订阅 `$commentLanguage` 即可在切换时重渲染）。
  */
-export const commentLanguage: Writable<string> = writable<string>(FALLBACK);
+export const commentLanguage: Writable<string> =
+	writable<string>(INITIAL_LANGUAGE);
 
 /** 同步写入当前语言（工具函数读取 + 通知订阅组件） */
 function applyLanguage(target: string): void {

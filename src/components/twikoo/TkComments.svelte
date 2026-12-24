@@ -15,8 +15,14 @@ import {
 	TwikooError,
 } from "./utils/api";
 import { waitForVisible, type VisibleWait } from "./utils/wait";
-import { applyCommentLanguage } from "@/i18n/client";
+import { resolveCommentLanguage } from "@/i18n/client";
+import { canonicalLang } from "@/i18n/lang-core";
 import { twikooConfig } from "@/config";
+
+/** 构建期预定义评论（SSR 首屏即可见） */
+export let presetComments: CommentDto[] = [];
+/** 首屏评论区语言（SSR 与早期水合使用，避免语言过滤闪烁） */
+export let initialLang = "";
 
 let commentsRootEl: HTMLDivElement | null = null;
 let searchInputEl: HTMLInputElement | null = null;
@@ -36,7 +42,84 @@ let searchKeyword = "";
 let showSearch = false;
 let requestVersion = 0;
 let mounted = false;
+let languageLive = false;
 let visibleWait: VisibleWait | null = null;
+
+/** 预定义评论是否适用于当前评论区语言（Twikoo 语言码精确匹配） */
+function matchesPresetLanguage(comment: CommentDto, lang: string): boolean {
+	if (!comment.lang) return true;
+	const wanted = canonicalLang(lang);
+	const own = canonicalLang(comment.lang);
+	if (!wanted || !own) return true;
+	return own === wanted;
+}
+
+/** 去掉 HTML 标签，供预定义评论关键词过滤 */
+function stripHtmlText(html: string): string {
+	return html
+		.replace(/<[^>]*>/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
+/** 按评论区语言递归过滤预定义评论树 */
+function filterPresetByLanguage(
+	list: CommentDto[],
+	lang: string,
+): CommentDto[] {
+	const out: CommentDto[] = [];
+	for (const comment of list) {
+		if (!matchesPresetLanguage(comment, lang)) continue;
+		out.push({
+			...comment,
+			replies: filterPresetByLanguage(comment.replies ?? [], lang),
+		});
+	}
+	return out;
+}
+
+/** 按关键词递归过滤预定义评论树（命中父级时保留其子回复） */
+function filterPresetByKeyword(
+	list: CommentDto[],
+	keyword: string,
+): CommentDto[] {
+	const kw = keyword.trim().toLowerCase();
+	if (!kw) return list;
+	const out: CommentDto[] = [];
+	for (const comment of list) {
+		const hit = `${comment.nick ?? ""} ${stripHtmlText(comment.comment ?? "")}`
+			.toLowerCase()
+			.includes(kw);
+		if (hit) {
+			out.push(comment);
+			continue;
+		}
+		const replies = filterPresetByKeyword(comment.replies ?? [], kw);
+		if (replies.length > 0) out.push({ ...comment, replies });
+	}
+	return out;
+}
+
+/** 统计预定义评论节点数（含回复） */
+function countPresetComments(list: CommentDto[]): number {
+	let total = 0;
+	for (const comment of list) {
+		total += 1 + countPresetComments(comment.replies ?? []);
+	}
+	return total;
+}
+
+$: activeLang = languageLive
+	? $commentLanguage
+	: initialLang || $commentLanguage;
+$: presetVisible = filterPresetByKeyword(
+	filterPresetByLanguage(presetComments, activeLang),
+	searchKeyword,
+);
+$: presetBefore = presetVisible.filter((item) => item.sortMode !== "after");
+$: presetAfter = presetVisible.filter((item) => item.sortMode === "after");
+$: presetCount = countPresetComments(presetVisible);
+$: totalCount = count + presetCount;
 
 async function initConfig(): Promise<void> {
 	try {
@@ -256,8 +339,10 @@ function resolveLazyTarget(): Element | null {
 
 onMount(() => {
 	mounted = true;
-	if (twikooConfig.lang) void loadLanguage({ lang: twikooConfig.lang });
-	else applyCommentLanguage();
+	const targetLang = twikooConfig.lang || resolveCommentLanguage();
+	void loadLanguage({ lang: targetLang }).finally(() => {
+		languageLive = true;
+	});
 	visibleWait = waitForVisible(resolveLazyTarget(), "100px 0px");
 	void visibleWait.promise.then((visible) => {
 		if (!visible || !mounted) return;
@@ -276,21 +361,16 @@ onDestroy(() => {
 
 <div bind:this={commentsRootEl} class="tk-comments">
 	<TkSubmit {config} onload={initComments} onerror={onError} />
-	<div class="tk-comments-container" class:tk-loading={loading}>
-		{#if loading}
-			<div class="tk-loading-mask" aria-hidden="true">
-				<span class="tk-spinner"><TkIcon name="spinner" /></span>
-			</div>
-		{/if}
+	<div class="tk-comments-container">
 		<div class="tk-comments-title">
 			<span
 				class="tk-comments-count"
-				class:tk-hidden={loading || (!comments.length && !searchKeyword)}
+				class:tk-hidden={(loading && presetCount === 0) || (totalCount === 0 && !searchKeyword)}
 			>
 				{#if searchKeyword}
 					<span>{translate("COMMENTS_SEARCH_COUNT_PREFIX", $commentLanguage)}</span>
 				{/if}
-				<span>{count}</span>
+				<span>{totalCount}</span>
 				<span>{translate("COMMENTS_COUNT_SUFFIX", $commentLanguage)}</span>
 			</span>
 			<span class="tk-comments-actions">
@@ -390,7 +470,7 @@ onDestroy(() => {
 		{#if error}
 			<TkError error={error} />
 		{/if}
-		{#if !comments.length && !loading && !error}
+		{#if !comments.length && presetCount === 0 && !loading && !error}
 			<div class="tk-comments-empty">
 				{#if searchKeyword}
 					{translate("COMMENTS_SEARCH_NO_RESULT", $commentLanguage)}
@@ -399,31 +479,58 @@ onDestroy(() => {
 				{/if}
 			</div>
 		{/if}
-		{#each comments as comment (comment.id)}
+		{#each presetBefore as comment (comment.id)}
 			<TkComment
 				comment={comment}
 				{config}
-				replying={replyId === comment.id}
+				replying={false}
 				onReplyEvent={onReply}
 				onLoadEvent={refreshPreservingState}
 				onErrorEvent={onError}
 			/>
 		{/each}
-		{#if showExpand && !loading && !error}
-			<div class="tk-expand-wrap">
-				<button
-					type="button"
-					class="tk-expand tk-expand--more"
-					disabled={loadingMore}
-					onclick={() => void onExpand()}
-				>
-					{#if loadingMore}
-						<span class="tk-spinner"><TkIcon name="spinner" /></span>
-					{/if}
-					{translate("COMMENTS_EXPAND", $commentLanguage)}
-				</button>
-			</div>
-		{/if}
+		<div class="tk-comments-backend" class:tk-loading={loading}>
+			{#if loading}
+				<div class="tk-loading-mask" aria-hidden="true">
+					<span class="tk-spinner"><TkIcon name="spinner" /></span>
+				</div>
+			{/if}
+			{#each comments as comment (comment.id)}
+				<TkComment
+					comment={comment}
+					{config}
+					replying={replyId === comment.id}
+					onReplyEvent={onReply}
+					onLoadEvent={refreshPreservingState}
+					onErrorEvent={onError}
+				/>
+			{/each}
+			{#if showExpand && !loading && !error}
+				<div class="tk-expand-wrap">
+					<button
+						type="button"
+						class="tk-expand tk-expand--more"
+						disabled={loadingMore}
+						onclick={() => void onExpand()}
+					>
+						{#if loadingMore}
+							<span class="tk-spinner"><TkIcon name="spinner" /></span>
+						{/if}
+						{translate("COMMENTS_EXPAND", $commentLanguage)}
+					</button>
+				</div>
+			{/if}
+		</div>
+		{#each presetAfter as comment (comment.id)}
+			<TkComment
+				comment={comment}
+				{config}
+				replying={false}
+				onReplyEvent={onReply}
+				onLoadEvent={refreshPreservingState}
+				onErrorEvent={onError}
+			/>
+		{/each}
 	</div>
 </div>
 
@@ -432,9 +539,16 @@ onDestroy(() => {
 		position: relative;
 		margin-top: 0.35rem;
 	}
-	.tk-comments-container > :global(.tk-comment) {
+	.tk-comments-container > :global(.tk-comment),
+	.tk-comments-backend > :global(.tk-comment) {
 		padding: 0.85rem 0;
 		border-top: 1px solid var(--line-divider);
+	}
+	.tk-comments-backend {
+		position: relative;
+	}
+	.tk-comments-backend.tk-loading {
+		min-height: 4rem;
 	}
 	.tk-loading-mask {
 		position: absolute;

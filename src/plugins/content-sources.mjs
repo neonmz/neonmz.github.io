@@ -70,7 +70,7 @@ function copyTree(source, target, counter) {
 /**
  * Rebuild `.build-cache/content` from local content + external checkout cache.
  * @param {string} [root]
- * @param {{ clearLocalPosts?: boolean, clearLocalChangelog?: boolean }} [options]
+ * @param {{ clearLocalPosts?: boolean, clearLocalChangelog?: boolean, clearLocalComments?: boolean }} [options]
  */
 export function materializeContentSources(root = process.cwd(), options = {}) {
 	const viewRoot = resolve(root, CONTENT_VIEW_REL);
@@ -83,6 +83,8 @@ export function materializeContentSources(root = process.cwd(), options = {}) {
 	const skipLocalChangelog =
 		options.clearLocalChangelog ??
 		isTruthyEnv(process.env.CLEAR_LOCAL_CHANGELOG);
+	const skipLocalComments =
+		options.clearLocalComments ?? isTruthyEnv(process.env.CLEAR_LOCAL_COMMENTS);
 
 	rmSync(viewRoot, { recursive: true, force: true });
 	rmSync(publicViewRoot, { recursive: true, force: true });
@@ -97,7 +99,12 @@ export function materializeContentSources(root = process.cwd(), options = {}) {
 
 		const localCount = { files: 0 };
 		const externalCount = { files: 0 };
-		const skipLocal = name === "posts" ? skipLocalPosts : skipLocalChangelog;
+		const skipLocal =
+			name === "posts"
+				? skipLocalPosts
+				: name === "changelog"
+					? skipLocalChangelog
+					: skipLocalComments;
 		if (!skipLocal) {
 			copyTree(join(localRoot, name), target, localCount);
 		}
@@ -136,6 +143,7 @@ export function contentSourcesPlugin(root = process.cwd()) {
 	const watchedSources = [
 		join(localRoot, "posts"),
 		join(localRoot, "changelog"),
+		join(localRoot, "comments"),
 		localPublicRoot,
 		externalRoot,
 	];

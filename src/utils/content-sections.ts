@@ -21,8 +21,8 @@ export const CONTENT_PUBLIC_VIEW_REL: string = ".build-cache/public";
 
 export interface ContentSection {
 	/** Astro content collection 名（也是内容根下的目录名） */
-	name: "posts" | "changelog";
-	/** 逻辑 URL 前缀（无尾斜杠） */
+	name: "posts" | "changelog" | "comments";
+	/** 逻辑 URL 前缀（无尾斜杠；comments 无独立路由，留空） */
 	basePath: string;
 	/** 加密条目临时渲染页前缀（无尾斜杠），与 .build-cache/locked-manifest.json 的 source 对应 */
 	lockedSourceBase: string;
@@ -38,6 +38,12 @@ export const CONTENT_SECTIONS: readonly ContentSection[] = [
 		name: "changelog",
 		basePath: "/changelog",
 		lockedSourceBase: "/locked-source/changelog",
+	},
+	{
+		// 构建期预定义评论：不生成独立页面，只作为对应 page 的静态评论数据
+		name: "comments",
+		basePath: "",
+		lockedSourceBase: "",
 	},
 ];
 

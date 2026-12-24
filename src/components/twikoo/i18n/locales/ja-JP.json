@@ -196,6 +196,7 @@
 	"COMMENT_EXPAND": "全文を表示",
 	"COMMENT_COLLAPSE": "折りたたむ",
 	"COMMENT_MASTER_TAG": "管理者",
+	"COMMENT_PRESET_SYSTEM": "システム",
 	"COMMENT_REPLIED": "返信",
 	"COMMENT_DELETE_CONFIRM": "あなたのコメントを削除しますか？",
 	"COMMENT_REVIEWING_TAG": "検討中",

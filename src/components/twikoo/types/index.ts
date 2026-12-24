@@ -301,6 +301,20 @@ export interface CommentDto {
 	isOwner?: boolean;
 	/** 相对时间（`GET_RECENT_COMMENTS` 追加字段） */
 	relativeTime?: string;
+	/** 构建期预定义评论标记：只读、不可编辑/删除/互动 */
+	preset?: boolean;
+	/** 预定义评论正文已是最终 HTML：客户端跳过消毒与后处理 */
+	rawHtml?: boolean;
+	/** 预定义评论徽标（字面量或 Twikoo 词表键） */
+	badges?: string[];
+	/** 预定义评论限定语言；缺省表示所有语言可见 */
+	lang?: string;
+	/** 预定义评论展示用日期文本（原样取 frontmatter date，避免时区偏移） */
+	dateText?: string;
+	/** 预定义评论相对用户评论的位置 */
+	sortMode?: "before" | "after";
+	/** 预定义评论排序权重（越大越靠前） */
+	sortWeight?: number;
 	/** 子回复（主楼才有；`COMMENT_GET` 已归组） */
 	replies: CommentDto[];
 }

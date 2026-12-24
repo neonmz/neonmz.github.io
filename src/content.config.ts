@@ -153,6 +153,61 @@ type ChangelogData = {
 const changelogTimePattern =
 	/^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?:Z|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)?$/;
 
+type CommentSortMode = "before" | "after";
+
+type CommentData = {
+	/** 发布日期（YYYY-MM-DD 或可被 Date.parse 解析的日期时间字符串） */
+	date: string;
+	/** 可选时间（HH:mm / HH:mm:ss，可带时区）；与 date 组合 */
+	time?: string;
+	/** 作者昵称；缺省时显示本地化的「系统」 */
+	nick?: string;
+	/** nick 的别名（内容仓库里习惯写 author 时可用） */
+	author?: string;
+	/** 头像地址（http(s) URL 或站内路径）；缺省使用系统默认头像 */
+	avatar?: string;
+	draft: boolean;
+	/** 置顶（排在最前并显示置顶标记） */
+	pinned: boolean;
+	/** 相对用户评论的位置：before（默认）优先于用户评论，after 尾随 */
+	sortMode: CommentSortMode;
+	/** 预定义评论之间的排序权重（越大越靠前） */
+	sortWeight: number;
+	/** 身份徽标；支持字面量或 Twikoo 词表键 */
+	badges: string[];
+	/** 限定评论区语言；缺省表示所有语言可见 */
+	lang?: string;
+	/** 显式 ID；缺省按文件路径生成 */
+	id?: string;
+	/** 回复某条预定义评论的 ID */
+	replyTo?: string;
+	/** 目标页面 slug（无前导/尾随斜杠）；缺省从文件路径推断 */
+	page?: string;
+	/** 正文按原始 HTML 输出（不跑 Markdown 渲染）；仅 SSR 解析 */
+	bypassRender: boolean;
+	/** 跳过 HTML 消毒；仅 SSR 解析 */
+	bypassSanitize: boolean;
+};
+
+const commentsSchema = z.object({
+	date: z.string().min(1),
+	time: z.string().regex(changelogTimePattern).optional(),
+	nick: z.string().optional(),
+	author: z.string().optional(),
+	avatar: z.string().optional(),
+	draft: z.boolean().optional().default(false),
+	pinned: z.boolean().optional().default(false),
+	sortMode: z.enum(["before", "after"]).optional().default("before"),
+	sortWeight: z.number().optional().default(0),
+	badges: z.array(z.string()).optional().default([]),
+	lang: z.string().optional(),
+	id: z.string().optional(),
+	replyTo: z.string().optional(),
+	page: z.string().optional(),
+	bypassRender: z.boolean().optional().default(false),
+	bypassSanitize: z.boolean().optional().default(false),
+}) as z.ZodType<CommentData>;
+
 const changelogSchema = z.object({
 	version: z.string().optional(),
 	date: z.coerce.date(),
@@ -231,16 +286,26 @@ const changelogCollection = defineCollection({
 	schema: changelogSchema,
 }) as CollectionConfig<typeof changelogSchema, ReturnType<typeof glob>>;
 
+const commentsCollection = defineCollection({
+	loader: glob({
+		pattern: "**/[^_]*.{md,mdx}",
+		base: `./${CONTENT_VIEW_REL}/comments`,
+	}),
+	schema: commentsSchema,
+}) as CollectionConfig<typeof commentsSchema, ReturnType<typeof glob>>;
+
 export const collections: {
 	about: typeof aboutCollection;
 	posts: typeof postsCollection;
 	spec: typeof specCollection;
 	http: typeof httpStatusCollection;
 	changelog: typeof changelogCollection;
+	comments: typeof commentsCollection;
 } = {
 	about: aboutCollection,
 	posts: postsCollection,
 	spec: specCollection,
 	http: httpStatusCollection,
 	changelog: changelogCollection,
+	comments: commentsCollection,
 };

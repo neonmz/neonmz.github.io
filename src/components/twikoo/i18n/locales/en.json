@@ -196,6 +196,7 @@
 	"COMMENT_EXPAND": "Read more",
 	"COMMENT_COLLAPSE": "Collapse",
 	"COMMENT_MASTER_TAG": "Admin",
+	"COMMENT_PRESET_SYSTEM": "System",
 	"COMMENT_REPLIED": "Reply",
 	"COMMENT_DELETE_CONFIRM": "Delete your comment?",
 	"COMMENT_REVIEWING_TAG": "Pending",
