@@ -24,6 +24,8 @@ export interface LockedPayload {
 	iv: string;
 	/** Plaintext was gzip-compressed before encryption; absent for legacy payloads. */
 	compression?: "gzip";
+	/** Random id of the build that produced this payload (key table version). */
+	build?: string;
 }
 
 export interface LockedContent {
@@ -135,10 +137,14 @@ async function gunzip(
 	return new Uint8Array(gunzipSync(new Uint8Array(bytes)));
 }
 
-/** Ciphertext lives next to the JSON payload as `<name>.bin`. */
+/**
+ * Ciphertext lives next to the JSON payload as `<name>.bin` under the
+ * build-scoped directory. Because the URL changes on every build, normal
+ * browser HTTP caching is safe and avoids re-downloading on repeat unlocks.
+ */
 async function loadCiphertext(payloadUrl: string): Promise<Uint8Array> {
 	const binUrl = payloadUrl.replace(/\.json(?=$|[?#])/, ".bin");
-	const response = await fetch(binUrl, { cache: "no-store" });
+	const response = await fetch(binUrl);
 	if (!response.ok) throw new Error("Locked ciphertext unavailable");
 	return new Uint8Array(await response.arrayBuffer());
 }

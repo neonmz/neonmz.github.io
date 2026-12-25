@@ -89,6 +89,14 @@ jobs:
         run: pnpm build
         working-directory: ${{ env.BUILD_PATH }}
 
+      # 发布文章密钥到账号后端（CI 无本地后端目录，必须通过网络上传）
+      - name: Publish article keys
+        env:
+          PUBLIC_AUTH_API_BASE: ${{ vars.AUTH_API_BASE }}
+          ARTICLE_KEYS_TOKEN: ${{ secrets.ARTICLE_KEYS_TOKEN }}
+        run: pnpm keys:export
+        working-directory: ${{ env.BUILD_PATH }}
+
       # 上传构建产物
       - name: Upload artifact
         if: ${{ env.GITHUB_PAGES_ENABLED == 'true' }}

@@ -1,6 +1,9 @@
 /// <reference types="astro/client" />
 /// <reference path="../.astro/types.d.ts" />
 
+/** Injected by astro.config.mjs (vite.define) from .build-cache/build-id.json. */
+declare const __LOCKED_BUILD_ID__: string;
+
 declare module "virtual:taxonomy-sources" {
 	const sources: Record<string, import("./i18n/taxonomy/types").TaxonomyTable>;
 	export default sources;

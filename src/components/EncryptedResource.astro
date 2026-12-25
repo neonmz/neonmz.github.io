@@ -1,9 +1,15 @@
 ---
-// Loads the delegated client handler for independently encrypted ::resource cards.
+// Loads the delegated client handlers for encrypted content:
+// - independently encrypted ::resource cards (resource-unlock.ts)
+// - locked-post pages (#locked-root) on initial load and swup soft navigations
+// Both live in a script mounted on every page so soft navigation into a locked
+// article still initializes them (Astro page scripts are cached ES modules).
 ---
 
 <script>
 	import { initEncryptedResources } from "@utils/resource-unlock";
+	import { initLockedPostPages } from "@utils/locked-post-client";
 
 	initEncryptedResources();
+	initLockedPostPages();
 </script>

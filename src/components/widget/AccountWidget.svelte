@@ -6,9 +6,10 @@ import { at } from "@/i18n/account";
 import { language } from "@/i18n/client";
 import {
 	authReady,
-	login,
+	hasBackend,
 	logout,
 	restoreSession,
+	startSSOLogin,
 	user,
 } from "@/utils/auth";
 import { initPrefs, prefs } from "@/utils/prefs";
@@ -17,10 +18,6 @@ import { onMount } from "svelte";
 type Panel = "closed" | "login" | "menu";
 
 let panel: Panel = "closed";
-let username = "";
-let password = "";
-let busy = false;
-let error = "";
 let root: HTMLDivElement | null = null;
 
 function href(path: string): string {
@@ -28,9 +25,27 @@ function href(path: string): string {
 	return `${base.replace(/\/$/, "")}${path}`;
 }
 
+/**
+ * Defer `/api/auth/me` until the page has loaded so session restoration never
+ * competes with (or blocks) first paint / critical page resources.
+ */
+function scheduleSessionRestore(): void {
+	const run = (): void => {
+		void restoreSession();
+	};
+	if (typeof window === "undefined") return;
+	if (document.readyState === "complete") {
+		window.setTimeout(run, 0);
+	} else {
+		window.addEventListener("load", () => window.setTimeout(run, 0), {
+			once: true,
+		});
+	}
+}
+
 onMount(() => {
 	initPrefs();
-	void restoreSession();
+	scheduleSessionRestore();
 
 	const onDocClick = (event: MouseEvent): void => {
 		if (root && !root.contains(event.target as Node)) panel = "closed";
@@ -43,13 +58,13 @@ onMount(() => {
 	};
 	document.addEventListener("click", onDocClick);
 	document.addEventListener("keydown", onKey);
-	document.addEventListener("swup:visit:start", onNavigate);
-	document.addEventListener("swup:page:view", onNavigate);
+	document.addEventListener("astro:before-swap", onNavigate);
+	document.addEventListener("astro:page-load", onNavigate);
 	return () => {
 		document.removeEventListener("click", onDocClick);
 		document.removeEventListener("keydown", onKey);
-		document.removeEventListener("swup:visit:start", onNavigate);
-		document.removeEventListener("swup:page:view", onNavigate);
+		document.removeEventListener("astro:before-swap", onNavigate);
+		document.removeEventListener("astro:page-load", onNavigate);
 	};
 });
 
@@ -59,39 +74,21 @@ function toggle(): void {
 		return;
 	}
 	if (!$user) {
-		username = "";
-		password = "";
-		error = "";
 		panel = "login";
 	} else {
 		panel = "menu";
 	}
 }
 
-async function submit(): Promise<void> {
-	if (busy || !username.trim() || !password) return;
-	busy = true;
-	error = "";
-	try {
-		await login(username.trim(), password);
-		password = "";
-		panel = "menu";
-	} catch (e) {
-		error = at("loginFailed", $language);
-		if (
-			e instanceof Error &&
-			/fetch|network|load failed/i.test(e.message)
-		) {
-			error = at("backendOffline", $language);
-		}
-	} finally {
-		busy = false;
-	}
+function signIn(): void {
+	if (!hasBackend()) return;
+	panel = "closed";
+	startSSOLogin();
 }
 
 function signOut(): void {
-	logout();
 	panel = "closed";
+	logout();
 }
 
 function initials(name: string): string {
@@ -126,31 +123,17 @@ function initials(name: string): string {
 					<span>{at("loginTitle", $language)}</span>
 				</div>
 				<p class="account-panel-desc text-50">{at("loginDesc", $language)}</p>
-				<form onsubmit={(e) => { e.preventDefault(); void submit(); }}>
-					<label class="sr-only" for="account-username">{at("username", $language)}</label>
-					<input
-						id="account-username"
-						class="btn-regular w-full px-3 py-2 text-sm"
-						type="text"
-						autocomplete="username"
-						bind:value={username}
-						placeholder={at("username", $language)}
-					/>
-					<label class="sr-only" for="account-password">{at("password", $language)}</label>
-					<input
-						id="account-password"
-						class="btn-regular w-full px-3 py-2 text-sm"
-						type="password"
-						autocomplete="current-password"
-						bind:value={password}
-						placeholder={at("password", $language)}
-					/>
-					<button class="btn-regular w-full py-2 text-sm font-bold" type="submit" disabled={busy || !$authReady}>
-						{busy ? at("loginSubmitting", $language) : at("loginSubmit", $language)}
+				{#if hasBackend()}
+					<button
+						class="btn-regular w-full py-2 text-sm font-bold"
+						type="button"
+						disabled={!$authReady}
+						onclick={signIn}
+					>
+						{at("loginWithSSO", $language)}
 					</button>
-				</form>
-				{#if error}
-					<p class="account-error" role="alert">{error}</p>
+				{:else}
+					<p class="account-error" role="alert">{at("backendOffline", $language)}</p>
 				{/if}
 			</div>
 		{:else if panel === "menu" && $user}

@@ -9,7 +9,10 @@
  *   postbuild 再生成 dist/_hash 索引清单与 _hash.<n> 子清单。
  * ========================================================================== */
 
-import { LOCKED_RESOURCE_ROUTE } from "../utils/locked-asset-format";
+import {
+	LOCKED_DIRECTORY,
+	LOCKED_RESOURCE_ROUTE,
+} from "../utils/locked-asset-format";
 import { maybeProbeCdn } from "./cdn";
 import {
 	CACHE_NAME,
@@ -261,6 +264,10 @@ sw.addEventListener("fetch", (event) => {
 
 	if (isManifestPath(pathname)) return; // 清单本体（可能有多份）不走缓存策略
 	if (pathname.endsWith("/sw.js")) return;
+	// /locked/ 下静态 payload 按 /locked/<buildId>/<id> 隔离，每次构建 URL 必变，
+	// 直接交给浏览器原生 HTTP 缓存（不经过 SW 的内存/清单缓存分支）。
+	// 注意不能包含 LOCKED_RESOURCE_ROUTE（/_locked-resource/... 会话路由），它的前缀不同。
+	if (pathname.startsWith(LOCKED_DIRECTORY)) return;
 	if (req.headers.has("range")) return; // 分片请求（音视频）放行
 
 	// 导航请求兜底触发一次限流 sync（不依赖页面 JS 存活）

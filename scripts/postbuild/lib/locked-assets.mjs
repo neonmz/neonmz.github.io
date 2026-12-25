@@ -298,12 +298,13 @@ export async function sealAsset(
 	file,
 	name,
 	id = randomBytes(16).toString("hex"),
+	build = "",
 ) {
 	const key = randomBytes(32);
 	const size = (await stat(file)).size;
 	const mime = lockedMimeType(name);
 	let index = 0;
-	const path = (part) => join(dist, "." + lockedChunkPath(id, part));
+	const path = (part) => join(dist, "." + lockedChunkPath(id, part, build));
 	await mkdir(dirname(path(0)), { recursive: true });
 	for await (const block of createReadStream(file, {
 		highWaterMark: LOCKED_CHUNK_BYTES,
@@ -329,6 +330,7 @@ export async function sealAsset(
 	}
 	return {
 		id,
+		...(build ? { build } : {}),
 		key: key.toString("base64"),
 		size,
 		name,
@@ -370,7 +372,7 @@ function publicResourceSources() {
 	return map;
 }
 
-export async function prepareLockedAssets(dist, entries) {
+export async function prepareLockedAssets(dist, entries, build = "") {
 	const pages = new Map();
 	if (!entries.length) return { pages, prune: async () => {} };
 	const { groups, origin, dir } = JSON.parse(
@@ -470,7 +472,10 @@ export async function prepareLockedAssets(dist, entries) {
 			const group = imageGroups.get(ref.path);
 			localSources.add(source);
 			if (!sealed.has(source))
-				sealed.set(source, await sealAsset(dist, source, basename(source)));
+				sealed.set(
+					source,
+					await sealAsset(dist, source, basename(source), undefined, build),
+				);
 			const asset = sealed.get(source);
 			assets.set(asset.id, asset);
 			set(LOCKED_RESOURCE_MARKER + asset.id + ref.url.hash);

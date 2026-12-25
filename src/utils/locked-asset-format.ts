@@ -2,7 +2,7 @@ export const LOCKED_CHUNK_BYTES: number = 1024 * 1024;
 export const LOCKED_CHUNK_IV_BYTES: number = 12;
 export const LOCKED_RESOURCE_ROUTE: string = "/_locked-resource/";
 export const LOCKED_RESOURCE_MARKER: string = "/_locked-resource/@SESSION@/";
-/** Single encrypted-output root: payloads (`<hash>.json` + `<hash>.bin`) and sealed asset chunks (`<id>/<n>.bin`). */
+/** Single encrypted-output root: per-build dirs `<build>/<hash>.json|.bin` and chunks `<build>/<id>/<n>.bin`. */
 export const LOCKED_DIRECTORY: string = "/locked/";
 
 /**
@@ -70,6 +70,8 @@ export interface LockedAsset {
 	type: string;
 	name: string;
 	download: boolean;
+	/** Build directory holding this asset's chunks; absent only on legacy descriptors. */
+	build?: string;
 }
 
 export interface LockedDocument {
@@ -77,7 +79,18 @@ export interface LockedDocument {
 	assets: LockedAsset[];
 }
 
-export function lockedChunkPath(id: string, index: number): string {
+/**
+ * Build-scoped chunk path `/locked/<build>/<id>/<index>.bin`. Chunks are
+ * encrypted with a fresh key on every build, so keeping them under the build
+ * directory makes their URLs immutable and safe for browser HTTP caching.
+ * Without `build` (legacy descriptor) falls back to the old flat directory.
+ */
+export function lockedChunkPath(
+	id: string,
+	index: number,
+	build?: string,
+): string {
+	if (build) return `${LOCKED_DIRECTORY}${build}/${id}/${index}.bin`;
 	return `${LOCKED_DIRECTORY}${id}/${index}.bin`;
 }
 

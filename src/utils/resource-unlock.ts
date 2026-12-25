@@ -6,7 +6,14 @@ import {
 	fetchLockedAssetBlob,
 	type LockedSession,
 } from "./locked-assets";
-import { decryptText, LOCKED_DECRYPT_ERROR } from "./locked-crypto";
+import {
+	decryptText,
+	decryptTextWithRawKey,
+	LOCKED_DECRYPT_ERROR,
+	type LockedPayload,
+	parseRawKey,
+} from "./locked-crypto";
+import { fetchUnlockKeys, type UnlockKey } from "./locked-key-provider";
 import { lockedPayloadUrl } from "./locked-urls";
 
 type ResourceMode = "download" | "open";
@@ -25,6 +32,8 @@ interface CardState {
 	downloading: boolean;
 	errorKey: I18nKey | null;
 	unlocked: { asset: ResourceDescriptor; session: LockedSession } | null;
+	/** Backend-key auto-unlock already attempted (prevents retry loops). */
+	autoTried: boolean;
 }
 
 const states: WeakMap<HTMLElement, CardState> = new WeakMap();
@@ -46,6 +55,7 @@ function stateOf(card: HTMLElement): CardState {
 			downloading: false,
 			errorKey: null,
 			unlocked: null,
+			autoTried: false,
 		};
 		states.set(card, state);
 	}
@@ -132,6 +142,107 @@ async function downloadUnlocked(card: HTMLElement): Promise<void> {
 	}
 }
 
+/** Reveal an unlocked resource card (metadata, download/open action, preview). */
+function revealUnlocked(
+	card: HTMLElement,
+	form: HTMLFormElement | null,
+	input: HTMLInputElement | null,
+	asset: ResourceDescriptor,
+	session: LockedSession,
+): void {
+	if (input) input.value = "";
+	form?.classList.add("hidden");
+	form?.classList.remove("flex");
+
+	if (card.dataset.metaHidden === "true") {
+		const nameEl = card.querySelector<HTMLElement>(
+			"[data-locked-resource-name]",
+		);
+		if (nameEl) {
+			nameEl.removeAttribute("data-i18n-key");
+			nameEl.textContent = asset.displayName || asset.name;
+		}
+		const metaEl = card.querySelector<HTMLElement>(
+			"[data-locked-resource-meta]",
+		);
+		if (metaEl) {
+			const meta = [asset.description, asset.sizeLabel]
+				.filter(Boolean)
+				.join(" · ");
+			metaEl.textContent = meta;
+			metaEl.classList.toggle("hidden", meta.length === 0);
+		}
+		const badgeEl = card.querySelector<HTMLElement>(
+			"[data-locked-resource-badge]",
+		);
+		if (badgeEl && asset.badge) {
+			badgeEl.removeAttribute("data-i18n-key");
+			badgeEl.textContent = asset.badge;
+		}
+	}
+
+	const mode: ResourceMode =
+		asset.mode ?? (card.dataset.mode === "open" ? "open" : "download");
+	const fileName = card.dataset.fileName || asset.name;
+	const anchor = actionAnchor(mode, session.prefix + asset.id, fileName);
+	const trigger = card.querySelector<HTMLElement>(
+		"[data-locked-resource-trigger]",
+	);
+	if (trigger) trigger.replaceWith(anchor);
+	else
+		card
+			.querySelector<HTMLElement>("[data-locked-resource-row]")
+			?.append(anchor);
+
+	// 解锁后开放内联预览：把会话地址填到预览按钮上并显示按钮行
+	//（构建期按钮行整体隐藏，href 也不存在——会话地址只有解锁后才有）。
+	const previewButton = card.querySelector<HTMLButtonElement>(
+		"[data-resource-preview-locked]",
+	);
+	if (previewButton) {
+		previewButton.dataset.resourcePreview = session.prefix + asset.id;
+		delete previewButton.dataset.resourcePreviewLocked;
+		card
+			.querySelector<HTMLElement>("[data-resource-preview-row]")
+			?.classList.remove("hidden");
+	}
+}
+
+function parseDescriptor(text: string, id: string): ResourceDescriptor {
+	let asset: ResourceDescriptor;
+	try {
+		asset = JSON.parse(text) as ResourceDescriptor;
+	} catch {
+		throw new Error(LOCKED_DECRYPT_ERROR);
+	}
+	if (
+		!asset ||
+		asset.id !== id ||
+		typeof asset.key !== "string" ||
+		typeof asset.size !== "number" ||
+		typeof asset.type !== "string" ||
+		typeof asset.name !== "string"
+	) {
+		throw new Error(LOCKED_DECRYPT_ERROR);
+	}
+	return asset;
+}
+
+interface DescriptorPayload {
+	metaUrl: string;
+	payload: LockedPayload;
+}
+
+async function fetchDescriptorPayload(id: string): Promise<DescriptorPayload> {
+	const metaUrl = lockedPayloadUrl(id);
+	const response = await fetch(metaUrl);
+	if (!response.ok) throw new Error(`metadata ${response.status}`);
+	return {
+		metaUrl,
+		payload: (await response.json()) as LockedPayload,
+	};
+}
+
 async function unlockCard(
 	card: HTMLElement,
 	form: HTMLFormElement,
@@ -157,89 +268,13 @@ async function unlockCard(
 	try {
 		const id = card.dataset.resourceId;
 		if (!id) throw new Error("Missing resource id");
-		const metaUrl = lockedPayloadUrl(id);
-		const response = await fetch(metaUrl, { cache: "no-store" });
-		if (!response.ok) throw new Error(`metadata ${response.status}`);
-		const payload = (await response.json()) as Parameters<
-			typeof decryptText
-		>[0];
+		const { metaUrl, payload } = await fetchDescriptorPayload(id);
 		const text = await decryptText(payload, password, metaUrl);
-		let asset: ResourceDescriptor;
-		try {
-			asset = JSON.parse(text) as ResourceDescriptor;
-		} catch {
-			throw new Error(LOCKED_DECRYPT_ERROR);
-		}
-		if (
-			!asset ||
-			asset.id !== id ||
-			typeof asset.key !== "string" ||
-			typeof asset.size !== "number" ||
-			typeof asset.type !== "string" ||
-			typeof asset.name !== "string"
-		) {
-			throw new Error(LOCKED_DECRYPT_ERROR);
-		}
+		const asset = parseDescriptor(text, id);
 		const session = await createLockedSession([asset]);
 		state.unlocked = { asset, session };
 		state.errorKey = null;
-
-		if (input) input.value = "";
-		form.classList.add("hidden");
-		form.classList.remove("flex");
-
-		if (card.dataset.metaHidden === "true") {
-			const nameEl = card.querySelector<HTMLElement>(
-				"[data-locked-resource-name]",
-			);
-			if (nameEl) {
-				nameEl.removeAttribute("data-i18n-key");
-				nameEl.textContent = asset.displayName || asset.name;
-			}
-			const metaEl = card.querySelector<HTMLElement>(
-				"[data-locked-resource-meta]",
-			);
-			if (metaEl) {
-				const meta = [asset.description, asset.sizeLabel]
-					.filter(Boolean)
-					.join(" · ");
-				metaEl.textContent = meta;
-				metaEl.classList.toggle("hidden", meta.length === 0);
-			}
-			const badgeEl = card.querySelector<HTMLElement>(
-				"[data-locked-resource-badge]",
-			);
-			if (badgeEl && asset.badge) {
-				badgeEl.removeAttribute("data-i18n-key");
-				badgeEl.textContent = asset.badge;
-			}
-		}
-
-		const mode: ResourceMode =
-			asset.mode ?? (card.dataset.mode === "open" ? "open" : "download");
-		const fileName = card.dataset.fileName || asset.name;
-		const anchor = actionAnchor(mode, session.prefix + asset.id, fileName);
-		const trigger = card.querySelector<HTMLElement>(
-			"[data-locked-resource-trigger]",
-		);
-		if (trigger) trigger.replaceWith(anchor);
-		else
-			card
-				.querySelector<HTMLElement>("[data-locked-resource-row]")
-				?.append(anchor);
-
-		// 解锁后开放内联预览：把会话地址填到预览按钮上并显示按钮行
-		//（构建期按钮行整体隐藏，href 也不存在——会话地址只有解锁后才有）。
-		const previewButton = card.querySelector<HTMLButtonElement>(
-			"[data-resource-preview-locked]",
-		);
-		if (previewButton) {
-			previewButton.dataset.resourcePreview = session.prefix + asset.id;
-			delete previewButton.dataset.resourcePreviewLocked;
-			card
-				.querySelector<HTMLElement>("[data-resource-preview-row]")
-				?.classList.remove("hidden");
-		}
+		revealUnlocked(card, form, input, asset, session);
 
 		// Unlock only reveals the download/open action; the user triggers the
 		// actual download or inline open separately by clicking the anchor.
@@ -258,6 +293,99 @@ async function unlockCard(
 			submit.textContent = t(I18nKey.lockedUnlock);
 		}
 	}
+}
+
+/**
+ * Auto-unlock a resource card with the signed-in user's backend key (exact
+ * resource-id match; the server only delivers keys for articles assigned to
+ * the user). Silent on failure so the password form remains usable.
+ */
+async function autoUnlockCard(
+	card: HTMLElement,
+	keys: UnlockKey[],
+	preloaded?: DescriptorPayload,
+): Promise<void> {
+	const state = stateOf(card);
+	if (state.busy || state.unlocked || state.autoTried) return;
+	const id = card.dataset.resourceId;
+	if (!id) return;
+	const key = keys.find((item) => item.id === id);
+	if (!key) return;
+	state.autoTried = true;
+	state.busy = true;
+	try {
+		const rawKey = parseRawKey(key.rawKey);
+		if (!rawKey) throw new Error(LOCKED_DECRYPT_ERROR);
+		const { metaUrl, payload } =
+			preloaded ?? (await fetchDescriptorPayload(id));
+		const text = await decryptTextWithRawKey(payload, rawKey, metaUrl);
+		const asset = parseDescriptor(text, id);
+		const session = await createLockedSession([asset]);
+		state.unlocked = { asset, session };
+		state.errorKey = null;
+		const form = card.querySelector<HTMLFormElement>(
+			"[data-locked-resource-form]",
+		);
+		const input = form?.querySelector<HTMLInputElement>("input") ?? null;
+		revealUnlocked(card, form, input, asset, session);
+	} catch {
+		// Stale/revoked key or unavailable worker: keep manual password unlock.
+	} finally {
+		state.busy = false;
+	}
+}
+
+async function doAutoUnlockAll(): Promise<void> {
+	const cards = Array.from(
+		document.querySelectorAll<HTMLElement>("[data-locked-resource]"),
+	).filter((card) => {
+		const state = stateOf(card);
+		return !state.unlocked && !state.busy && !state.autoTried;
+	});
+	if (!cards.length) return;
+
+	// Read each descriptor once to learn its build id, then fetch keys per
+	// distinct build (normally one request per page). Descriptors sit under a
+	// build-scoped path so normal browser HTTP caching is safe.
+	const descriptors = new Map<HTMLElement, DescriptorPayload>();
+	await Promise.all(
+		cards.map(async (card) => {
+			const id = card.dataset.resourceId;
+			if (!id) return;
+			try {
+				descriptors.set(card, await fetchDescriptorPayload(id));
+			} catch {
+				// Leave this card for manual password unlock.
+			}
+		}),
+	);
+	if (!descriptors.size) return;
+
+	const builds = new Set<string>();
+	for (const descriptor of descriptors.values()) {
+		builds.add(descriptor.payload.build || "");
+	}
+	const keysByBuild = new Map<string, UnlockKey[]>();
+	await Promise.all(
+		[...builds].map(async (build) => {
+			keysByBuild.set(build, await fetchUnlockKeys(build));
+		}),
+	);
+
+	await Promise.all(
+		cards.map((card) => {
+			const descriptor = descriptors.get(card);
+			if (!descriptor) return Promise.resolve();
+			const keys = keysByBuild.get(descriptor.payload.build || "") ?? [];
+			// No matching backend key: mark done so repeated astro:page-load /
+			// locked:content events do not re-fetch descriptors for this card.
+			if (!keys.some((item) => item.id === card.dataset.resourceId)) {
+				stateOf(card).autoTried = true;
+				return Promise.resolve();
+			}
+			return autoUnlockCard(card, keys, descriptor);
+		}),
+	);
 }
 
 function onClick(event: MouseEvent): void {
@@ -346,6 +474,16 @@ function syncCards(): void {
 	}
 }
 
+let autoUnlockPending: Promise<void> | null = null;
+
+function autoUnlockAll(): Promise<void> {
+	if (autoUnlockPending) return autoUnlockPending;
+	autoUnlockPending = doAutoUnlockAll().finally(() => {
+		autoUnlockPending = null;
+	});
+	return autoUnlockPending;
+}
+
 /** Bind delegated handlers once; works for static pages and injected HTML. */
 export function initEncryptedResources(): void {
 	const flag = document as Document & { __encryptedResourcesBound?: boolean };
@@ -354,5 +492,8 @@ export function initEncryptedResources(): void {
 	document.addEventListener("click", onClick);
 	document.addEventListener("submit", onSubmit);
 	document.addEventListener("i18n:change", syncCards);
+	document.addEventListener("astro:page-load", () => void autoUnlockAll());
+	document.addEventListener("locked:content", () => void autoUnlockAll());
 	syncCards();
+	void autoUnlockAll();
 }

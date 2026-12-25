@@ -3,20 +3,23 @@ import { at, type AccountKey } from "@/i18n/account";
 import { language } from "@/i18n/client";
 import {
 	authReady,
-	fetchAllKeys,
+	fetchAdminKeyBuilds,
 	fetchUsers,
 	user,
 	type ArticleKey,
+	type ArticleKeyBuild,
 	type BackendUser,
 } from "@/utils/auth";
 import Section from "../control-panel/Section.svelte";
 import KeyList from "../account/KeyList.svelte";
+import ArticleAssignments from "./ArticleAssignments.svelte";
 import TwikooAdmin from "./TwikooAdmin.svelte";
 import VisitStats from "./VisitStats.svelte";
 
-type AdminTab = "users" | "keys" | "stats" | "twikoo";
+type AdminTab = "users" | "assign" | "keys" | "stats" | "twikoo";
 const tabs: { id: AdminTab; key: AccountKey }[] = [
 	{ id: "users", key: "usersTitle" },
+	{ id: "assign", key: "adminAssignTitle" },
 	{ id: "keys", key: "adminKeysTitle" },
 	{ id: "stats", key: "statsTitle" },
 	{ id: "twikoo", key: "twikooAdmin" },
@@ -24,21 +27,32 @@ const tabs: { id: AdminTab; key: AccountKey }[] = [
 
 let tab: AdminTab = "users";
 let users: BackendUser[] = [];
-let keys: ArticleKey[] = [];
+let keyBuilds: ArticleKeyBuild[] = [];
+let currentBuild = "";
 let loaded = false;
 let usersError = false;
 let keysError = false;
 let started = false;
 
+/** Assignments always edit the current build (post hashes are stable). */
+$: keys = (keyBuilds.find((item) => item.current)?.keys ??
+	keyBuilds[0]?.keys ?? []) as ArticleKey[];
+
+function formatTime(ts: number): string {
+	return ts > 0 ? new Date(ts).toLocaleString() : "-";
+}
+
 async function load(): Promise<void> {
 	const [usersResult, keysResult] = await Promise.allSettled([
 		fetchUsers(),
-		fetchAllKeys(),
+		fetchAdminKeyBuilds(),
 	]);
 	if (usersResult.status === "fulfilled") users = usersResult.value;
 	else usersError = true;
-	if (keysResult.status === "fulfilled") keys = keysResult.value;
-	else keysError = true;
+	if (keysResult.status === "fulfilled") {
+		keyBuilds = keysResult.value.builds;
+		currentBuild = keysResult.value.currentBuild;
+	} else keysError = true;
 	loaded = true;
 }
 
@@ -52,7 +66,8 @@ $: if ($user?.role !== "admin") {
 	usersError = false;
 	keysError = false;
 	users = [];
-	keys = [];
+	keyBuilds = [];
+	currentBuild = "";
 }
 </script>
 
@@ -111,14 +126,48 @@ $: if ($user?.role !== "admin") {
 							</div>
 						{/if}
 					</Section>
+				{:else if tab === "assign"}
+					<Section title={at("adminAssignTitle", $language)}>
+						{#if !loaded}
+							<p class="text-50">{at("loading", $language)}</p>
+						{:else if keysError}
+							<p class="admin-note text-50">{at("keysLoadFailed", $language)}</p>
+						{:else}
+							<ArticleAssignments {keys} {users} build={currentBuild} />
+						{/if}
+					</Section>
 				{:else if tab === "keys"}
 					<Section title={at("adminKeysTitle", $language)} desc={at("adminKeysDesc", $language)}>
 						{#if !loaded}
 							<p class="text-50">{at("loading", $language)}</p>
 						{:else if keysError}
 							<p class="admin-note text-50">{at("keysLoadFailed", $language)}</p>
+						{:else if keyBuilds.length === 0}
+							<p class="admin-note text-50">{at("adminAssignEmpty", $language)}</p>
 						{:else}
-							<KeyList {keys} descKey="adminKeysDesc" />
+							<div class="key-builds">
+								{#each keyBuilds as group (group.build || "legacy")}
+									<div class="key-build" class:current={group.current}>
+										<div class="key-build-head">
+											<code class="key-build-id">{group.build || at("adminKeyBuildCurrent", $language)}</code>
+											{#if group.current}
+												<span class="key-build-badge">{at("adminKeyBuildCurrent", $language)}</span>
+											{/if}
+											{#if group.createdAt > 0}
+												<span class="text-50 key-build-meta">
+													{at("adminKeyBuildCreated", $language).replace("{time}", formatTime(group.createdAt))}
+												</span>
+											{/if}
+											{#if group.expiresAt !== null}
+												<span class="text-50 key-build-meta">
+													{at("adminKeyBuildExpires", $language).replace("{time}", formatTime(group.expiresAt))}
+												</span>
+											{/if}
+										</div>
+										<KeyList keys={group.keys} showDesc={false} />
+									</div>
+								{/each}
+							</div>
 						{/if}
 					</Section>
 				{:else if tab === "stats"}
@@ -213,6 +262,43 @@ $: if ($user?.role !== "admin") {
 	.user-role.admin {
 		background: var(--primary);
 		color: #fff;
+	}
+	.key-builds {
+		display: flex;
+		flex-direction: column;
+		gap: 1.1rem;
+	}
+	.key-build {
+		display: flex;
+		flex-direction: column;
+		gap: 0.7rem;
+		padding: 0.85rem 0.95rem;
+		border-radius: 0.65rem;
+		background: var(--btn-regular-bg);
+	}
+	.key-build.current {
+		outline: 1px solid var(--primary);
+	}
+	.key-build-head {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+	.key-build-id {
+		font-size: 0.82rem;
+		font-weight: 600;
+		word-break: break-all;
+	}
+	.key-build-badge {
+		padding: 0.1rem 0.45rem;
+		border-radius: 0.4rem;
+		background: var(--primary);
+		color: #fff;
+		font-size: 0.7rem;
+	}
+	.key-build-meta {
+		font-size: 0.72rem;
 	}
 	@media (max-width: 900px) {
 		.admin-layout {

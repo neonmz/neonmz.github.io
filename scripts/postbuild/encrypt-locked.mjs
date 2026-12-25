@@ -1,12 +1,12 @@
 // scripts/postbuild/encrypt-locked.mjs
 // Astro prebuilds each locked article as a full HTML page at
 // /locked-source/<hash>/index.html. This step encrypts that HTML into
-// /locked/<hash>.json, then deletes the temporary source page. The public
+// /locked/<buildId>/<hash>.json, then deletes the temporary source page. The public
 // /posts/<hash>/ page is the generic lock shell Astro already generated.
 //
 // It also seals `::resource{src="./file" password="..."}` declarations that
 // are encrypted independently from their article, reusing the same payload
-// format (/locked/<id>.json), PBKDF2 + AES-GCM envelope and sealed-asset chunks
+// format (/locked/<buildId>/<id>.json), PBKDF2 + AES-GCM envelope and sealed-asset chunks
 // as locked posts.
 //
 // Format must stay in sync with src/utils/locked-crypto.ts:
@@ -16,7 +16,7 @@
 // payload keeps metadata only; raw ciphertext (with GCM tag) is written next to
 // it as `<name>.bin` (same folder, never base64-encoded).
 
-import { randomBytes } from "node:crypto";
+import { pbkdf2Sync, randomBytes } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
@@ -35,7 +35,7 @@ import {
 import { readPasswordMeta } from "../../src/utils/lock-meta.ts";
 import {
 	isLockedInlineType,
-	LOCKED_DIRECTORY,
+	lockedChunkPath,
 	lockedMimeType,
 } from "../../src/utils/locked-asset-format.ts";
 import {
@@ -44,7 +44,15 @@ import {
 	resourceLockId,
 	resourceTypeLabel,
 } from "../../src/utils/resource-assets.ts";
-import { readLockedManifest } from "../lib/locked-manifest.mjs";
+import {
+	hashLockedSlug,
+	lockedEntryId,
+	lockedPayloadPath,
+	readBuildId,
+	readFrontmatterTitle,
+	readLockedManifest,
+	writeLockedResourceKeys,
+} from "../lib/locked-manifest.mjs";
 import { prepareLockedAssets, sealAsset } from "./lib/locked-assets.mjs";
 
 const DIST = resolve(process.argv[2] || "dist");
@@ -63,6 +71,9 @@ const ITERATIONS = 250_000;
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
 const encoder = new TextEncoder();
+// Random per-build id: lets clients detect a rebuild from the payload JSON and
+// lets the backend group/cache key tables per build.
+const BUILD_ID = readBuildId();
 
 function toBase64(bytes) {
 	let binary = "";
@@ -157,12 +168,42 @@ function* markdownFiles(dir) {
 	}
 }
 
+const lockedEntries = readLockedManifest();
 const lockedPosts = new Map(
-	readLockedManifest().map((entry) => [
+	lockedEntries.map((entry) => [
 		resolve(contentRootOf(entry.section ?? "posts", ROOT), entry.file),
 		entry.password,
 	]),
 );
+const lockedEntriesByFile = new Map(
+	lockedEntries.map((entry) => [
+		resolve(contentRootOf(entry.section ?? "posts", ROOT), entry.file),
+		entry,
+	]),
+);
+
+/** Article hash / title / public URL for an independent resource's owning post. */
+function owningPost(file) {
+	const entry = lockedEntriesByFile.get(file);
+	if (entry) {
+		const section = contentSectionOfFile(file, ROOT);
+		return {
+			postHash: entry.urlSlug,
+			title: entry.title || readFrontmatterTitle(file),
+			url: entry.url || `${section?.basePath ?? "/posts"}/${entry.urlSlug}/`,
+		};
+	}
+	const section = contentSectionOfFile(file, ROOT) ?? {
+		name: "posts",
+		basePath: "/posts",
+	};
+	const slug = lockedEntryId(contentRootOf(section.name, ROOT), file);
+	return {
+		postHash: hashLockedSlug(slug),
+		title: readFrontmatterTitle(file),
+		url: `${section.basePath}/${slug}/`,
+	};
+}
 
 /**
  * Seal resources that carry a password different from their article password
@@ -171,6 +212,7 @@ const lockedPosts = new Map(
  */
 async function sealIndependentResources() {
 	let count = 0;
+	const resourceKeys = [];
 	for (const file of markdownFiles(CONTENT_ROOT)) {
 		const text = stripCode(readFileSync(file, "utf8"));
 		const postFile = relative(ROOT, file).split(sep).join("/");
@@ -234,10 +276,18 @@ async function sealIndependentResources() {
 			}
 
 			const id = resourceLockId(postFile, src, occurrence);
-			const chunkDir = join(DIST, LOCKED_DIRECTORY.replace(/^\/+/, ""), id);
+			const chunkDir = dirname(
+				join(DIST, "." + lockedChunkPath(id, 0, BUILD_ID)),
+			);
 			rmSync(chunkDir, { recursive: true, force: true });
 
-			const asset = await sealAsset(DIST, source, basename(source), id);
+			const asset = await sealAsset(
+				DIST,
+				source,
+				basename(source),
+				id,
+				BUILD_ID,
+			);
 			const sourceName = src.split(/[?#]/, 1)[0].split("/").pop() ?? "";
 			const displayName =
 				readAttribute(attributes, "name") ||
@@ -267,17 +317,33 @@ async function sealIndependentResources() {
 				password,
 				1,
 			);
-			const payloadPath = join(
-				DIST,
-				LOCKED_DIRECTORY.replace(/^\/+/, ""),
-				`${id}.json`,
-			);
+			const publicPayloadPath = lockedPayloadPath(id, BUILD_ID);
+			const payloadPath = join(DIST, publicPayloadPath.replace(/^\/+/, ""));
 			mkdirSync(dirname(payloadPath), { recursive: true });
-			writeFileSync(payloadPath, JSON.stringify(payload));
+			writeFileSync(payloadPath, JSON.stringify({ ...payload, build: BUILD_ID }));
 			writeFileSync(payloadPath.replace(/\.json$/, ".bin"), ciphertext);
+			const rawKey = pbkdf2Sync(
+				password,
+				Buffer.from(payload.kdf.salt, "base64"),
+				ITERATIONS,
+				32,
+				"sha256",
+			).toString("hex");
+			const owner = owningPost(file);
+			resourceKeys.push({
+				id,
+				rawKey,
+				payload: publicPayloadPath,
+				kind: "resource",
+				postHash: owner.postHash,
+				title: owner.title,
+				url: owner.url,
+				name: displayName,
+			});
 			count += 1;
 		}
 	}
+	writeLockedResourceKeys(resourceKeys);
 	return count;
 }
 
@@ -288,7 +354,7 @@ if (!entries.length && existsSync(sourceRoot)) {
 		"[encrypt-locked] temporary pages exist without a locked manifest",
 	);
 }
-const { pages, prune } = await prepareLockedAssets(DIST, entries);
+const { pages, prune } = await prepareLockedAssets(DIST, entries, BUILD_ID);
 for (const entry of entries) {
 	const source = join(DIST, entry.source.replace(/^\/+/, ""));
 	const shell = join(DIST, entry.page.replace(/^\/+/, ""));
@@ -316,7 +382,7 @@ for (const entry of entries) {
 		: await encrypt(html, entry.password, 1, true);
 	const payloadPath = join(DIST, entry.payload.replace(/^\/+/, ""));
 	mkdirSync(dirname(payloadPath), { recursive: true });
-	writeFileSync(payloadPath, JSON.stringify(payload));
+	writeFileSync(payloadPath, JSON.stringify({ ...payload, build: BUILD_ID }));
 	writeFileSync(payloadPath.replace(/\.json$/, ".bin"), ciphertext);
 
 	rmSync(dirname(source), { recursive: true, force: true });

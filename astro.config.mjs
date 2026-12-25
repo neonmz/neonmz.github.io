@@ -20,7 +20,10 @@ import remarkGithubAdmonitionsToDirectives from "remark-github-admonitions-to-di
 import remarkMath from "remark-math";
 import remarkSectionize from "remark-sectionize";
 import { loadSiteConfig } from "./scripts/lib/load-site-config.mjs";
-import { discoverLockedPosts } from "./scripts/lib/locked-manifest.mjs";
+import {
+	discoverLockedPosts,
+	readBuildId,
+} from "./scripts/lib/locked-manifest.mjs";
 import {
 	siteConfig as appSiteConfig,
 	expressiveCodeConfig,
@@ -212,6 +215,11 @@ export default defineConfig({
 		],
 	},
 	vite: {
+		// 每次 build 的随机 id 注入客户端，生成 /locked/<buildId>/<file> 路径前缀缓存隔离，
+		// 绕开 GitHub Pages 默认 600s HTTP 缓存（路径本身每次构建都变，不依赖 query 被忽略或 no-store）。
+		define: {
+			__LOCKED_BUILD_ID__: JSON.stringify(readBuildId()),
+		},
 		// JSON 模块只导出 default：避免动态 import JSON 时 Rollup 为每个顶层 key
 		// 生成 named export（Twikoo 语言分片会因此多出约 1/3 的冗余代码）
 		json: {

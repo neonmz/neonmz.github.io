@@ -9,6 +9,7 @@ import type { ArticleKey } from "@/utils/auth";
 export let keys: ArticleKey[] = [];
 export let emptyKey: AccountKey = "keysEmpty";
 export let descKey: AccountKey = "myKeysDesc";
+export let showDesc = true;
 export let copied = "";
 
 async function copy(rawKey: string): Promise<void> {
@@ -22,7 +23,9 @@ async function copy(rawKey: string): Promise<void> {
 </script>
 
 <div class="key-list">
-	<p class="key-desc text-50">{at(descKey, $language)}</p>
+	{#if showDesc}
+		<p class="key-desc text-50">{at(descKey, $language)}</p>
+	{/if}
 	{#if keys.length === 0}
 		<p class="key-empty text-50">{at(emptyKey, $language)}</p>
 	{:else}
@@ -31,7 +34,19 @@ async function copy(rawKey: string): Promise<void> {
 				<div class="key-row">
 					<div class="key-id" title={item.payload || item.id}>
 						<span class="key-label text-50">{at("keyId", $language)}</span>
-						<code>{item.id}</code>
+						{#if item.title}
+							{#if item.url}
+								<a class="key-title" href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>
+							{:else}
+								<span class="key-title">{item.title}</span>
+							{/if}
+							<span class="key-meta text-50">
+								{#if item.kind === "resource" && item.name}{item.name} · {/if}
+								<code>{item.id}</code>
+							</span>
+						{:else}
+							<code>{item.id}</code>
+						{/if}
 					</div>
 					<div class="key-raw">
 						<span class="key-label text-50">{at("keyValue", $language)}</span>
@@ -89,6 +104,24 @@ async function copy(rawKey: string): Promise<void> {
 	.key-row code {
 		font-size: 0.78rem;
 		word-break: break-all;
+	}
+	.key-title {
+		display: inline-block;
+		font-size: 0.88rem;
+		font-weight: 600;
+		color: var(--primary);
+		text-decoration: none;
+	}
+	.key-title:hover {
+		text-decoration: underline;
+	}
+	.key-meta {
+		display: block;
+		margin-top: 0.15rem;
+		font-size: 0.72rem;
+	}
+	.key-meta code {
+		font-size: 0.72rem;
 	}
 	.truncate {
 		display: block;

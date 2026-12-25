@@ -95,7 +95,7 @@ function ensureSessionListener(container: ServiceWorkerContainer): void {
 	if (windowListenersInstalled) return;
 	windowListenersInstalled = true;
 	window.addEventListener("pagehide", () => sessions.clear());
-	document.addEventListener("swup:page:view", pruneSessions);
+	document.addEventListener("astro:page-load", pruneSessions);
 }
 
 /**

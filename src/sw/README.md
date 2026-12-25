@@ -384,8 +384,10 @@ Message types handled in `messages.ts` include: `sw:sync`, `sw:visibility`,
 `/_locked-resource/<session>/<asset-id>`. The page owns the decrypted key and
 answers the SW's `locked-resource-lookup` ask over a `MessageChannel`; sessions
 are bound to the page path and cleared on `pagehide`. Chunks are AES-GCM
-encrypted at rest under `/locked/<id>/<n>.bin`; Range requests are decrypted
-chunk-by-chunk. Payloads and manifests exclude `/locked/` via
+encrypted at rest under `/locked/<buildId>/<id>/<n>.bin` (the build id is carried on
+`asset.build` in the descriptor; `/locked/` is passed straight through by the SW to
+the browser's native HTTP cache); Range requests are decrypted chunk-by-chunk.
+Payloads, chunks and manifests exclude `/locked/` via
 `MANIFEST_ONLY_EXCLUDE_PREFIX`.
 
 ---

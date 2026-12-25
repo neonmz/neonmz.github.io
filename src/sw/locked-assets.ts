@@ -60,11 +60,12 @@ async function decryptedChunk(
 	index: number,
 	signal: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer>> {
-	// Worker-originated fetches go directly to the static host.
+	// Worker-originated fetch of a build-scoped ciphertext chunk. Because the
+	// path includes the build id (`/locked/<build>/<id>/<n>.bin`), normal browser
+	// HTTP caching is safe and avoids re-downloading on repeat range requests.
 	const response = await fetch(
-		new URL(lockedChunkPath(asset.id, index), sw.location.origin),
+		new URL(lockedChunkPath(asset.id, index, asset.build), sw.location.origin),
 		{
-			cache: "no-store",
 			redirect: "error",
 			signal,
 		},
