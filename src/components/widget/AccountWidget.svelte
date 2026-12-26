@@ -19,6 +19,8 @@ type Panel = "closed" | "login" | "menu";
 
 let panel: Panel = "closed";
 let root: HTMLDivElement | null = null;
+/** Avatar URL that failed to load (falls back to initials; resets when URL changes). */
+let failedAvatar = "";
 
 function href(path: string): string {
 	const base = import.meta.env.BASE_URL || "/";
@@ -106,8 +108,17 @@ function initials(name: string): string {
 			onclick={toggle}
 		>
 			{#if $user}
-				{#if $user.avatar}
-					<img class="account-avatar" src={$user.avatar} alt="" />
+				{#if $user.avatar && failedAvatar !== $user.avatar}
+					<img
+						class="account-avatar"
+						src={$user.avatar}
+						alt=""
+						loading="lazy"
+						referrerpolicy="no-referrer"
+						onerror={() => {
+							if ($user?.avatar) failedAvatar = $user.avatar;
+						}}
+					/>
 				{:else}
 					<span class="account-avatar account-avatar-fallback">{initials($user.nickname)}</span>
 				{/if}
@@ -139,19 +150,27 @@ function initials(name: string): string {
 		{:else if panel === "menu" && $user}
 			<div class="account-panel float-panel" role="dialog" aria-label={$user.nickname}>
 				<div class="account-profile">
-					{#if $user.avatar}
-						<img class="account-avatar account-avatar-lg" src={$user.avatar} alt="" />
+					{#if $user.avatar && failedAvatar !== $user.avatar}
+						<img
+							class="account-avatar account-avatar-lg"
+							src={$user.avatar}
+							alt=""
+							loading="lazy"
+							referrerpolicy="no-referrer"
+							onerror={() => {
+								if ($user?.avatar) failedAvatar = $user.avatar;
+							}}
+						/>
 					{:else}
 						<span class="account-avatar account-avatar-lg account-avatar-fallback">{initials($user.nickname)}</span>
 					{/if}
 					<div class="account-profile-text">
 						<div class="account-nickname text-90">{$user.nickname}</div>
-						<div class="account-meta text-50">
-							@{$user.username}
-							{#if $user.role === "admin"}
+						{#if $user.role === "admin"}
+							<div class="account-meta text-50">
 								<span class="account-badge">admin</span>
-							{/if}
-						</div>
+							</div>
+						{/if}
 					</div>
 				</div>
 				<div class="account-menu">

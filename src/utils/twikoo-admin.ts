@@ -13,8 +13,10 @@ import {
 	TwikooHttpStatusError,
 	TwikooProtocolError,
 } from "@/utils/twikoo-batch";
-
-const TOKEN_KEY = "twikoo-access-token";
+import {
+	clearTwikooIdentity,
+	getTwikooIdentityToken,
+} from "@/utils/twikoo-identity";
 
 /** 业务错误（服务端返回 code !== 0 或网络异常） */
 export class TwikooAdminError extends Error {
@@ -56,23 +58,6 @@ export interface TwikooCommentPage {
 	data: TwikooAdminComment[];
 }
 
-export function getTwikooToken(): string | null {
-	try {
-		return localStorage.getItem(TOKEN_KEY);
-	} catch {
-		return null;
-	}
-}
-
-export function setTwikooToken(token: string | null): void {
-	try {
-		if (token === null) localStorage.removeItem(TOKEN_KEY);
-		else localStorage.setItem(TOKEN_KEY, token);
-	} catch {
-		/* private mode */
-	}
-}
-
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
@@ -83,53 +68,61 @@ async function call<T extends Record<string, unknown>>(
 ): Promise<T> {
 	const url = resolveBackendAddress("twikoo", twikooConfig.envId ?? "");
 	if (!url) throw new TwikooAdminError("Twikoo 后端地址未配置");
-	const accessToken = getTwikooToken();
-	let raw: Record<string, unknown>;
-	try {
-		raw = await enqueueTwikooRequest(url, {
-			...(accessToken ? { accessToken } : {}),
-			event,
-			...data,
-			envId: url,
+	for (let attempt = 0; attempt < 2; attempt++) {
+		const identityToken = await getTwikooIdentityToken("admin", {
+			force: attempt > 0,
 		});
-	} catch (error) {
-		if (error instanceof TwikooHttpStatusError) {
-			throw new TwikooAdminError(`Twikoo 后端请求失败（HTTP ${error.status}）`);
+		if (!identityToken) {
+			throw new TwikooAdminError("请先登录管理员账号", 1024);
 		}
-		if (error instanceof TwikooProtocolError) {
-			throw new TwikooAdminError("Twikoo 后端返回格式异常");
+		let raw: Record<string, unknown>;
+		try {
+			raw = await enqueueTwikooRequest(
+				url,
+				{
+					event,
+					...data,
+					envId: url,
+				},
+				{ token: identityToken },
+			);
+		} catch (error) {
+			if (error instanceof TwikooHttpStatusError) {
+				throw new TwikooAdminError(
+					`Twikoo 后端请求失败（HTTP ${error.status}）`,
+				);
+			}
+			if (error instanceof TwikooProtocolError) {
+				throw new TwikooAdminError("Twikoo 后端返回格式异常");
+			}
+			throw new TwikooAdminError(
+				`无法连接 Twikoo 后端（${errorMessage(error)}）`,
+			);
 		}
-		throw new TwikooAdminError(
-			`无法连接 Twikoo 后端（${errorMessage(error)}）`,
-		);
+		const result = (raw.result ?? raw) as Record<string, unknown>;
+		if (
+			typeof result.code === "number" &&
+			result.code === 1025 &&
+			attempt === 0
+		) {
+			clearTwikooIdentity("admin");
+			continue;
+		}
+		if (typeof result.code === "number" && result.code !== 0) {
+			const message =
+				typeof result.message === "string" && result.message
+					? result.message
+					: `错误码 ${result.code}`;
+			throw new TwikooAdminError(message, result.code);
+		}
+		return result as T;
 	}
-	const result = (raw.result ?? raw) as Record<string, unknown>;
-	if (typeof result.code === "number" && result.code !== 0) {
-		const message =
-			typeof result.message === "string" && result.message
-				? result.message
-				: `错误码 ${result.code}`;
-		throw new TwikooAdminError(message, result.code);
-	}
-	return result as T;
+	throw new TwikooAdminError("管理员身份令牌刷新失败，请重新登录");
 }
 
 /** 是否「需要登录」错误（code 1024） */
 export function isNeedLoginError(error: unknown): boolean {
 	return error instanceof TwikooAdminError && error.code === 1024;
-}
-
-/** 登录：直接发送明文密码，保存后端签发的随机 accessToken */
-export async function loginTwikoo(password: string): Promise<void> {
-	const result = await call<{ accessToken?: unknown }>("LOGIN", { password });
-	if (typeof result.accessToken !== "string" || !result.accessToken) {
-		throw new TwikooAdminError("登录响应缺少 accessToken");
-	}
-	setTwikooToken(result.accessToken);
-}
-
-export function logoutTwikoo(): void {
-	setTwikooToken(null);
 }
 
 /** 校验当前 token 是否管理员（GET_CONFIG.IS_ADMIN） */
@@ -143,25 +136,6 @@ export async function checkTwikooAdmin(): Promise<{
 		isAdmin: config.IS_ADMIN === true,
 		version: typeof config.VERSION === "string" ? config.VERSION : "",
 	};
-}
-
-/** 服务端是否已设置管理密码 */
-export async function getTwikooPasswordStatus(): Promise<{
-	status: boolean;
-	version: string;
-}> {
-	const result = await call<{ status?: boolean; version?: string }>(
-		"GET_PASSWORD_STATUS",
-	);
-	return {
-		status: result.status === true,
-		version: typeof result.version === "string" ? result.version : "",
-	};
-}
-
-/** 首次设置管理密码（服务端仅在库中无密码时允许） */
-export async function setupTwikooPassword(password: string): Promise<void> {
-	await call("SET_PASSWORD", { password });
 }
 
 /** 管理员读取全量配置 */

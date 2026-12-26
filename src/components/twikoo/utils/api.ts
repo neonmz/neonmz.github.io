@@ -19,6 +19,10 @@ import {
 	TwikooHttpStatusError,
 	TwikooProtocolError,
 } from "@/utils/twikoo-batch";
+import {
+	clearTwikooIdentity,
+	getTwikooIdentityToken,
+} from "@/utils/twikoo-identity";
 import { TwikooFetchTimeoutError } from "./http";
 
 /** TwikooError kind 八分类（分类表；CORS 仅为兼容保留，实际不再抛出）*/
@@ -226,51 +230,76 @@ async function httpCall(
 			rawMessage: getErrorMessage(e),
 		});
 	}
-	try {
-		const result = await enqueueTwikooRequest(url, bodyPayload);
-		if (result.accessToken) {
-			localStorage.setItem(
-				"twikoo-access-token",
-				typeof result.accessToken === "string" ? result.accessToken : "",
+	for (let attempt = 0; attempt < 2; attempt++) {
+		const identityToken = await getTwikooIdentityToken("user", {
+			force: attempt > 0,
+		});
+		try {
+			const result = await enqueueTwikooRequest(url, bodyPayload, {
+				token: identityToken,
+			});
+			// 1025 = 身份令牌无效/过期：刷新一次后重试（前端只在该重试时清缓存）
+			const code =
+				typeof result.code === "number"
+					? result.code
+					: (result.result as Record<string, unknown> | undefined)?.code;
+			if (attempt === 0 && code === 1025 && identityToken) {
+				clearTwikooIdentity();
+				continue;
+			}
+			if (result.accessToken) {
+				localStorage.setItem(
+					"twikoo-access-token",
+					typeof result.accessToken === "string" ? result.accessToken : "",
+				);
+			}
+			return result;
+		} catch (e) {
+			if (e instanceof TwikooError) throw e;
+			if (e instanceof TwikooFetchTimeoutError) {
+				throw new TwikooError("TIMEOUT", "请求超时", { rawMessage: e.message });
+			}
+			if (e instanceof TwikooHttpStatusError) {
+				const details = {
+					httpStatus: e.status,
+					rawMessage: e.text.slice(0, 200),
+				};
+				if (e.status === 404)
+					throw new TwikooError("NOT_FOUND", "接口地址不存在", details);
+				if (e.status === 401 || e.status === 403) {
+					throw new TwikooError(
+						"CLIENT_ERROR",
+						"认证失败，请重新登录",
+						details,
+					);
+				}
+				if (e.status === 429)
+					throw new TwikooError("REJECTED", "请求过于频繁", details);
+				if (e.status >= 500)
+					throw new TwikooError("SERVER_ERROR", "后端异常", details);
+				throw new TwikooError(
+					"CLIENT_ERROR",
+					`请求失败（${e.status}）`,
+					details,
+				);
+			}
+			if (e instanceof TwikooProtocolError) {
+				throw new TwikooError("UNKNOWN", "后端返回格式异常", {
+					rawMessage: e.text.slice(0, 200),
+				});
+			}
+			// 浏览器不会向脚本暴露网络失败与 CORS 拦截的可靠区别（两者都是无响应体），
+			// 统一按网络不可达分类，跨域拦截的可能性由展示层文案说明。
+			throw new TwikooError(
+				"NETWORK",
+				"网络请求未能完成（网络不可达或被跨域策略拦截）",
+				{
+					rawMessage: getErrorMessage(e),
+				},
 			);
 		}
-		return result;
-	} catch (e) {
-		if (e instanceof TwikooError) throw e;
-		if (e instanceof TwikooFetchTimeoutError) {
-			throw new TwikooError("TIMEOUT", "请求超时", { rawMessage: e.message });
-		}
-		if (e instanceof TwikooHttpStatusError) {
-			const details = {
-				httpStatus: e.status,
-				rawMessage: e.text.slice(0, 200),
-			};
-			if (e.status === 404)
-				throw new TwikooError("NOT_FOUND", "接口地址不存在", details);
-			if (e.status === 401 || e.status === 403) {
-				throw new TwikooError("CLIENT_ERROR", "认证失败，请重新登录", details);
-			}
-			if (e.status === 429)
-				throw new TwikooError("REJECTED", "请求过于频繁", details);
-			if (e.status >= 500)
-				throw new TwikooError("SERVER_ERROR", "后端异常", details);
-			throw new TwikooError("CLIENT_ERROR", `请求失败（${e.status}）`, details);
-		}
-		if (e instanceof TwikooProtocolError) {
-			throw new TwikooError("UNKNOWN", "后端返回格式异常", {
-				rawMessage: e.text.slice(0, 200),
-			});
-		}
-		// 浏览器不会向脚本暴露网络失败与 CORS 拦截的可靠区别（两者都是无响应体），
-		// 统一按网络不可达分类，跨域拦截的可能性由展示层文案说明。
-		throw new TwikooError(
-			"NETWORK",
-			"网络请求未能完成（网络不可达或被跨域策略拦截）",
-			{
-				rawMessage: getErrorMessage(e),
-			},
-		);
 	}
+	throw new TwikooError("CLIENT_ERROR", "身份令牌刷新失败，请重新登录");
 }
 
 /**

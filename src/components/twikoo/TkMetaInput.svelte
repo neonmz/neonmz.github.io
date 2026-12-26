@@ -8,6 +8,9 @@ import {
 import type { MetaData, ServerConfig } from "./types";
 import { isQQ } from "./utils";
 import { call } from "./utils/api";
+import { user } from "@/utils/auth";
+import { at } from "@/i18n/account";
+import { language } from "@/i18n/client";
 
 /** 服务端配置（DISPLAYED_FIELDS / REQUIRED_FIELDS） */
 export let config: ServerConfig = {};
@@ -34,7 +37,9 @@ $: displayedFields = {
 	mail: !config.DISPLAYED_FIELDS || config.DISPLAYED_FIELDS.includes("mail"),
 	link: !config.DISPLAYED_FIELDS || config.DISPLAYED_FIELDS.includes("link"),
 };
-$: displayedInputs = META_INPUTS.filter((item) => displayedFields[item.key]);
+$: displayedInputs = $user
+	? META_INPUTS.filter((item) => item.key === "link" && displayedFields.link)
+	: META_INPUTS.filter((item) => displayedFields[item.key]);
 $: requiredFields = {
 	nick: config.REQUIRED_FIELDS
 		? config.REQUIRED_FIELDS.includes("nick")
@@ -48,6 +53,7 @@ $: requiredFields = {
 };
 
 function checkValid(): boolean {
+	if ($user) return !!meta.link || !requiredFields.link;
 	const isValidMail = MAIL_REGEXP.test(meta.mail);
 	return (
 		(!!meta.nick || !requiredFields.nick) &&
@@ -57,6 +63,18 @@ function checkValid(): boolean {
 }
 
 function emitCurrent(): void {
+	if ($user) {
+		// 登录态：昵称/邮箱由 account 身份令牌声明决定，服务端会忽略客户端值
+		onmeta(
+			{
+				nick: $user.nickname || "User",
+				mail: "",
+				link: meta.link,
+			},
+			checkValid(),
+		);
+		return;
+	}
 	onmeta({ nick: meta.nick, mail: meta.mail, link: meta.link }, checkValid());
 }
 
@@ -116,6 +134,7 @@ function onMetaChange(): void {
 // 配置变化（如 REQUIRED_FIELDS 晚于挂载到达）时重新校验并上报
 $: if (mounted) {
 	requiredFields;
+	$user;
 	emitCurrent();
 }
 
@@ -140,6 +159,12 @@ onMount(() => {
 </script>
 
 <div class="tk-meta-input">
+	{#if $user}
+		<div class="tk-meta-identity">
+			<strong>{$user.nickname || "User"}</strong>
+			<span class="tk-tag tk-tag--verified">{at("twVerified", $language)}</span>
+		</div>
+	{/if}
 	{#each displayedInputs as input (input.key)}
 		<label class="tk-meta-field">
 			<span class="tk-meta-label">{translate(input.locale, $commentLanguage)}</span>

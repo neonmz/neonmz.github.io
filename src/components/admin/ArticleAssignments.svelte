@@ -54,11 +54,9 @@ function groupArticles(list: ArticleKey[]): ArticleGroup[] {
 $: groups = groupArticles(keys);
 
 function userLabel(id: string): string {
-	const user = users.find((item) => item.id === id || item.username === id);
+	const user = users.find((item) => item.id === id);
 	if (!user) return id;
-	return user.nickname
-		? `${user.nickname} (@${user.username})`
-		: `@${user.username}`;
+	return user.nickname || id;
 }
 
 async function save(group: ArticleGroup, nextOwners: string[]): Promise<void> {
@@ -88,8 +86,7 @@ function addOwner(group: ArticleGroup): void {
 	const raw = (drafts[group.hash] || "").trim();
 	if (!raw) return;
 	const match = users.find(
-		(item) =>
-			item.id === raw || item.username === raw || item.nickname === raw,
+		(item) => item.id === raw || item.nickname === raw,
 	);
 	const owner = match?.id || raw;
 	drafts[group.hash] = "";
@@ -182,7 +179,7 @@ function addOwner(group: ArticleGroup): void {
 					/>
 					<datalist id={`assign-users-${group.hash}`}>
 						{#each users as user (user.id)}
-							<option value={user.id}>{user.nickname} @{user.username}</option>
+							<option value={user.id}>{user.nickname} ({user.id})</option>
 						{/each}
 					</datalist>
 					<button

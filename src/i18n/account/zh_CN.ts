@@ -48,7 +48,7 @@ export const zh_CN: Partial<Record<AccountKey, string>> = {
 	adminAssignEmpty: "暂无已发布的文章密钥。",
 	adminAssignOwners: "已分配用户",
 	adminAssignNone: "未分配（仅管理员可见）",
-	adminAssignUserPlaceholder: "用户 ID 或用户名",
+	adminAssignUserPlaceholder: "用户 ID 或昵称",
 	adminAssignAdd: "分配",
 	adminAssignRemove: "剥夺",
 	adminAssignResources: "{n} 个资源",
@@ -103,4 +103,19 @@ export const zh_CN: Partial<Record<AccountKey, string>> = {
 	role: "角色",
 	roleAdmin: "管理员",
 	roleUser: "普通用户",
+	twAdminForbidden: "当前账号无权管理 Twikoo 评论。",
+	twVerified: "已验证",
+	twSecretLabel: "删除口令（可选）",
+	twSecretPlaceholder: "可选：设置后删除此评论需输入口令",
+	twDeleteSecretPrompt: "请输入此评论的删除口令：",
+	twDeleteSecretHint:
+		"此评论不属于您。如果您确定是您发送的且设置了口令，可以尝试使用口令删除。",
+	twDeleteAnonymousConfirm: "此评论为您未登录时发送的，是否删除？",
+	twDeleteNotOwner: "只能删除自己的评论。",
+	twDeleteFailed: "删除评论失败。",
+	twMergeConfirm:
+		"检测到本浏览器有 {n} 条未登录时发表的评论，是否合并到当前账号？",
+	twMergeDone: "已合并 {n} 条评论到当前账号。",
+	twMergeFailed: "合并匿名评论失败。",
+	twAdvancedSettings: "高级设置",
 };

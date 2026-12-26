@@ -6,6 +6,8 @@ import TkComment from "./TkComment.svelte";
 import TkIcon from "./TkIcon.svelte";
 import TkSubmit from "./TkSubmit.svelte";
 import { commentLanguage, translate, type TranslationKey } from "./i18n";
+import { at } from "@/i18n/account";
+import { language } from "@/i18n/client";
 import type { CommentDto, ServerConfig } from "./types";
 import {
 	convertLink,
@@ -306,6 +308,20 @@ function handleCancel(): void {
 	onReplyEvent("");
 }
 
+async function deleteOwn(
+	secret?: string,
+	confirmAnonymous = false,
+): Promise<{ done: boolean; hint?: string }> {
+	const data: Record<string, unknown> = { id: comment.id };
+	if (secret) data.secret = secret;
+	if (confirmAnonymous) data.confirmAnonymous = true;
+	const result = getResponse(
+		await call(getAppState().tcb, "COMMENT_DELETE_FOR_USER", data),
+	) as { hint?: string; deleted?: number };
+	if (result.hint) return { done: false, hint: result.hint };
+	return { done: result.deleted === 1 || result.deleted === undefined };
+}
+
 async function onDelete(admin: boolean): Promise<void> {
 	if (adminLoading) return;
 	if (
@@ -319,20 +335,66 @@ async function onDelete(admin: boolean): Promise<void> {
 		return;
 	adminLoading = true;
 	try {
-		getResponse(
-			await call(
-				getAppState().tcb,
-				admin ? "COMMENT_DELETE_FOR_ADMIN" : "COMMENT_DELETE_FOR_USER",
-				{ id: comment.id },
-			),
-		);
-		onLoadEvent();
+		if (admin) {
+			getResponse(
+				await call(getAppState().tcb, "COMMENT_DELETE_FOR_ADMIN", {
+					id: comment.id,
+				}),
+			);
+			onLoadEvent();
+			return;
+		}
+		let outcome = await deleteOwn();
+		if (outcome.hint === "anonymous_owned") {
+			if (!confirm(at("twDeleteAnonymousConfirm", $language))) return;
+			outcome = await deleteOwn(undefined, true);
+		}
+		if (outcome.hint === "need_secret") {
+			const secret = prompt(at("twDeleteSecretPrompt", $language));
+			if (!secret) return;
+			outcome = await deleteOwn(secret);
+			if (outcome.hint === "need_secret") {
+				alert(at("twDeleteFailed", $language));
+				return;
+			}
+		}
+		if (outcome.hint === "not_owner") {
+			alert(at("twDeleteNotOwner", $language));
+			return;
+		}
+		if (outcome.done) onLoadEvent();
 	} catch (e) {
 		alert(getErrorMessage(e));
 		if (!(e instanceof TwikooResponseError)) onLoadEvent();
 	} finally {
 		adminLoading = false;
 	}
+}
+
+/** 非本人评论右键：尝试用删除口令删除（文档中的「小门」路径） */
+function onCommentContextMenu(event: MouseEvent): void {
+	if (isPreset || isAdmin || comment.isOwner) return;
+	event.preventDefault();
+	if (!confirm(at("twDeleteSecretHint", $language))) return;
+	const secret = prompt(at("twDeleteSecretPrompt", $language));
+	if (!secret) return;
+	void (async () => {
+		adminLoading = true;
+		try {
+			const outcome = await deleteOwn(secret);
+			if (outcome.done) {
+				onLoadEvent();
+			} else if (outcome.hint === "not_owner") {
+				alert(at("twDeleteNotOwner", $language));
+			} else {
+				alert(at("twDeleteFailed", $language));
+			}
+		} catch (e) {
+			alert(getErrorMessage(e));
+		} finally {
+			adminLoading = false;
+		}
+	})();
 }
 
 async function setComment(set: {
@@ -374,6 +436,7 @@ onMount(() => {
 	id={comment.id}
 	class="tk-comment"
 	class:tk-master={comment.master === true}
+	oncontextmenu={onCommentContextMenu}
 >
 	<TkAvatar
 		{config}
@@ -396,6 +459,11 @@ onMount(() => {
 					</a>
 				{:else}
 					<strong class="tk-nick">{displayNick}</strong>
+				{/if}
+				{#if comment.verified === true}
+					<span class="tk-tag tk-tag--verified" title={at("twVerified", $language)}>
+						{at("twVerified", $language)}
+					</span>
 				{/if}
 				{#if comment.master === true}
 					<span class="tk-tag tk-tag--master">

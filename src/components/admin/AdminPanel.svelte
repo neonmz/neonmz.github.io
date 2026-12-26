@@ -117,7 +117,7 @@ $: if ($user?.role !== "admin") {
 								{#each users as item (item.id)}
 									<div class="user-row">
 										<span class="user-name">{item.nickname}</span>
-										<code class="user-account text-50">@{item.username}</code>
+										<code class="user-account text-50">{item.id}</code>
 										<span class="user-role" class:admin={item.role === "admin"}>
 											{item.role === "admin" ? at("roleAdmin", $language) : at("roleUser", $language)}
 										</span>

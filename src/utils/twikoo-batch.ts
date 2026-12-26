@@ -47,6 +47,7 @@ interface PendingItem {
 
 interface PendingQueue {
 	url: string;
+	token: string | null;
 	items: PendingItem[];
 	timer: ReturnType<typeof setTimeout>;
 }
@@ -67,10 +68,15 @@ function queueKey(url: string): string {
 async function postJson(
 	url: string,
 	body: unknown,
+	token?: string | null,
 ): Promise<Record<string, unknown>> {
+	const headers: Record<string, string> = {
+		"Content-Type": "application/json",
+	};
+	if (token) headers.Authorization = `Bearer ${token}`;
 	const { response, text } = await fetchText(url, {
 		method: "POST",
-		headers: { "Content-Type": "application/json" },
+		headers,
 		body: JSON.stringify(body),
 	});
 	if (response.status !== 200) {
@@ -93,11 +99,15 @@ async function postJson(
  * @returns 完成信号
  */
 async function sendQueue(queue: PendingQueue): Promise<void> {
-	const { url, items } = queue;
+	const { url, items, token } = queue;
 	if (items.length === 1) {
 		const item = items[0];
 		try {
-			const result = await postJson(url, { ...item.payload, envId: url });
+			const result = await postJson(
+				url,
+				{ ...item.payload, envId: url },
+				token,
+			);
 			item.resolve(result);
 		} catch (error) {
 			item.reject(error);
@@ -119,12 +129,16 @@ async function sendQueue(queue: PendingQueue): Promise<void> {
 		return payload;
 	});
 	try {
-		const result = await postJson(url, {
-			event: TWIKOO_BATCH_EVENT,
-			envId: url,
-			...(sharedToken ? { accessToken: sharedToken } : {}),
-			requests,
-		});
+		const result = await postJson(
+			url,
+			{
+				event: TWIKOO_BATCH_EVENT,
+				envId: url,
+				...(sharedToken ? { accessToken: sharedToken } : {}),
+				requests,
+			},
+			token,
+		);
 		if (typeof result.code === "number" && result.code !== 0) {
 			const failure = {
 				code: result.code,
@@ -175,13 +189,17 @@ function flush(key: string): void {
 export function enqueueTwikooRequest(
 	url: string,
 	payload: Record<string, unknown>,
+	options: { token?: string | null } = {},
 ): Promise<Record<string, unknown>> {
-	const key = queueKey(url);
+	const token = options.token || null;
+	// 不同身份令牌不合并到同一批（batch 只有一个 Authorization 头）
+	const key = `${queueKey(url)}|${token ?? ""}`;
 	return new Promise((resolve, reject) => {
 		let queue = queues.get(key);
 		if (!queue) {
 			queue = {
 				url,
+				token,
 				items: [],
 				timer: setTimeout(() => flush(key), TWIKOO_BATCH_WINDOW_MS),
 			};

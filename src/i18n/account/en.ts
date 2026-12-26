@@ -50,7 +50,7 @@ export const en = {
 	adminAssignEmpty: "No article keys published yet.",
 	adminAssignOwners: "Assigned users",
 	adminAssignNone: "Unassigned (admins only)",
-	adminAssignUserPlaceholder: "User ID or username",
+	adminAssignUserPlaceholder: "User ID or nickname",
 	adminAssignAdd: "Assign",
 	adminAssignRemove: "Revoke",
 	adminAssignResources: "{n} resource(s)",
@@ -82,7 +82,7 @@ export const en = {
 		"The replied comment was not found (it may have been deleted).",
 	twAnonymous: "Anonymous",
 	twGroupOther: "Other",
-	twConfigAdded: "Added {key}; click Save to apply",
+	twConfigAdded: "Added {key}, click Save to apply",
 	twConfigKeyInvalid:
 		"Config key may only contain letters, digits and underscores",
 	statsTitle: "Visits",
@@ -108,4 +108,20 @@ export const en = {
 	showAccountEntry: "Show sign-in entry",
 	showAccountEntryDesc:
 		"Show the sign-in button / avatar in the top-right of the navbar. Off by default.",
+	twAdminForbidden: "Your account is not allowed to manage Twikoo comments.",
+	twVerified: "Verified",
+	twSecretLabel: "Delete passphrase (optional)",
+	twSecretPlaceholder: "Optional: passphrase required to delete this comment",
+	twDeleteSecretPrompt: "Enter the delete passphrase for this comment:",
+	twDeleteSecretHint:
+		"This comment is not yours. If you posted it and set a passphrase, you can try deleting it with that passphrase.",
+	twDeleteAnonymousConfirm:
+		"This comment was posted while you were signed out. Delete it?",
+	twDeleteNotOwner: "You can only delete your own comments.",
+	twDeleteFailed: "Failed to delete the comment.",
+	twMergeConfirm:
+		"Found {n} comment(s) posted while signed out in this browser. Merge them into your account?",
+	twMergeDone: "Merged {n} comment(s) into your account.",
+	twMergeFailed: "Failed to merge anonymous comments.",
+	twAdvancedSettings: "Advanced settings",
 } as const;

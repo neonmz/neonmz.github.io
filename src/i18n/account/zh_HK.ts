@@ -47,7 +47,7 @@ export const zh_HK: Partial<Record<AccountKey, string>> = {
 	adminAssignEmpty: "暫無已發布的文章金鑰。",
 	adminAssignOwners: "已分配用戶",
 	adminAssignNone: "未分配（僅管理員可見）",
-	adminAssignUserPlaceholder: "用戶 ID 或用戶名",
+	adminAssignUserPlaceholder: "用戶 ID 或暱稱",
 	adminAssignAdd: "分配",
 	adminAssignRemove: "剝奪",
 	adminAssignResources: "{n} 個資源",
@@ -102,4 +102,19 @@ export const zh_HK: Partial<Record<AccountKey, string>> = {
 	role: "角色",
 	roleAdmin: "管理員",
 	roleUser: "普通用戶",
+	twAdminForbidden: "目前帳號無權管理 Twikoo 評論。",
+	twVerified: "已驗證",
+	twSecretLabel: "刪除口令（可選）",
+	twSecretPlaceholder: "可選：設定後刪除此評論需輸入口令",
+	twDeleteSecretPrompt: "請輸入此評論的刪除口令：",
+	twDeleteSecretHint:
+		"此評論不屬於您。如果您確定是您發送且設定了口令，可以嘗試使用口令刪除。",
+	twDeleteAnonymousConfirm: "此評論為您未登入時發送的，是否刪除？",
+	twDeleteNotOwner: "只能刪除自己的評論。",
+	twDeleteFailed: "刪除評論失敗。",
+	twMergeConfirm:
+		"偵測到本瀏覽器有 {n} 則未登入時發表的評論，是否合併到目前帳號？",
+	twMergeDone: "已合併 {n} 則評論到目前帳號。",
+	twMergeFailed: "合併匿名評論失敗。",
+	twAdvancedSettings: "進階設定",
 };

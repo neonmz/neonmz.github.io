@@ -28,7 +28,6 @@ import { resolveBackendAddress } from "@/utils/backend-override";
 
 export interface AuthUser {
 	id: string;
-	username: string;
 	nickname: string;
 	role: "admin" | "user";
 	avatar: string;
@@ -51,7 +50,6 @@ export interface ArticleKey {
 
 export interface BackendUser {
 	id: string;
-	username: string;
 	nickname: string;
 	role: "admin" | "user";
 	avatar: string;
@@ -207,7 +205,6 @@ function isAuthUser(value: unknown): value is AuthUser {
 	const item = value as Record<string, unknown>;
 	return (
 		typeof item.id === "string" &&
-		typeof item.username === "string" &&
 		typeof item.nickname === "string" &&
 		(item.role === "admin" || item.role === "user") &&
 		typeof item.avatar === "string"
@@ -306,6 +303,9 @@ export async function logout(): Promise<void> {
 	void import("@/utils/locked-key-provider")
 		.then(({ clearUnlockKeys }) => clearUnlockKeys())
 		.catch(() => {});
+	void import("@/utils/twikoo-identity")
+		.then(({ clearTwikooIdentity }) => clearTwikooIdentity())
+		.catch(() => {});
 	if (!hasBackend()) return;
 	try {
 		const headers: Record<string, string> = {};
@@ -370,7 +370,7 @@ function isBackendUser(value: unknown): value is BackendUser {
 	const item = value as Record<string, unknown>;
 	return (
 		typeof item.id === "string" &&
-		typeof item.username === "string" &&
+		typeof item.nickname === "string" &&
 		(item.role === "admin" || item.role === "user")
 	);
 }

@@ -29,6 +29,8 @@ import {
 	getErrorMessage,
 	TwikooError,
 } from "./utils/api";
+import { at } from "@/i18n/account";
+import { language } from "@/i18n/client";
 
 /** 服务端配置 */
 export let config: ServerConfig = {};
@@ -65,6 +67,10 @@ let commentHtml = "";
 let nick = "";
 let mail = "";
 let link = "";
+/** 可选删除口令（仅随本次提交发送，成功后清空） */
+let secret = "";
+/** 高级设置面板（后续可扩展更多选项） */
+let advancedOpen = false;
 
 let submitRoot: HTMLDivElement | null = null;
 let textarea: HTMLTextAreaElement | null = null;
@@ -897,6 +903,7 @@ async function send(): Promise<void> {
 			pid: pid ? pid : replyId,
 			rid: replyId,
 		};
+		if (secret) payload.secret = secret;
 		if (captchaProvider === "Turnstile" && config.TURNSTILE_SITE_KEY) {
 			payload.turnstileToken = await getTurnstileToken();
 		}
@@ -919,6 +926,7 @@ async function send(): Promise<void> {
 		};
 		if (result.id) {
 			comment = "";
+			secret = "";
 			isPreviewing = false;
 			commentHtml = "";
 			saveDraft();
@@ -983,6 +991,21 @@ onMount(() => {
 			{/if}
 		</div>
 	</div>
+	{#if advancedOpen}
+		<div class="tk-advanced-panel">
+			<label class="tk-advanced-field">
+				<span class="tk-advanced-label">{at("twSecretLabel", $language)}</span>
+				<input
+					class="tk-advanced-input"
+					type="password"
+					autocomplete="off"
+					maxlength="128"
+					bind:value={secret}
+					placeholder={at("twSecretPlaceholder", $language)}
+				/>
+			</label>
+		</div>
+	{/if}
 	<div class="tk-row tk-submit-actions">
 		<div class="tk-submit-actions-start">
 			{#if config.SHOW_EMOTION === "true"}
@@ -1064,6 +1087,22 @@ onMount(() => {
 				/>
 			{/if}
 		</div>
+		<button
+			type="button"
+			class="tk-submit-action-icon tk-advanced-trigger"
+			class:tk-advanced-trigger--active={advancedOpen || secret.length > 0}
+			aria-label={at("twAdvancedSettings", $language)}
+			aria-expanded={advancedOpen}
+			title={at("twAdvancedSettings", $language)}
+			onclick={() => (advancedOpen = !advancedOpen)}
+		>
+			<svg viewBox="0 0 24 24" aria-hidden="true">
+				<path
+					fill="currentColor"
+					d="M4 7h9a2 2 0 1 1 0 2H4a1 1 0 1 1 0-2Zm15 0h1a1 1 0 1 1 0 2h-1a1 1 0 0 1 0-2ZM4 15h1a1 1 0 0 1 0 2H4a1 1 0 1 1 0-2Zm6 0h10a1 1 0 1 1 0 2H10a2 2 0 1 1 0-2Z"
+				/>
+			</svg>
+		</button>
 		<a
 			class="tk-submit-action-icon tk-markdown-link no-styling"
 			title="Markdown is supported"
@@ -1207,6 +1246,50 @@ onMount(() => {
 		width: 1.05rem;
 		height: 1.05rem;
 		fill: currentColor;
+	}
+	.tk-advanced-trigger svg {
+		width: 1.05rem;
+		height: 1.05rem;
+	}
+	.tk-advanced-trigger--active {
+		background: var(--btn-regular-bg);
+		color: var(--primary);
+	}
+	.tk-advanced-panel {
+		margin-top: 0.45rem;
+		padding: 0.55rem 0.75rem;
+		border: 1px dashed color-mix(in oklab, var(--line-divider) 80%, transparent);
+		border-radius: 0.7rem;
+		background: color-mix(in oklab, var(--btn-regular-bg) 52%, transparent);
+		backdrop-filter: blur(10px);
+		-webkit-backdrop-filter: blur(10px);
+	}
+	.tk-advanced-field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+	.tk-advanced-label {
+		font-size: 0.72rem;
+		opacity: 0.7;
+	}
+	.tk-advanced-input {
+		width: 100%;
+		border: 1px solid color-mix(in oklab, var(--line-divider) 75%, transparent);
+		border-radius: 0.5rem;
+		background-color: color-mix(in oklab, var(--btn-regular-bg) 62%, transparent);
+		padding: 0.45rem 0.6rem;
+		font-size: 0.82rem;
+		line-height: 1.5;
+		outline: none;
+		transition: border-color 0.15s ease, box-shadow 0.15s ease;
+	}
+	.tk-advanced-input::placeholder {
+		color: color-mix(in oklab, currentColor 45%, transparent);
+	}
+	.tk-advanced-input:focus {
+		border-color: var(--primary);
+		box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 22%, transparent);
 	}
 	.tk-markdown-link {
 		opacity: 0.6;

@@ -17,17 +17,14 @@ import {
 	exportTwikooCollection,
 	fetchTwikooAdminConfig,
 	fetchTwikooComments,
-	getTwikooPasswordStatus,
 	importTwikooComments,
 	isNeedLoginError,
-	loginTwikoo,
-	logoutTwikoo,
 	saveTwikooConfig,
 	setTwikooComment,
-	setupTwikooPassword,
 	testTwikooEmail,
 	type TwikooAdminComment,
 } from "@/utils/twikoo-admin";
+import { clearTwikooIdentity } from "@/utils/twikoo-identity";
 import { get } from "svelte/store";
 import { onMount, tick } from "svelte";
 import {
@@ -86,12 +83,8 @@ function errMessage(error: unknown): string {
 
 let ready = false;
 let isAdmin = false;
-let passwordSet = true;
 let serverVersion = "";
 let loginError = "";
-let loginBusy = false;
-let password = "";
-let passwordConfirm = "";
 
 let tab: TwikooTab = "comments";
 
@@ -284,10 +277,9 @@ function removeListItem(key: string, index: number): void {
 
 function authLost(error: unknown): boolean {
 	if (!isNeedLoginError(error)) return false;
-	logoutTwikoo();
 	isAdmin = false;
 	loginError = errMessage(error);
-	void init();
+	ready = true;
 	return true;
 }
 
@@ -302,78 +294,13 @@ async function init(): Promise<void> {
 			await loadComments();
 		} else {
 			isAdmin = false;
-			const status = await getTwikooPasswordStatus();
-			passwordSet = status.status;
-			if (!serverVersion && status.version) serverVersion = status.version;
+			loginError = at("twAdminForbidden", $language);
 		}
 	} catch (error) {
 		loginError = errMessage(error);
 	} finally {
 		ready = true;
 	}
-}
-
-async function submitLogin(): Promise<void> {
-	if (loginBusy || !password) {
-		loginError = tk("ADMIN_PASSWORD_REQUIRED", $language);
-		return;
-	}
-	loginBusy = true;
-	loginError = "";
-	try {
-		await loginTwikoo(password);
-		const auth = await checkTwikooAdmin();
-		if (!auth.isAdmin) {
-			loginError = tk("ADMIN_LOGIN_FAILED", $language);
-			return;
-		}
-		password = "";
-		serverVersion = auth.version || serverVersion;
-		isAdmin = true;
-		tab = "comments";
-		await loadComments();
-	} catch (error) {
-		loginError = errMessage(error);
-	} finally {
-		loginBusy = false;
-	}
-}
-
-async function submitSetup(): Promise<void> {
-	if (loginBusy) return;
-	if (!password) {
-		loginError = tk("ADMIN_PASSWORD_REQUIRED", $language);
-		return;
-	}
-	if (password !== passwordConfirm) {
-		loginError = at("twPasswordMismatch", $language);
-		return;
-	}
-	loginBusy = true;
-	loginError = "";
-	try {
-		await setupTwikooPassword(password);
-		passwordSet = true;
-		loginBusy = false;
-		await submitLogin();
-	} catch (error) {
-		loginError = errMessage(error);
-	} finally {
-		loginBusy = false;
-	}
-}
-
-function logout(): void {
-	logoutTwikoo();
-	isAdmin = false;
-	password = "";
-	passwordConfirm = "";
-	loginError = "";
-	comments = [];
-	adminConfig = {};
-	configDraft = {};
-	importLog = "";
-	editingId = "";
 }
 
 function selectTab(next: TwikooTab): void {
@@ -857,6 +784,8 @@ onMount(() => {
 	rootEl?.addEventListener("click", onCopyClick);
 	return () => {
 		rootEl?.removeEventListener("click", onCopyClick);
+		// 离开管理面板即丢弃短时 admin 令牌，普通浏览回到 user 令牌
+		clearTwikooIdentity("admin");
 	};
 });
 </script>
@@ -870,89 +799,8 @@ onMount(() => {
 		<p class="text-50 tw-loading">{at("loading", $language)}</p>
 	{:else if !isAdmin}
 		<div class="tw-login">
-			<h2 class="tw-title text-90">{tk("ADMIN_LOGIN_TITLE", $language)}</h2>
-			{#if !passwordSet}
-				<p class="tw-desc text-50">
-					{at("twSetupDesc", $language)}
-				</p>
-				<form
-					class="tw-form"
-					onsubmit={(event) => {
-						event.preventDefault();
-						void submitSetup();
-					}}
-				>
-					<label class="tw-field">
-						<span class="text-50">{tk("ADMIN_SET_PASSWORD", $language)}</span>
-						<input
-							class="btn-regular tw-input"
-							type="password"
-							autocomplete="new-password"
-							bind:value={password}
-							placeholder={tk("ADMIN_SET_PASSWORD_PLACEHOLDER", $language)}
-						/>
-					</label>
-					<label class="tw-field">
-						<span class="text-50">{tk("ADMIN_SET_PASSWORD_CONFIRM", $language)}</span>
-						<input
-							class="btn-regular tw-input"
-							type="password"
-							autocomplete="new-password"
-							bind:value={passwordConfirm}
-							placeholder={tk("ADMIN_SET_PASSWORD_CONFIRM_PLACEHOLDER", $language)}
-						/>
-					</label>
-					<button
-						class="btn-regular tw-primary tw-submit"
-						type="submit"
-						disabled={loginBusy}
-					>
-						{loginBusy ? "…" : tk("ADMIN_REGIST", $language)}
-					</button>
-				</form>
-			{:else}
-				<p class="tw-desc text-50">
-					{at("twLoginDesc", $language)}
-				</p>
-				<form
-					class="tw-form"
-					onsubmit={(event) => {
-						event.preventDefault();
-						void submitLogin();
-					}}
-				>
-					<label class="tw-field">
-						<span class="text-50">{tk("ADMIN_PASSWORD", $language)}</span>
-						<input
-							class="btn-regular tw-input"
-							type="password"
-							autocomplete="current-password"
-							bind:value={password}
-							placeholder={tk("ADMIN_PASSWORD_PLACEHOLDER", $language)}
-						/>
-					</label>
-					<button
-						class="btn-regular tw-primary tw-submit"
-						type="submit"
-						disabled={loginBusy}
-					>
-						{loginBusy ? "…" : tk("ADMIN_LOGIN", $language)}
-					</button>
-				</form>
-			{/if}
-			{#if loginError}
-				<p class="tw-error" role="alert">{loginError}</p>
-			{/if}
-			{#if passwordSet}
-				<a
-					class="tw-link text-50"
-					href="https://twikoo.js.org/faq.html"
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					{tk("ADMIN_FORGOT", $language)}
-				</a>
-			{/if}
+			<h2 class="tw-title text-90">{at("permissionDenied", $language)}</h2>
+			<p class="tw-error" role="alert">{loginError || at("twAdminForbidden", $language)}</p>
 		</div>
 	{:else}
 		<div class="tw-head">
@@ -962,9 +810,6 @@ onMount(() => {
 					<p class="tw-version text-50">Twikoo v{serverVersion}</p>
 				{/if}
 			</div>
-			<button class="btn-regular tw-btn" type="button" onclick={logout}>
-				{tk("ADMIN_LOGOUT", $language)}
-			</button>
 		</div>
 
 		<nav class="tw-tabs" role="tablist">

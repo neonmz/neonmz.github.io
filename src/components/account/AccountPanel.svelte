@@ -6,6 +6,8 @@ import Section from "../control-panel/Section.svelte";
 import KeyList from "./KeyList.svelte";
 
 let keys: ArticleKey[] = [];
+/** Avatar URL that failed to load (falls back to initials; resets when URL changes). */
+let failedAvatar = "";
 let loaded = false;
 let loadError = false;
 let started = false;
@@ -50,18 +52,23 @@ function initials(name: string): string {
 		<div class="card-base account-body text-90">
 			<Section title={at("profileTitle", $language)} desc={at("profileDesc", $language)}>
 				<div class="account-profile">
-					{#if $user.avatar}
-						<img class="account-avatar" src={$user.avatar} alt="" />
+					{#if $user.avatar && failedAvatar !== $user.avatar}
+						<img
+							class="account-avatar"
+							src={$user.avatar}
+							alt=""
+							loading="lazy"
+							referrerpolicy="no-referrer"
+							onerror={() => {
+								if ($user?.avatar) failedAvatar = $user.avatar;
+							}}
+						/>
 					{:else}
 						<span class="account-avatar account-avatar-fallback">{initials($user.nickname)}</span>
 					{/if}
 					<div class="account-info">
 						<div class="account-name">{$user.nickname}</div>
 						<div class="account-rows">
-							<div>
-								<span class="text-50">{at("username", $language)}</span>
-								<code>@{$user.username}</code>
-							</div>
 							<div>
 								<span class="text-50">{at("role", $language)}</span>
 								<code>{$user.role === "admin" ? at("roleAdmin", $language) : at("roleUser", $language)}</code>

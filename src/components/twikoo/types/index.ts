@@ -299,6 +299,8 @@ export interface CommentDto {
 	master?: boolean;
 	/** 是否当前访问者本人发表 */
 	isOwner?: boolean;
+	/** 是否为 account 登录身份发表的评论 */
+	verified?: boolean;
 	/** 相对时间（`GET_RECENT_COMMENTS` 追加字段） */
 	relativeTime?: string;
 	/** 构建期预定义评论标记：只读、不可编辑/删除/互动 */
