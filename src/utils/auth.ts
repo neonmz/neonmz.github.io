@@ -4,9 +4,12 @@
  * Authentication is delegated to the SSO OIDC provider via the account backend:
  *  - `startSSOLogin()` navigates the browser to `${apiBase}/api/auth/login`,
  *    which performs the PKCE flow with SSO and sets an HttpOnly session cookie.
- *  - `restoreSession()` calls `/api/auth/me` with `credentials: "include"`.
- *  - `logout()` clears local state and navigates to `/api/auth/logout`, ending
- *    both the account session and the SSO session.
+ *  - `restoreSession()` calls `/api/auth/me` with `credentials: "include"`,
+ *    but only when a local session hint exists (cached user or in-flight login);
+ *    anonymous page views skip the request entirely.
+ *  - `logout()` clears local state and ends the account session via a POST to
+ *    `/api/auth/logout` (no redirect). The SSO session is left untouched on
+ *    purpose: SSO is an independent account service shared with other clients.
  *  - login/me/keys/users all come from the backend API (authConfig.apiBase).
  *    Failures are surfaced to the caller so pages can show an error state;
  *    there is no local fake-data fallback.
@@ -15,6 +18,7 @@
 import { type Writable, writable } from "svelte/store";
 import { authConfig } from "@/config";
 import { resolveBackendAddress } from "@/utils/backend-override";
+import { clearUnlockKeys } from "@/utils/locked-key-provider";
 
 export interface AuthUser {
 	id: string;
@@ -63,6 +67,8 @@ export interface AdminKeyBuilds {
 }
 
 const USER_KEY = "neon:auth_user";
+/** Set right before the OIDC redirect so the return page still calls /me once. */
+const AUTH_PENDING_KEY = "neon:auth_pending";
 
 function readStorage(key: string): string | null {
 	if (typeof localStorage === "undefined") return null;
@@ -91,6 +97,34 @@ function storedUser(): AuthUser | null {
 	} catch {
 		return null;
 	}
+}
+
+function readSessionStorage(key: string): string | null {
+	if (typeof sessionStorage === "undefined") return null;
+	try {
+		return sessionStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
+
+function writeSessionStorage(key: string, value: string | null): void {
+	if (typeof sessionStorage === "undefined") return;
+	try {
+		if (value === null) sessionStorage.removeItem(key);
+		else sessionStorage.setItem(key, value);
+	} catch {
+		/* private mode / quota */
+	}
+}
+
+/**
+ * Whether this browser may hold a backend session worth asking about: either
+ * a previously restored user is cached locally, or an OIDC login redirect is
+ * currently in flight (same-tab sessionStorage survives the SSO round trip).
+ */
+function hasSessionHint(): boolean {
+	return storedUser() !== null || readSessionStorage(AUTH_PENDING_KEY) !== null;
 }
 
 export const user: Writable<AuthUser | null> = writable<AuthUser | null>(
@@ -150,23 +184,49 @@ export function startSSOLogin(returnTo?: string): void {
 				`${window.location.origin}${window.location.pathname}${window.location.search}`);
 	const url = new URL(apiUrl("/api/auth/login"));
 	if (target) url.searchParams.set("return_to", target);
+	// Remember in this tab that a login redirect is in flight so the page we
+	// come back to still calls /api/auth/me once, even with no stored user yet.
+	writeSessionStorage(AUTH_PENDING_KEY, "1");
 	window.location.assign(url.toString());
 }
 
-/** Clear local state and end both the account session and the SSO session. */
-export function logout(): void {
+/**
+ * Clear local state and end the account session without leaving the page.
+ *
+ * Uses `POST /api/auth/logout`, whose JSON branch clears the HttpOnly session
+ * cookie and returns `{ ok: true }` instead of redirecting. The SSO session is
+ * deliberately NOT ended: SSO is an independent account service that may serve
+ * other clients too, so signing out of this site must not sign out of SSO.
+ * (The backend still supports the RP-initiated `GET /api/auth/logout` redirect
+ * to SSO's end_session_endpoint for callers that explicitly want that.)
+ */
+export async function logout(): Promise<void> {
 	setUser(null);
-	// SSO matches post_logout_redirect_uri exactly against SSO_CLIENTS, so use
-	// the bare frontend origin (not the current page path).
-	const returnTo =
-		typeof window === "undefined" ? undefined : window.location.origin;
-	const url = new URL(apiUrl("/api/auth/logout"));
-	if (returnTo) url.searchParams.set("return_to", returnTo);
-	window.location.assign(url.toString());
+	writeSessionStorage(AUTH_PENDING_KEY, null);
+	clearUnlockKeys();
+	if (!hasBackend()) return;
+	try {
+		await request<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
+	} catch {
+		// Local state is already cleared; ignore network failures so the UI
+		// still shows signed-out (the HttpOnly cookie expires on its own).
+	}
 }
 
-/** Restore the session from the HttpOnly backend cookie; clears it if invalid/expired. */
+/**
+ * Restore the session from the HttpOnly backend cookie; clears it if invalid/expired.
+ *
+ * Anonymous visitors have neither a cached user nor an in-flight login marker,
+ * so skip the /api/auth/me round trip entirely: no serverless invocation, no
+ * MongoDB read and no 401 in the console for every anonymous page view. A
+ * cookie-only session whose localStorage was wiped is recovered the next time
+ * the user clicks sign in (SSO re-authenticates silently).
+ */
 export async function restoreSession(): Promise<void> {
+	if (!hasBackend() || !hasSessionHint()) {
+		authReady.set(true);
+		return;
+	}
 	try {
 		const data = await request<{ user: AuthUser }>("/api/auth/me");
 		setUser(data.user);
@@ -177,6 +237,7 @@ export async function restoreSession(): Promise<void> {
 			setUser(null);
 		}
 	} finally {
+		writeSessionStorage(AUTH_PENDING_KEY, null);
 		authReady.set(true);
 	}
 }

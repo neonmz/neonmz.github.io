@@ -68,7 +68,7 @@ function initials(name: string): string {
 							</div>
 						</div>
 					</div>
-					<button class="btn-regular account-logout" type="button" onclick={logout}>
+					<button class="btn-regular account-logout" type="button" onclick={() => void logout()}>
 						{at("logout", $language)}
 					</button>
 				</div>

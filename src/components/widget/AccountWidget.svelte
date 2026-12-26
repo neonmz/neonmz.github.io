@@ -88,7 +88,7 @@ function signIn(): void {
 
 function signOut(): void {
 	panel = "closed";
-	logout();
+	void logout();
 }
 
 function initials(name: string): string {
