@@ -3,13 +3,20 @@
  *
  * Authentication is delegated to the SSO OIDC provider via the account backend:
  *  - `startSSOLogin()` navigates the browser to `${apiBase}/api/auth/login`,
- *    which performs the PKCE flow with SSO and sets an HttpOnly session cookie.
- *  - `restoreSession()` calls `/api/auth/me` with `credentials: "include"`,
- *    but only when a local session hint exists (cached user or in-flight login);
- *    anonymous page views skip the request entirely.
- *  - `logout()` clears local state and ends the account session via a POST to
- *    `/api/auth/logout` (no redirect). The SSO session is left untouched on
- *    purpose: SSO is an independent account service shared with other clients.
+ *    which performs the PKCE flow with SSO. The callback redirects back with a
+ *    one-time `#acct_code=...` fragment which `authHandoffReady` exchanges via
+ *    `POST /api/auth/exchange` for a session token.
+ *  - The token is kept in localStorage and sent as `Authorization: Bearer` on
+ *    account API calls. This is required because third-party cookies are
+ *    blocked in private browsing / Safari ITP on cross-site deployments (the
+ *    HttpOnly session cookie remains as a same-site fallback).
+ *  - `restoreSession()` calls `/api/auth/me` (Bearer + credentials include), but
+ *    only when a local session hint exists (cached user, token or in-flight
+ *    login); anonymous page views skip the request entirely.
+ *  - `logout()` clears local state (user, token, pending marker, unlock cache)
+ *    and ends the account session via a POST to `/api/auth/logout` (no
+ *    redirect). The SSO session is left untouched on purpose: SSO is an
+ *    independent account service shared with other clients.
  *  - login/me/keys/users all come from the backend API (authConfig.apiBase).
  *    Failures are surfaced to the caller so pages can show an error state;
  *    there is no local fake-data fallback.
@@ -18,7 +25,6 @@
 import { type Writable, writable } from "svelte/store";
 import { authConfig } from "@/config";
 import { resolveBackendAddress } from "@/utils/backend-override";
-import { clearUnlockKeys } from "@/utils/locked-key-provider";
 
 export interface AuthUser {
 	id: string;
@@ -67,6 +73,8 @@ export interface AdminKeyBuilds {
 }
 
 const USER_KEY = "neon:auth_user";
+/** Bearer session token issued by the login handoff exchange. */
+const TOKEN_KEY = "neon:auth_token";
 /** Set right before the OIDC redirect so the return page still calls /me once. */
 const AUTH_PENDING_KEY = "neon:auth_pending";
 
@@ -99,6 +107,19 @@ function storedUser(): AuthUser | null {
 	}
 }
 
+function readToken(): string | null {
+	return readStorage(TOKEN_KEY);
+}
+
+function writeToken(token: string | null): void {
+	writeStorage(TOKEN_KEY, token);
+}
+
+/** Current Bearer session token (null when signed out). */
+export function getAuthToken(): string | null {
+	return readToken();
+}
+
 function readSessionStorage(key: string): string | null {
 	if (typeof sessionStorage === "undefined") return null;
 	try {
@@ -124,7 +145,11 @@ function writeSessionStorage(key: string, value: string | null): void {
  * currently in flight (same-tab sessionStorage survives the SSO round trip).
  */
 function hasSessionHint(): boolean {
-	return storedUser() !== null || readSessionStorage(AUTH_PENDING_KEY) !== null;
+	return (
+		storedUser() !== null ||
+		readToken() !== null ||
+		readSessionStorage(AUTH_PENDING_KEY) !== null
+	);
 }
 
 export const user: Writable<AuthUser | null> = writable<AuthUser | null>(
@@ -152,6 +177,8 @@ export function hasBackend(): boolean {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 	const headers: Record<string, string> = {};
 	if (init.body !== undefined) headers["Content-Type"] = "application/json";
+	const token = readToken();
+	if (token) headers.Authorization = `Bearer ${token}`;
 	const response = await fetch(apiUrl(path), {
 		...init,
 		credentials: "include",
@@ -174,6 +201,75 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 	}
 	return (await response.json()) as T;
 }
+
+function isAuthUser(value: unknown): value is AuthUser {
+	if (!value || typeof value !== "object") return false;
+	const item = value as Record<string, unknown>;
+	return (
+		typeof item.id === "string" &&
+		typeof item.username === "string" &&
+		typeof item.nickname === "string" &&
+		(item.role === "admin" || item.role === "user") &&
+		typeof item.avatar === "string"
+	);
+}
+
+/** Remove and return the one-time login handoff code from the URL fragment. */
+function readHandoffCode(): string | null {
+	if (typeof window === "undefined") return null;
+	const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+	const code = params.get("acct_code");
+	if (!code) return null;
+	params.delete("acct_code");
+	const rest = params.toString();
+	try {
+		window.history.replaceState(
+			window.history.state,
+			"",
+			`${window.location.pathname}${window.location.search}${rest ? `#${rest}` : ""}`,
+		);
+	} catch {
+		/* history unavailable: the code is still single-use */
+	}
+	return code;
+}
+
+async function exchangeHandoffCode(code: string): Promise<boolean> {
+	try {
+		const data = await request<{ token?: unknown; user?: unknown }>(
+			"/api/auth/exchange",
+			{
+				method: "POST",
+				body: JSON.stringify({ code }),
+			},
+		);
+		if (typeof data.token !== "string" || !isAuthUser(data.user)) return false;
+		writeToken(data.token);
+		setUser(data.user);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Started as soon as this module is evaluated: consume a login handoff code
+ * (`#acct_code=...`) from the callback fragment and exchange it for a Bearer
+ * session token. Pages with locked content await this before requesting keys
+ * so auto-unlock works right after the login redirect.
+ */
+export const authHandoffReady: Promise<void> =
+	typeof window === "undefined"
+		? Promise.resolve()
+		: (async () => {
+				const code = readHandoffCode();
+				if (!code) return;
+				const ok = await exchangeHandoffCode(code);
+				if (ok) {
+					writeSessionStorage(AUTH_PENDING_KEY, null);
+					authReady.set(true);
+				}
+			})();
 
 /** Navigate to the account backend, which starts the OIDC flow with SSO. */
 export function startSSOLogin(returnTo?: string): void {
@@ -201,40 +297,55 @@ export function startSSOLogin(returnTo?: string): void {
  * to SSO's end_session_endpoint for callers that explicitly want that.)
  */
 export async function logout(): Promise<void> {
+	const token = readToken();
 	setUser(null);
+	writeToken(null);
 	writeSessionStorage(AUTH_PENDING_KEY, null);
-	clearUnlockKeys();
+	// Dynamic import avoids a static auth <-> locked-key-provider cycle (the key
+	// provider imports authHandoffReady/getAuthToken from this module).
+	void import("@/utils/locked-key-provider")
+		.then(({ clearUnlockKeys }) => clearUnlockKeys())
+		.catch(() => {});
 	if (!hasBackend()) return;
 	try {
-		await request<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
+		const headers: Record<string, string> = {};
+		if (token) headers.Authorization = `Bearer ${token}`;
+		await request<{ ok: boolean }>("/api/auth/logout", {
+			method: "POST",
+			headers,
+		});
 	} catch {
 		// Local state is already cleared; ignore network failures so the UI
-		// still shows signed-out (the HttpOnly cookie expires on its own).
+		// still shows signed-out (the session expires on its own).
 	}
 }
 
 /**
- * Restore the session from the HttpOnly backend cookie; clears it if invalid/expired.
+ * Restore the session from the Bearer token or HttpOnly backend cookie; clears
+ * it if invalid/expired.
  *
- * Anonymous visitors have neither a cached user nor an in-flight login marker,
- * so skip the /api/auth/me round trip entirely: no serverless invocation, no
- * MongoDB read and no 401 in the console for every anonymous page view. A
- * cookie-only session whose localStorage was wiped is recovered the next time
- * the user clicks sign in (SSO re-authenticates silently).
+ * Anonymous visitors have neither a cached user, a token, nor an in-flight
+ * login marker, so skip the /api/auth/me round trip entirely: no serverless
+ * invocation, no MongoDB read and no 401 in the console for every anonymous
+ * page view. A cookie-only session whose localStorage was wiped is recovered
+ * the next time the user clicks sign in (SSO re-authenticates silently).
  */
 export async function restoreSession(): Promise<void> {
+	await authHandoffReady;
 	if (!hasBackend() || !hasSessionHint()) {
 		authReady.set(true);
 		return;
 	}
 	try {
 		const data = await request<{ user: AuthUser }>("/api/auth/me");
+		if (!isAuthUser(data.user)) throw new Error("invalid_user");
 		setUser(data.user);
 	} catch (error) {
-		// Only drop the cached user when the server rejects the session (401);
+		// Only drop the cached session when the server rejects it (401);
 		// transient network failures should not log the user out.
 		if ((error as { status?: number })?.status === 401) {
 			setUser(null);
+			writeToken(null);
 		}
 	} finally {
 		writeSessionStorage(AUTH_PENDING_KEY, null);

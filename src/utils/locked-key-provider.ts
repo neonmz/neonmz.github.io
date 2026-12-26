@@ -13,6 +13,7 @@
  * navigations so the cache never outlives the session.
  */
 import { authConfig } from "@/config";
+import { authHandoffReady, getAuthToken } from "@/utils/auth";
 import { resolveBackendAddress } from "@/utils/backend-override";
 
 export interface UnlockKey {
@@ -42,11 +43,17 @@ async function loadKeys(build: string): Promise<UnlockKey[]> {
 	const base = apiBase();
 	if (!base || typeof fetch === "undefined") return [];
 	try {
+		// Wait for the login handoff exchange (if this page load is a login
+		// return) so the Bearer token is available before requesting keys.
+		await authHandoffReady;
+		const token = getAuthToken();
+		const headers: Record<string, string> = { Accept: "application/json" };
+		if (token) headers.Authorization = `Bearer ${token}`;
 		const query = build ? `?build=${encodeURIComponent(build)}` : "";
 		const response = await fetch(`${base}/api/keys${query}`, {
 			credentials: "include",
 			cache: "no-store",
-			headers: { Accept: "application/json" },
+			headers,
 		});
 		if (!response.ok) return [];
 		const data = (await response.json()) as { keys?: unknown };
