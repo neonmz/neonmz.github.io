@@ -210,7 +210,9 @@ function isAuthUser(value: unknown): value is AuthUser {
 		typeof item.nickname === "string" &&
 		(item.role === "admin" || item.role === "user") &&
 		typeof item.avatar === "string" &&
-		(item.email === undefined || item.email === null || typeof item.email === "string")
+		(item.email === undefined ||
+			item.email === null ||
+			typeof item.email === "string")
 	);
 }
 
