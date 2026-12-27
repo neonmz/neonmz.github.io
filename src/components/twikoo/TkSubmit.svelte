@@ -31,6 +31,7 @@ import {
 } from "./utils/api";
 import { at } from "@/i18n/account";
 import { language } from "@/i18n/client";
+import { user } from "@/utils/auth";
 
 /** 服务端配置 */
 export let config: ServerConfig = {};
@@ -970,7 +971,12 @@ onMount(() => {
 
 <div class="tk-submit tk-fade-in" bind:this={submitRoot}>
 	<div class="tk-row tk-submit-main">
-		<TkAvatar {config} {mail} {nick} />
+		<TkAvatar
+			{config}
+			avatar={$user ? $user.avatar || "" : ""}
+			mail={$user ? $user.email || "" : mail}
+			{nick}
+		/>
 		<div class="tk-col">
 			<TkMetaInput {config} onmeta={onMetaUpdate} />
 			<textarea

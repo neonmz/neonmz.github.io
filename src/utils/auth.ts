@@ -31,6 +31,8 @@ export interface AuthUser {
 	nickname: string;
 	role: "admin" | "user";
 	avatar: string;
+	/** Own email (from /api/auth/me or exchange), used for avatar fallback. */
+	email?: string | null;
 }
 
 export interface ArticleKey {
@@ -207,7 +209,8 @@ function isAuthUser(value: unknown): value is AuthUser {
 		typeof item.id === "string" &&
 		typeof item.nickname === "string" &&
 		(item.role === "admin" || item.role === "user") &&
-		typeof item.avatar === "string"
+		typeof item.avatar === "string" &&
+		(item.email === undefined || item.email === null || typeof item.email === "string")
 	);
 }
 
